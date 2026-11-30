@@ -976,23 +976,19 @@ export async function run(baan: string, id: string, opties: { bevroren: string; 
   const bev = leesBevroren(opties.bevroren);
   if (opties.proef && !bev.proef) throw new DataFout('Een proefuitdager draait alleen tegen een proefbevriezing');
   if (!opties.proef && bev.proef) throw new DataFout('Dit is een proefbevriezing; een echte hypothese draait alleen tegen de echte bevriezing');
-  const uitvoer = startUitvoer(uitvoerPad);
-  const print = (s: string) => console.log(s);
+  // 2. De hashes van paragraaf 3 punt 1 worden berekend en vergeleken vóór de eerste regel uitvoer.
   const head = git(['rev-parse', 'HEAD']);
-  print(`=== run ${id}, baan ${baan}, ${new Date().toISOString()} ===`);
-  print(`HEAD ${head}`);
-  // 2. De hashes van paragraaf 3 punt 1, tegen het bevriezingsbestand.
   const hashes = gitHashes();
-  const afwijkend: string[] = [];
-  for (const [p, h] of Object.entries(hashes)) {
-    const ok = bev.hashes[p] === h;
-    if (!ok) afwijkend.push(p);
-    print(`${ok ? 'ja ' : 'nee'}  ${h}  ${p}`);
-  }
+  const afwijkend = Object.keys(hashes).filter(p => bev.hashes[p] !== hashes[p]);
   const manifestSha = sha256(readFileSync(MANIFEST));
-  print(`${manifestSha === bev.manifestSha256 ? 'ja ' : 'nee'}  data-manifest.json sha256 ${manifestSha}`);
   if (manifestSha !== bev.manifestSha256) afwijkend.push('data-manifest.json (sha256)');
   const baanPad = `app/scripts/loop/baan-${baan}.ts`, baanHash = git(['rev-parse', `HEAD:${baanPad}`]);
+  const uitvoer = startUitvoer(uitvoerPad);
+  const print = (s: string) => console.log(s);
+  print(`=== run ${id}, baan ${baan}, ${new Date().toISOString()} ===`);
+  print(`HEAD ${head}`);
+  for (const [p, h] of Object.entries(hashes)) print(`${bev.hashes[p] === h ? 'ja ' : 'nee'}  ${h}  ${p}`);
+  print(`${manifestSha === bev.manifestSha256 ? 'ja ' : 'nee'}  data-manifest.json sha256 ${manifestSha}`);
   print(`     ${baanHash}  ${baanPad} (baanbestand, niet bevroren)`);
   print(`Bevriezingsbestand: ${opties.bevroren}, sha256 ${sha256(readFileSync(opties.bevroren))}${bev.proef ? ' (PROEF)' : ''}`);
   if (afwijkend.length) throw new DataFout(`Run ongeldig: hash wijkt af van de bevriezing: ${afwijkend.join(', ')}`);
