@@ -51,7 +51,7 @@ beters komt, is ook een uitkomst.
 
 | ijklijn | wat |
 |---|---|
-| BTC houden | dag één kopen, nooit verkopen |
+| BTC houden | dag één kopen, nooit verkopen (hoe het harnas dat precies rekent: paragraaf 13, lezing 18) |
 | BTC boven EMA200 | BTC houden als het BTC-slot van de dag ervoor boven de EMA200 van BTC lag, anders cash |
 | Nu | score 55 of hoger, huidige poort, stop 3x ATR, doel 3R, hoogstens 30 dagen, 10 plekken (`NU` in het harnas) |
 
@@ -111,10 +111,10 @@ vóór er een uitslag te zien is, en klopt ze niet dan is de run ongeldig.
 
 | onderdeel | keuze |
 |---|---|
-| Afstelset | alle al bekeken Binance-data: de 57, de 148 en de holdout (359 coinreeksen). De 57 zitten in de 148 en leveren de breedte van de poort |
+| Afstelset | alle al bekeken Binance-data: de 57, de 148 en de holdout (359 coinreeksen van 352 coins). De 57 zitten in de 148 en leveren de breedte van de poort |
 | Hoofdset | de 148 coins (wat op eToro te koop is). De holdout wordt alleen gebruikt voor eis h en eis i |
 | Periode | 15 nov 2019 (vanaf dan is de poort te bepalen) t/m een vaste einddatum |
-| Einddatum | 2026-11-29. Bij het bevriezen moet BTC in de data van het manifest een candle op die dag hebben en geen candle erna; anders wordt er niet bevroren. Wordt in het logboek vastgelegd en daarna niet meer verschoven |
+| Einddatum | 2026-11-29. Bij het bevriezen moet BTC in de data van het manifest een candle op die dag hebben en geen candle erna; anders wordt er niet bevroren. Bij het bevriezen telt het script uit de data van het manifest (alleen datums, geen prijzen) per set hoeveel bestanden meer dan 3 dagen vóór de einddatum ophouden, en zet die tellingen in het logboek. Op de hoofdset moet dat 0 zijn. Op de holdout mag geen bestand 1 tot 3 dagen vóór de einddatum ophouden, en het aantal bestanden dat meer dan 3 dagen ervoor ophoudt moet gelijk zijn aan het aantal coins dat het ophaalverslag van de holdout (`_verslag.json`) als gedelist aanmerkt; anders wordt er niet bevroren. Wordt in het logboek vastgelegd en daarna niet meer verschoven |
 | Kosten | altijd 1,5% per kant, instap op de open na het signaal |
 | Walk-forward | niet gebouwd; een hypothese met een keuzeset krijgt geen `K` (paragraaf 13). Elke hypothese heeft vooraf vaste instellingen en wordt op alle jaren gemeten |
 | Kluis | blijft dicht tot de loop gestopt is (paragraaf 10) |
@@ -146,7 +146,7 @@ dit bestand beschreef hier een walk-forward-procedure; die is vervallen omdat hi
 - Een **kalenderjaar** voor eis d(1) is elk jaar met dagen in de periode, dus ook het deeljaar 2019
   (15 nov t/m 31 dec) en het deeljaar van de einddatum.
 
-**De eisen.** Alle negen moeten kloppen. Het beoordeelscript beantwoordt elke met ja of nee.
+**De eisen.** Voor "bewezen" moeten alle negen kloppen; voor "kandidaat" alles behalve a-K (zie de drie uitkomsten hieronder). Het beoordeelscript beantwoordt elke met ja of nee.
 
 | eis | ja als |
 |---|---|
@@ -155,10 +155,10 @@ dit bestand beschreef hier een walk-forward-procedure; die is vervallen omdat hi
 | c. Het blok 2023 | som van `g` van 1 jan 2023 t/m de einddatum is hoger dan die van de kampioen |
 | d. Zonder uitschieters | (1) hoofdgetal > 0 over alle dagen buiten het kalenderjaar waarin de som van `d` het grootst is; (2) hoofdgetal > 0 als de uitdager en de kampioen allebei opnieuw lopen zonder de 3 coins met de grootste bijdrage aan het resultaat van de uitdager. **Bijdrage per coin in geld**: de som, over alle posities in die coin (`SYM`, `SYM#1`, ... samen), van `stuks x uitprijs x (1 - kosten) - bedrag`, met `bedrag` wat bij instap uit de kas ging (inclusief de instapkosten) en kosten 1,5%. `uitprijs` is de uitstapprijs van het gerepareerde harnas (paragraaf 3, hoofduitkomst, dus niet de gevoeligheid van eis i). Een positie die na de laatste dag van de periode nog in de open posities van de simulator staat (ongeacht `af`) telt tegen het slot van die coin op de laatste dag waarop hij op of vóór de einddatum een candle had (`Positie.laatste` in `portefeuille`), met verkoopkosten; elke andere positie telt tegen haar uitstapprijs. Het resultaat is in eenheden van het startvermogen (1 op de eerste dag). De coins worden gerangschikt op die som, de hoogste eerst (de 3 beste, ook als die negatief zijn); bij gelijke som gaat het symbool voor dat het eerst komt op tekencode (zoals `<` in JavaScript). Zijn er minder dan 3 coins met een positie onder de coins waaruit gekozen wordt (bij een vaste kern: zonder BTC), dan worden al die coins uitgesloten. Dit werkt ook bij ongelijke gewichten (H7). **Regel met een vaste BTC-kern (H1, H1v)**: de kern blijft staan. De 3 coins worden dan gekozen uit de coins anders dan BTC, op de bijdrage van hun posities; BTC-posities van het mandje zelf tellen dan niet mee voor die keuze, en BTC als geheel valt buiten deze eis. Zonder vaste kern worden de 3 coins gekozen uit alle coins, BTC meegerekend. De 3 coins worden uitgesloten uit alles wat verhandeld wordt (voor beide strategieën dezelfde 3). Uitsluiten betekent alleen: de coin wordt niet gekocht. De poort blijft ongewijzigd, met de BTC-voorwaarde en de breedte van de 57 zoals in de volledige run, ook als BTC een van de 3 coins is. De kern van H1 wordt daardoor niet door deze eis getoetst maar door de eisen b (bull en bear), c (2023 t/m nu), de kluis en de rest |
 | e. Terugval | maximale terugval van de uitdager over de periode (de kampioen en BTC houden over dezelfde dagen) >= het maximum van (terugval kampioen minus 5 procentpunt) en (terugval BTC houden). Gelijk aan die grens is ja. Terugvallen zijn negatief: bij -70% voor de kampioen en -77% voor BTC houden mag de uitdager niet dieper dan -75% |
-| f. Plateau | elke getalsinstelling van de hypothese is ook gedraaid op ongeveer 0,7 en 1,4 keer zijn waarde, een instelling per keer (de rest op het midden). Afronding: hele getallen voor dagen, coins en candles; een heel procent voor percentages; op 0,1 voor factoren (zoals een ATR-veelvoud); halven omhoog. Elke buur heeft hoofdgetal > 0, en het laagste hoofdgetal van alle buren is minstens de helft van het hoofdgetal van het midden. Buren tellen niet mee in K. Getalsinstellingen zijn precies die onder "Instellingen en buren" per hypothese in paragraaf 7; andere getallen in een regel (zoals de EMA200 bij H1 of de ondergrens van 90 candles bij H5) liggen vast en schuiven niet mee. De enige uitzondering: een vast getal dat een verwante variant wijzigt (paragraaf 6) is voor die variant ook een getalsinstelling, met buren op 0,7 en 1,4 keer zijn nieuwe waarde en dezelfde afronding. Valt een buur na afronding samen met het midden, dan is voorwaarde 1 van een variant "nee" (voor een hypothese uit paragraaf 7 komt dit niet voor). Een buur waarvan de dagreeks bit voor bit gelijk is aan die van het midden telt als "nee" voor eis f (de instelling doet dan niets). Een strategie zonder getalsinstellingen (alleen Nu en proefuitdagers van het harnas) haalt eis f |
+| f. Plateau | elke getalsinstelling van de hypothese is ook gedraaid op ongeveer 0,7 en 1,4 keer zijn waarde, een instelling per keer (de rest op het midden). Afronding: hele getallen voor dagen, coins en candles en voor andere aantallen (zoals "ten minste 2 van de 3" of een aantal plekken); een heel procent voor percentages; op 0,1 voor factoren (zoals een ATR-veelvoud); halven omhoog. Elke buur heeft hoofdgetal > 0, en het laagste hoofdgetal van alle buren is minstens de helft van het hoofdgetal van het midden. Buren tellen niet mee in K. Getalsinstellingen zijn precies die onder "Instellingen en buren" per hypothese in paragraaf 7; andere getallen in een regel (zoals de EMA200 bij H1 of de ondergrens van 90 candles bij H5) liggen vast en schuiven niet mee. De enige uitzondering: een vast getal dat een verwante variant wijzigt (paragraaf 6) is voor die variant ook een getalsinstelling, met buren op 0,7 en 1,4 keer zijn nieuwe waarde en dezelfde afronding. Valt een buur na afronding samen met het midden, dan is voorwaarde 1 van een variant "nee" (voor een hypothese uit paragraaf 7 komt dit niet voor). Een buur waarvan de dagreeks bit voor bit gelijk is aan die van het midden telt als "nee" voor eis f (de instelling doet dan niets). Een strategie zonder getalsinstellingen (alleen Nu en proefuitdagers van het harnas) haalt eis f |
 | g. Genoeg trades | minstens 100 genomen trades over de periode |
 | h. Holdout | hoofdgetal op de holdout (zelfde periode, zelfde poort uit BTC en de breedte van de 57; de uitdager draait opnieuw op de holdout, de kampioen komt uit de bevroren reeks van stap 0) > 0. Alleen het teken, geen `p`. Een vaste BTC-kern koopt hier BTC uit de hoofdset (paragraaf 13) |
-| i. Delisting | met de gevoeligheid "delisting op -90%" is het hoofdgetal op de holdout > 0 (de uitdager op de holdout met die regel, de kampioen uit de bevroren holdoutreeks met die regel). Alleen het teken. Waarom op de holdout: op de hoofdset houdt geen bestand vóór de einddatum op (0 van de 148), daar is de gevoeligheid gelijk aan de hoofduitkomst en zou eis i niets toetsen; op de holdout zijn het er 118 van de 352. Een vaste BTC-kern koopt hier, net als bij eis h, BTC uit de hoofdset |
+| i. Delisting | met de gevoeligheid "delisting op -90%" is het hoofdgetal op de holdout > 0 (de uitdager op de holdout met die regel, de kampioen uit de bevroren holdoutreeks met die regel). Alleen het teken. Waarom op de holdout: op de hoofdset houdt geen bestand meer dan 3 dagen vóór de einddatum op (paragraaf 4), daar is de gevoeligheid gelijk aan de hoofduitkomst en zou eis i niets toetsen; op de holdout staat het aantal uit de telling bij het bevriezen in het logboek. Ter informatie, geen eis: de data van 30 nov 2026 (opgehaald op ai-workstation, einddatum 2026-11-29) gaf 0 van de 148 en 118 van de 352. Een vaste BTC-kern koopt hier, net als bij eis h, BTC uit de hoofdset |
 
 **De grens voor `p` in eis a.** `K` begint op 40: de varianten die al bekeken zijn. `K` gaat met 1
 omhoog voor elke hypothese en elke verwante variant die gemeten wordt, ook als hij afvalt. `K` wordt
@@ -169,7 +169,8 @@ krijgen `K` = 41 tot en met 48, in die volgorde; varianten krijgen `K` vanaf 49 
 |---|---|---|
 | 41 | 0,10 / 41 = 0,00244 | hoogstens 48 trekkingen met verschil nul of lager |
 | 45 | 0,10 / 45 = 0,00222 | hoogstens 44 |
-| 60 | 0,10 / 60 = 0,00167 | hoogstens 33 |
+| 48 | 0,10 / 48 = 0,00208 | hoogstens 41 |
+| 55 | 0,10 / 55 = 0,00182 | hoogstens 36 |
 
 Een `p` van 0 wordt gerapporteerd als "kleiner dan 1/20000". De eindoordelen worden berekend met de `K`
 van het moment dat de loop stopt.
@@ -200,29 +201,42 @@ verwijderen (`git diff --numstat` toont nul verwijderde regels).
   richting en grootte, de instellingen met hun buurwaarden, en het `K`-getal dat de integrator
   uitgeeft. De run draait pas na die commit. Het script weigert te draaien als de werkmap niet
   schoon is en print de hash van die commit. Vóór de run controleert het script ook: H1 tot en met
-  H8 hebben `K` = 41 tot en met 48; een variant heeft een `K` van 49 of hoger die nog niet is
-  uitgegeven; het logboek in HEAD noemt dit id met deze `K`; en de Node-versie is die van de
+  H8 hebben `K` = 41 tot en met 48; een variant heeft een `K` van 49 of hoger die in het logboek aan
+  geen ander id is gegeven, en de `K`'s van de varianten lopen zonder gat op vanaf 49 in de volgorde
+  H1v tot en met H8v; het logboek in HEAD noemt dit id met deze `K`; en de Node-versie is die van de
   bevriezing. Klopt een van die vier niet, dan draait de run niet.
+- Elke run draait met de werkmap op zijn eigen commit vóór de run; het script controleert dat de
+  hash van het baanbestand gelijk is aan die van die commit en print hem. In de praktijk checkt elke
+  run zijn eigen commit uit (bijvoorbeeld in een aparte worktree): zo ziet een run van H2 na de
+  commit van H8 het baanbestand `baan-poort.ts` zoals het bij H2 was. Latere commits in hetzelfde
+  baanbestand voegen alleen toe en veranderen de regel van een eerdere hypothese niet. De commit na
+  de run komt op de top van de branch. Bij een herhaling geldt de uitzondering van lezing 17, en na
+  een codefix draait de run op de codefix-commit.
 - **Na de run een tweede commit** met per eis (a tot en met i) de uitkomst en het getal erachter, de
   uitkomst (verworpen, kandidaat of bewezen) en het besluit. Een eis zonder uitkomst in het
   uitslagbestand telt als "nee". Eis a staat als "nee" zodra a-K niet klopt.
 - Het script schrijft zijn uitslag pas aan het einde, in één keer, naar een uitslagbestand; alles
   wat het naar stdout of stderr schrijft wordt bewaard en meegecommit. Het uitslagbestand bevat ook
-  de dagreeks van het vermogen van de uitdager op de hoofdset (nodig voor paragraaf 10 punt 2). Een run die geen
-  uitslagbestand heeft geschreven is technisch mislukt: hij mag worden herhaald, met hetzelfde id en
+  de dagreeks van het vermogen van de uitdager op de hoofdset (nodig voor paragraaf 10 punt 2). Een
+  run die geen uitslagbestand heeft geschreven is technisch mislukt: hij mag worden herhaald, met hetzelfde id en
   hetzelfde `K`-getal, en telt niet dubbel. Een herhaling draait op exact dezelfde commit: dezelfde
   bevroren hashes en dezelfde hash van het baanbestand; het uitvoerbestand van de mislukte poging
-  mag ertussen gecommit zijn. Is een
-  codefix nodig, dan is dat een nieuwe commit vóór de run, die in het logboek als zodanig staat; hij
-  raakt alleen het baanbestand en verandert de beschreven regel niet. Het script print vóór het
+  mag ertussen gecommit zijn. Is een codefix nodig, dan is dat een nieuwe commit vóór de run, die in
+  het logboek als zodanig staat; hij raakt alleen het baanbestand, verandert de beschreven regel
+  niet en herstelt alleen de fout die de foutmelding van de mislukte poging aanwijst. Het script print vóór het
   uitslagbestand geen enkel uitslaggetal (hoofdgetal, `p`, eisen); een run die er toch een heeft
   geprint telt als run, ook zonder uitslagbestand. Een run met een uitslagbestand (ook een
   gedeeltelijke) telt en is definitief.
 - `K` wordt uitgegeven bij de commit vóór de run en telt vanaf dat moment. Elke zo gecommitte
   hypothese of variant draait ook; hij laten liggen mag niet. De volgorde van de commits staat vast
   in paragraaf 9: eerst H1 tot en met H8, dan in één ronde de varianten.
-- Wat de loop **niet** mag aanpassen: de eisen, de kosten, de fases, de data, het harnas, de
-  kampioen en dit bestand.
+- Wat de loop **niet** mag aanpassen: de eisen, de kosten, de rondes (paragraaf 9), de data, het
+  harnas, de kampioen en dit bestand.
+- Geen regel van een hypothese of variant, ook niet een deel, een buur of een proefversie, wordt op
+  data van de afstelset (`data/historie/`, `data/holdout/`) gesimuleerd buiten een run met een eigen
+  commit vóór de run. Een baanbestand wordt vóór zijn commit alleen getoetst op zelfgemaakte
+  testbestanden, zoals de laadcode van de kluis (paragraaf 10 punt 2). Proefuitdagers van het harnas
+  zijn alleen de vaste proefregels uit stap 0.
 - Na een verworpen hypothese mag er hoogstens één verwante variant komen (id met een `v`, bijvoorbeeld
   `H3v`), vooraf vastgelegd zoals elke hypothese en alleen in de variantronde van paragraaf 9. Die
   telt mee in `K` en krijgt zelf geen variant. Een variant is streng begrensd, met drie voorwaarden
@@ -238,7 +252,8 @@ verwijderen (`git diff --numstat` toont nul verwijderde regels).
      de regel-alinea verandert is een vast getal, geen "enkele voorwaarde". Valt een buur na de
      afronding van eis f samen met het midden, dan is het antwoord "nee".
      Een rijtje dat onder "Instellingen en buren" samen verschuift (H2 gemiddelden, H3 dagen) is één
-     instelling; een variant verschuift het rijtje dan samen. Een kalenderkeuze zonder buurwaarde
+     instelling; een variant verschuift het rijtje dan samen, met één factor: elk element is het
+     element van de verworpen hypothese maal dezelfde factor, afgerond zoals eis f. Een kalenderkeuze zonder buurwaarde
      (de maand bij H4) is een regelonderdeel;
   2. hij neemt geen waarde als nieuw midden die al gemeten is voor die instelling van de verworpen
      hypothese. "Al gemeten" is na de afronding van eis f gelijk aan een midden of buur van die
@@ -435,7 +450,10 @@ dus precies H1 tot en met H8 en hoogstens één variant per verworpen hypothese 
   gedeelde loopscript (`app/scripts/loop/loop.ts`: laden, simuleren, bootstrap, uitslagbestand)
   staan niet in een baan: ze worden in stap 0 geschreven en bevroren. Een baanbestand verandert
   alleen via de commit vóór een run, en de controle uit stap 0 (met de hypothese uitgeschakeld de
-  kampioenreeks bit voor bit reproduceren) geldt voor elke run.
+  kampioenreeks bit voor bit reproduceren) geldt voor elke run. Een poort in een baanbestand rekent
+  de breedte-eis niet zelf uit maar gebruikt de functie van `loop.ts`; die geeft "klopt" op een dag
+  waarop de breedte-eis vervalt (minder dan 20 coins, paragraaf 10 punt 4). Stap 0 toetst dat op
+  zelfgemaakte testbestanden.
 - Een hypothese uit een baan mag een deel van een andere baan bevatten (H1 en H5 raken de selectie,
   H2 en H8 de poort). Wat een baan nodig heeft van een andere baan wordt gelezen, nooit gewijzigd.
 - Een baanbestand importeert alleen typen en de door het harnas genoemde hulpfuncties uit
@@ -452,7 +470,9 @@ De loop heeft twee rondes en eindigt altijd (besluit "Alle acht altijd", paragra
 1. **De acht hypotheses.** H1 tot en met H8 worden alle acht vastgelegd vóór de eerste run, elk met
    een eigen commit vóór de run, in de volgorde H1 tot en met H8, met `K` = 41 tot en met 48. Alle
    acht draaien; de drie banen mogen tegelijk draaien. Een variant wordt pas vastgelegd als alle
-   acht een uitslagbestand hebben.
+   acht een definitieve uitslag hebben: een uitslagbestand, of een run die als run telt zonder
+   uitslagbestand. Zo'n run is verworpen (elke eis zonder uitkomst telt als "nee") en krijgt geen
+   variant, omdat voorwaarde 3 een gemeten getal vraagt.
 2. **Geen varianten bij twee finalisten.** Zijn er na de acht runs twee of meer runs die finalist
    kunnen zijn (uitkomst kandidaat of bewezen, en geen kandidaat zonder kluistoets), dan komen er
    geen varianten en stopt de loop.
@@ -470,19 +490,20 @@ hoogste `K` is 55. De `K` van het moment dat de loop stopt is de `K` van de laat
 run.
 
 **Finalisten**: de twee sterkste runs met uitkomst kandidaat of bewezen, met uitzondering van een
-kandidaat zonder kluistoets. Sterkste = het hoogste hoofdgetal over 1 jan 2020 t/m de einddatum
-(voor alle runs dezelfde dagen); bij gelijk hoofdgetal de vroegste commit vóór de run. Zijn er
+kandidaat zonder kluistoets. Sterkste = het hoogste hoofdgetal (paragraaf 5, alle dagen van de
+periode), zoals het beoordeelscript het in het uitslagbestand zet; bij gelijk hoofdgetal de
+vroegste commit vóór de run. Zijn er
 minder dan twee, dan gaan er één of nul naar de kluis. H6 is nooit finalist.
 
-**Kandidaat zonder kluistoets.** Een run waarvan het enige verschil met de kampioen een voorselectie
-van de N coins met de hoogste omzet is, met N van 23 of meer, kan in de kluis niets anders kiezen
-dan de kampioen: de kluis heeft op geen dag meer dan 23 coins. Heeft zo'n run uitkomst kandidaat of
-bewezen, dan heet hij "kandidaat zonder kluistoets": hij telt niet mee voor de twee finalisten en
-gaat in de papieren naloop (paragraaf 11). Dat geldt voor H5 (N = 40) en voor een H5v met N van 23
-of meer. Het criterium wordt alleen op de regeltekst beantwoord, zonder kluisdata; dat de
-ondergrens van 90 candles van H5 in de kluis op enkele dagen een jonge coin kan uitsluiten,
-verandert het niet. Buren vallen erbuiten: zij zijn geen run met een uitkomst. H6 kiest uit de 5
-coins met de hoogste omzet (N = 5) en is nooit finalist.
+**Kandidaat zonder kluistoets.** Een run waarvan het enige verschil met de kampioen de voorselectie
+op omzet van H5 is (de N coins met de hoogste mediane omzet, met de ondergrens van 90 candles), met
+N van 13 of meer, kiest in de bindende tijdkluis-toets (hoogstens 13 coins op één dag) alleen op de
+dagen van die ondergrens iets anders dan de kampioen. Heeft zo'n run uitkomst kandidaat of bewezen,
+dan heet hij "kandidaat zonder kluistoets": hij telt niet mee voor de twee finalisten en gaat in de
+papieren naloop (paragraaf 11). Dat geldt voor H5 (N = 40) en voor een H5v met N van 13 of meer.
+Het criterium wordt alleen op de regeltekst beantwoord, zonder kluisdata. Buren vallen erbuiten:
+zij zijn geen run met een uitkomst. H6 kiest uit de 5 coins met de hoogste omzet (N = 5) en is
+nooit finalist.
 
 ## 10. Kluisprotocol
 
@@ -503,7 +524,11 @@ boven EMA200.
    uitslagbestand geen enkel uitslaggetal; een run die dat toch doet telt als de kluisrun. Een
    kluisrun zonder uitslagbestand en zonder geprint uitslaggetal is technisch mislukt: hij mag na een
    codefix-commit worden herhaald, die in het logboek staat, alleen de laad- en kluiscode raakt en
-   opnieuw eerst de reproductie van dit punt haalt.
+   opnieuw eerst de reproductie van dit punt haalt. Een technisch mislukte kluisrun en zijn
+   herhaling samen gelden als de ene opening. Foutmeldingen van een mislukte kluisrun worden bewaard
+   en meegecommit, en mogen geen prijs of uitslaggetal bevatten; doen ze dat wel, dan telt de poging
+   als de kluisrun. Lukt de reproductie van een finalist op de hoofdset niet, dan gaat de kluis niet
+   open tot een codefix van de kluisscripts (niet van het baanbestand) haar laat slagen.
 3. Op de kluis is een finalist **bewezen beter** als hij op de tijdkluis-toets (10a) aan alle vier
    de voorwaarden hieronder voldoet, en op de coinkluis-toets (10a) een gemiddeld verschil `d(t)`
    met de kampioen groter dan 0 heeft (alleen het teken, geen `p`):
@@ -515,6 +540,8 @@ boven EMA200.
 4. Waar in de kluis op een dag minder dan 20 coins data hebben, vervalt de breedte-eis van de poort
    en geldt alleen de BTC-voorwaarde. Dat geldt voor alle strategieën in de kluis, de kampioen en de
    ijklijnen ook. In de tijdkluis-toets is dat elke dag, in de coinkluis-toets geen enkele dag (10a).
+   De breedte-eis komt uit de functie van `loop.ts`, ook voor een poort in een baanbestand
+   (paragraaf 8).
 5. Elk getal van de kluis wordt gepubliceerd zoals het uitvalt, ook als de kluis een finalist
    onderuit haalt.
 6. Op de kluis geldt geen minimum aantal trades; het aantal trades van elke strategie wordt
@@ -556,8 +583,8 @@ reparatie draait met haar hoofduitkomst.
 | Coins | de primaire reeks van elke coin uit het deel `tijd` zoals het manifest hem aanwijst (24 coins), elk geladen t/m 2017-08-16 (`tot`), geknipt met `stukken()` met de ondergrens van 400 candles zoals in het harnas. Welke coins overblijven volgt daar mechanisch uit en wordt niet met de hand gekozen |
 | Periode | 2014-05-19 t/m 2017-08-16, 1186 dagen. 2014-05-19 is de eerste dag waarop 5 coins van de tijdkluis een candle hebben (BTC, LTC, DOGE, DASH en XMR); 2017-08-16 is de laatste dag waarop BTC in de kluis een candle heeft. De einddatum van deze toets is 2017-08-16 |
 | Opwarmen | indicatoren warmen op op candles van vóór 2014-05-19; de simulatie begint op de eerste dag van de periode met alleen kas, en de vergelijking (`g`, `d`, terugval, bull- en bear-dagen) loopt alleen over de periode |
-| `n` | 1185 dagen met een `g`; een trekking van de blokbootstrap bestaat uit 14 blokken, waarvan 13 volle. De grens `p` < 0,05 is in gehele getallen `aantal` < 1000 |
-| Poort | op geen enkele dag hebben 20 coins data, dus volgens punt 4 geldt alleen de BTC-voorwaarde van de regel (bij de kampioen en Nu: BTC boven zijn EMA50), berekend op de BTC-reeks van de kluis |
+| `n` | 1185 dagen met een `g`; een trekking van de blokbootstrap bestaat uit 14 blokken, waarvan 13 volle (`docs/kluis-data.md` telt 1186 dagen en dus een rest van 3; de bootstrap rekent op de 1185 dagen met een `g`, een rest van 2 dagen). De grens `p` < 0,05 is in gehele getallen `aantal` < 1000 |
+| Poort | op geen enkele dag hebben 20 coins data, dus volgens punt 4 geldt alleen de BTC-voorwaarde van de regel (bij de kampioen en Nu: BTC boven zijn EMA50, in de code het slot strikt boven de EMA50, vanaf candle-index 50 van de BTC-reeks), berekend op de BTC-reeks van de kluis. De breedte-eis geeft "klopt" via de functie van `loop.ts` (paragraaf 8) |
 | BTC | bull- en bear-dagen, BTC houden en BTC boven EMA200 op diezelfde BTC-reeks van de kluis; een vaste BTC-kern koopt BTC uit diezelfde reeks |
 | Kosten | 1,5% per kant, de reparatie van paragraaf 3 aan |
 | Afgeleide reeksen | high en low van de via BTC/USD afgeleide reeksen worden gebruikt zoals ze in de bestanden staan, en de primaire reeks is die uit het manifest, ook als hij afgeleid is (besluiten c en d uit `docs/kluis-data.md`, door de orchestrator overgenomen op aanbeveling). High en low zijn daar een benadering, en de kampioen gebruikt ze wel: de rangorde (ATR/koers), de beginstop (3x ATR) en de stop op het laagste punt van 20 dagen rekenen op die coins dus op een benadering |
@@ -596,12 +623,17 @@ de coin wordt vooral door de coinkluis getoetst, en daar alleen op het teken, op
    laagste punt rekenen daar op een benadering.
 3. Alle coins in beide kluizen zijn overlevers van de huidige beurslijsten, en de coinkluis is
    gefilterd op omzet over de hele periode. Dat bevoordeelt altcoins tegenover BTC.
-4. H5 en elke regel die bij minder dan 24 coins dezelfde coins kiest als de kampioen, kan op de
-   kluis niets bewijzen (paragraaf 9, kandidaat zonder kluistoets).
+4. Een run waarvan het enige verschil met de kampioen de voorselectie op omzet van H5 is, met N van
+   13 of meer (H5 zelf heeft N = 40), kiest in de bindende tijdkluis-toets (hoogstens 13 coins op
+   één dag) alleen op de dagen van de ondergrens van 90 candles iets anders dan de kampioen. Zo'n
+   run kan op de kluis niets bewijzen (paragraaf 9, kandidaat zonder kluistoets).
 5. In de coinkluis-toets komen de poort en BTC uit de al bekeken hoofdset.
 6. H4 gedraagt zich bij ongeveer 7 coins anders dan bij 142.
-7. Rij 3 van paragraaf 11 vergelijkt een mandje van 5 uit ongeveer 7 oude altcoins met BTC houden,
+7. Rij 2 van paragraaf 11 vergelijkt een mandje van 5 uit ongeveer 7 oude altcoins met BTC houden,
    niet het mandje van de 148 van nu.
+8. `K` bepaalt alleen het label kandidaat of bewezen, geen eindoordeel. Wie finalist wordt, hangt af
+   van a-0,05 en de eisen b tot en met i over hoogstens 15 runs. De echte bescherming tegen toeval
+   is de kluis.
 
 ## 11. Eindoordeel
 
@@ -620,14 +652,16 @@ Precies één rij geldt; de voorwaarden sluiten elkaar uit:
 
 | rij | voorwaarde | oordeel |
 |---|---|---|
-| 1 | er is minstens één geldige finalist | voorstel voor de app: de geldige finalist, bij twee geldige finalisten die met het hoogste gemiddelde `d` op de kluis. De beslissing is aan Thom en Kevin. Of het mandje van BTC houden verliest, wordt erbij gepubliceerd |
-| 3 | er is geen geldige finalist, en het mandje verliest van BTC houden | het eerlijke advies is BTC houden of BTC boven EMA200; beide worden gepubliceerd. Het mandje wordt alleen nog in de naloop gevolgd |
-| 2 | er is geen geldige finalist, en het mandje verliest niet van BTC houden | het mandje blijft, met het label "niet aantoonbaar beter dan BTC houden", aangevuld met "beter dan Nu" alleen als het gemiddelde van `g_mandje(t) - g_Nu(t)` op de kluis groter dan 0 is (alleen het teken) |
+| 1 | er is minstens één geldige finalist | voorstel voor de app: de geldige finalist, bij twee geldige finalisten die met het hoogste gemiddelde `d` op de kluis, en bij een gelijk gemiddelde `d` de sterkste volgens paragraaf 9. De beslissing is aan Thom en Kevin. Of het mandje van BTC houden verliest, wordt erbij gepubliceerd |
+| 2 | er is geen geldige finalist, en het mandje verliest van BTC houden | het eerlijke advies is BTC houden of BTC boven EMA200; beide worden gepubliceerd. Het mandje wordt alleen nog in de naloop gevolgd |
+| 3 | er is geen geldige finalist, en het mandje verliest niet van BTC houden | het mandje blijft, met het label "niet aantoonbaar beter dan BTC houden", aangevuld met "beter dan Nu" alleen als het gemiddelde van `g_mandje(t) - g_Nu(t)` op de kluis groter dan 0 is (alleen het teken) |
 
 In elke rij gaan de finalisten die geen voorstel zijn (niet bewezen beter, bewezen beter maar
-verliezend van BTC houden, of bij rij 1 de tweede geldige finalist) en de kandidaten zonder
-kluistoets (paragraaf 9) in de papieren naloop, naast wat er in de app staat. Dat geldt ook bij nul,
-één of twee finalisten: zonder finalist kan alleen rij 2 of 3 gelden.
+verliezend van BTC houden, of bij rij 1 de tweede geldige finalist), de kandidaten zonder
+kluistoets (paragraaf 9) en de runs met uitkomst kandidaat of bewezen die geen finalist werden in
+de papieren naloop, naast wat er in de app staat. Dat geldt ook bij nul, één of twee finalisten:
+zonder finalist kan alleen rij 2 of 3 gelden. De papieren naloop wordt na het bevriezen in een eigen
+document beschreven en verandert geen oordeel van dit contract.
 
 Elk getal wordt gepubliceerd zoals het uitvalt.
 
@@ -644,11 +678,11 @@ Elk getal wordt gepubliceerd zoals het uitvalt.
 Waar de brief meer dan één lezing toeliet, is de eenvoudigste genomen:
 
 - `K` telt de te meten hypothese zelf mee (H1 is `K` = 41).
-- Een verwante variant is geen hypothese: hij telt in `K`. (De rij van 6 en het maximum van 20
-  hypotheses zijn vervallen, paragraaf 9.)
-- "Bewezen" met een latere `K` kan teruggezet worden naar "kandidaat"; "finalist" hangt aan
-  `p` < 0,05 en verandert niet.
-- De kluis gaat ook open bij nul finalisten, omdat het derde eindoordeel de kluis nodig heeft.
+- Een verwante variant is geen hypothese: hij telt in `K`.
+- "Bewezen" met een latere `K` kan teruggezet worden naar "kandidaat"; "finalist" hangt aan a-0,05
+  en de eisen b tot en met i, niet aan `K`.
+- De kluis gaat ook open bij nul finalisten, omdat rij 2 en 3 van paragraaf 11 (verliest het
+  mandje van BTC houden) de kluis nodig hebben.
 - "Vergelijkbare terugval" is hier 5 procentpunt, gelijk aan eis e.
 - "Rest cash" bij H1 is wat niet belegd is, niet een derde deel erbovenop.
 - "Tot de poort opnieuw opengaat" (H8) is een overgang van gesloten naar open na de rem.
@@ -692,11 +726,11 @@ zelf veranderen er niet door.
    de candles die er zijn. "Historie" is die van het stuk. (Bouw van het harnas, 30 nov 2026.)
 9. H6, "5 coins (buren 4 en 7)": het aantal coins waaruit gekozen wordt (de 4, 5 of 7 met de hoogste
    omzet); het aantal plekken blijft 5, zoals bij de kampioen, en de plekken worden gevuld op omzet,
-   hoogste eerst. H6 kan alleen "gemeten" worden, dus
-   deze keuze verandert geen oordeel. (Bouw van het harnas, 30 nov 2026.)
-10. H7, de som `S`: over de 5 rustigste coins van die signaaldag die gekocht mogen worden; bij de
-    herrun van eis d(2) dus zonder de uitgesloten coins, zoals de kampioen zijn plek opvult met de
-    volgende coin. Anders blijft het aandeel van een uitgesloten coin als cash liggen en zakt H7 per
+   hoogste eerst. H6 kan alleen "gemeten" worden, dus deze keuze verandert geen oordeel. (Bouw van
+   het harnas, 30 nov 2026.)
+10. H7, de som `S`: over de 5 rustigste coins van die signaaldag die niet door eis d(2) zijn
+    uitgesloten; al gehouden coins tellen mee, zoals de regel van H7 zegt. Bij de herrun van eis
+    d(2) vult `S` dus aan met de volgende coin, zoals de kampioen zijn plek opvult. Anders blijft het aandeel van een uitgesloten coin als cash liggen en zakt H7 per
     constructie, hetzelfde soort probleem dat besluit 2 voor H1 oploste. (Review van het harnas;
     keuze van de orchestrator op advies van de eindreview, 30 nov 2026.)
 11. H8, "de top wordt gelijkgesteld aan het slotvermogen": het slotvermogen van de signaaldag waarop
@@ -719,6 +753,22 @@ zelf veranderen er niet door.
 17. "Op exact dezelfde commit" bij het herhalen van een technisch mislukte run (paragraaf 6) betekent:
     dezelfde bevroren hashes en dezelfde hash van het baanbestand; het uitvoerbestand van de mislukte
     poging mag ertussen gecommit zijn. (Review van het harnas, 30 nov 2026.)
+18. De ijklijnen BTC houden en BTC boven EMA200 (`eenMunt` in `meting-algoritme.ts`, via
+    `ijklijnen` in `loop.ts`): ze beginnen met alleen kas en kopen op de open van de tweede dag van
+    de periode, met 1,5% instapkosten. BTC boven EMA200 betaalt bij elke wissel 1,5% op de open, bij
+    kopen en bij verkopen. Op de einddatum verkopen ze niet: een open BTC-positie staat in het
+    laatste vermogen tegen het slot, zonder verkoopkosten. Een strategie sluit haar open posities op
+    de einddatum wel met verkoopkosten (lezing 3). Daardoor ligt het eindvermogen van een ijklijn
+    die op de einddatum belegd is hoogstens een factor 1/0,985 (ongeveer 1,5%) hoger dan bij sluiten
+    met kosten, eenmalig. Dat maakt "verliest van BTC houden" (paragraaf 11) iets strenger voor het
+    mandje en voor een finalist, met hoogstens dat eenmalige verschil in het eindvermogen; de
+    terugval van BTC houden in eis e en paragraaf 10 punt 3 kan daardoor hoogstens ongeveer 1,5
+    procentpunt minder diep zijn, en alleen als zijn diepste punt op de einddatum valt. Zo rekent het
+    bevroren harnas.
+    (Gelezen in de code van het harnas, commit `93968ab`, 30 nov 2026.)
+19. De BTC-voorwaarde van de poort van de kampioen en van Nu is in de code `poortOpen` uit
+    `meting-kansen.ts`: het BTC-slot strikt boven de EMA50 van BTC, vanaf candle-index 50, samen
+    met de breedte-eis. (Gelezen in de code van het harnas, commit `93968ab`, 30 nov 2026.)
 
 ## 14. Besluiten van Thom
 
@@ -772,17 +822,19 @@ was, en punt 5 tot en met 8 na de eindreview.
 **Keuzes van de orchestrator op advies van de eindreview, 30 nov 2026, aan Thom gemeld; ze liggen
 vast met het bevriezen.**
 
-1. Een regel die in de kluis niets anders kan kiezen dan de kampioen is geen finalist: een
-   "kandidaat zonder kluistoets" (paragraaf 9) gaat in de papieren naloop.
-2. De som `S` van H7 loopt over de 5 rustigste coins die gekocht mogen worden, bij eis d(2) dus
-   zonder de uitgesloten coins (paragraaf 13, lezing 10).
+1. Een run waarvan het enige verschil met de kampioen de voorselectie op omzet van H5 is, met N van
+   13 of meer, kiest in de bindende tijdkluis-toets alleen op de dagen van de ondergrens van 90
+   candles iets anders dan de kampioen. Bij uitkomst kandidaat of bewezen is hij een "kandidaat
+   zonder kluistoets" (paragraaf 9): geen finalist, wel in de papieren naloop.
+2. De som `S` van H7 loopt over de 5 rustigste coins van die signaaldag die niet door eis d(2) zijn
+   uitgesloten; al gehouden coins tellen mee, zoals de regel van H7 zegt (paragraaf 13, lezing 10).
 3. De kern van H1 koopt op de holdout en in de coinkluis BTC uit de hoofdset; eis h, eis i en de
    coinkluis-toets toetsen die kern daardoor niet onafhankelijk, alleen de tijdkluis-toets doet dat
    (paragraaf 13, lezing 5).
 4. High en low van de afgeleide reeksen blijven (besluit c uit `docs/kluis-data.md`), met de
    juiste motivering in 10a: de rangorde en de stops gebruiken ze wel.
-5. Eis i wordt op de holdout gerekend, omdat op de hoofdset geen bestand vóór de einddatum ophoudt
-   (paragraaf 5, eis i; paragraaf 3 punt 2).
+5. Eis i wordt op de holdout gerekend, omdat op de hoofdset geen bestand meer dan 3 dagen vóór de
+   einddatum ophoudt (paragraaf 4, paragraaf 5 eis i, paragraaf 3 punt 2).
 
 **Kleinere keuzes bij het schrijven van dit contract; ze liggen vast met het bevriezen:**
 
