@@ -4,10 +4,10 @@ Stand op 30 nov 2026, branch `claude/meting-loop-harnas-ddaed3`. Overgedragen om
 het werk gaat verder in een sessie op ai-workstation, op dezelfde manier (orchestrator die bouwers en
 aparte reviewers inzet).
 
-**Stand in één regel:** fase 1 (de reparatie uit contract paragraaf 3) is gebouwd en gecommit
-(3513cd1) maar nog NIET door een aparte reviewer bekeken; fase 2 (loopscript, beoordelaar,
-datavastheid, variantcontrole, zelfcontroles, `bevries`) is niet begonnen, alleen contract 07faca2
-is gemerged (fb4c2eb).
+**Stand in één regel:** fase 1 (de reparatie uit contract paragraaf 3) is gebouwd, gereviewd en
+gecommit; van fase 2 is deel A gebouwd (datavastheid, simulator met haken, hypothesetype, zelftoets in
+`app/scripts/loop/loop.ts`), nog niet gereviewd; deel B (beoordelaar, variantcontrole, runprotocol,
+`bevries`, `docs/algoritme-loop-harnas.md`) is niet begonnen.
 
 ---
 
@@ -97,7 +97,7 @@ Fase 1 is gereviewd. De eerste review (aparte opus code-reviewer) gaf de bevindi
 
 ## 5. Half af
 
-Geen bestanden. De bouwer van fase 2 had alleen contract 07faca2 gemerged (commit fb4c2eb) toen hij stopte. `app/scripts/loop/` en `docs/algoritme-loop-harnas.md` bestaan nog niet.
+Fase 2 deel A staat in `app/scripts/loop/` (`loop.ts`, `data-manifest.json`, de drie lege baanbestanden, `uitslag/`). `beoordeel.ts` en `docs/algoritme-loop-harnas.md` bestaan nog niet (deel B).
 
 ## 6. Niet begonnen
 
@@ -126,6 +126,28 @@ Al besloten voor fase 2 (nog te bouwen):
 10. Bestandsnamen volgens contract paragraaf 8 (`app/scripts/loop/loop.ts` en `app/scripts/loop/beoordeel.ts`) in plaats van `app/scripts/meting-loop.ts` uit de brief: het contract is leidend.
 11. Walk-forward wordt niet gebouwd (H1 tot en met H8 hebben vaste instellingen); een hypothese met een keuzeset wordt geweigerd met een melding. Open punt.
 12. Eis d(1): bij gelijke jaarsommen telt het vroegste jaar.
+
+Fase 2, deel A (datavastheid en simulator in `app/scripts/loop/loop.ts`):
+15. Elke set (de 148, de 57 voor de breedte, de holdout) wordt geladen met `tot` = de einddatum, ook voor de kampioen en Nu, en de reparatie staat aan voor de kampioen, Nu en elke uitdager. Onderdeel `lat` laadt zonder `tot`; de zelftoets toont dat de kampioen zoals `lat` hem bouwt (reparatie uit) met en zonder `tot` dezelfde dagreeks geeft (2572 van 2572 dagen gelijk met `Object.is`), omdat geen bestand een candle na de einddatum heeft (de datacontrole weigert dat).
+16. Verkopen door een regel (daghaak, de kern die uit moet): op de open van de eerste candle van die coin op of na de beslisdag, als dat eerder is dan de eigen uitstap. Heeft het stuk geen candle meer, dan blijft de eigen uitstap staan (gat-uitstap, delisting of doorlopend); bij een gat is dat ook de eerste open daarna. Tot die open staat de positie op het laatste slot. Zo'n verkoop telt als afgerond en heeft geen reparatiesoort.
+17. Volgorde op de open: eerst de eigen uitstappen op de open, dan de verkopen door een regel, dan de kern (verkopen, of kopen als hij aan moet en niet belegd is), dan het mandje. Bij een krappe kas gaat de kern dus voor het mandje.
+18. De kern heeft geen stop, geen doel en geen houdtijd (stop 0, doel oneindig); hij gaat uit door de kernregel, een reparatie-uitstap of het einde van de periode. Hij koopt alleen op een dag waarop zijn coin een candle heeft, met `min(deel x vermogen van gisteren, kas)`. Hij telt niet als plek van het mandje, en het mandje mag dezelfde coin kopen. "Pas na de uitstapdag opnieuw" (`vrijNa`) geldt per herkomst.
+19. Deelposities: het bedrag in gelijke delen, elk deel een eigen `handel()` met `low20` vervangen door het laagste van N dagen inclusief de dag zelf; de plek is vrij als alle delen uit zijn, en "pas na de uitstapdag opnieuw" rekent vanaf het laatste deel. Alleen met een uitstap van soort `low20` (U4: beginstop 3x ATR, 365 dagen), anders weigert de simulator.
+20. Een haak ziet de stand na het slot van gisteren: `posities()` is de stand vóór de verkopen op de open, bars hebben geen `instap`, alles is bevroren. Of een coin op de signaaldag een bar heeft, hangt in het harnas (`laadCoin`) af van of zijn volgende candle de dag erna is; dat is geen prijs en blijft zo, zodat de kampioen gelijk blijft. "Coins met een bar die dag" (H4) zijn dus de coins die de dag erna handelen.
+21. Mediane dagomzet: over de laatste N candles van het stuk t/m de signaaldag (candles, geen kalenderdagen), bij een even aantal het gemiddelde van de twee middelste, `null` bij minder dan N candles. Het vaste minimum van 90 candles (H5) is apart: `aantalCandles(sym) >= 90`.
+22. Kandidaten die de daghaak teruggeeft worden genomen zoals gegeven: de instapregel (de poort) gaat er niet nog eens overheen; de standaardlijst (`standaard()`) heeft hem wel. Uitsluiten, "al in het mandje", "pas na de uitstapdag opnieuw" en "de volgende candle is morgen" gelden altijd.
+23. Bedraghaak: een bedrag onder 1e-9 slaat die kandidaat over en gaat door met de volgende; een lege kas stopt het kopen (zonder haak stopt een bedrag onder 1e-9 het kopen, zoals in `portefeuille()`).
+24. Een trade (eis g) is een positie-id (`SimUitkomst.trades`): delen samen één, kernposities en lopende posities tellen mee. Voor eis d(2) staat elk deel apart in `posities` met zijn eigen `bedrag`.
+25. De poorthaak wordt vanaf de tweede dag van de periode één keer per dag aangeroepen. Een poort met een toestand die eerder begint (H2: vanaf candle 200) bouwt die toestand zelf op uit `btcCandles()`, dat de hele BTC-historie t/m de signaaldag geeft.
+26. Uitsluiten geldt voor elke herkomst, ook de kern (brief). Bij eis d(2) met een kern komen de 3 coins nooit uit BTC, dus daar verandert het niets.
+27. De kern zoekt zijn coin in `SimOpties.kernCoins`, standaard de handelset. Op de holdout staat geen BTC; zie gat 1 hieronder.
+
+Gaten in het contract (niet gewijzigd, voorstel erbij):
+1. Eis h bij H1: de holdout bevat geen BTC. Het contract zegt niet of de kern op de holdout BTC uit de hoofdset koopt. Voorstel: wel (`kernCoins` = de hoofdset), naar analogie van "zelfde poort uit BTC" in eis h; de integrator legt het vast vóór de run van H1.
+2. H8: "op die dag wordt de top gelijkgesteld aan het slotvermogen". Bij een poort die op de signaaldag openspringt is "die dag" de signaaldag (het slot dat op de open bekend is) of de dag van de open. Voorstel: het slot van de signaaldag, want het slot van de dag van de open is op die open nog niet bekend.
+3. H7: "de 5 rustigste coins van die signaaldag": uit alle coins met een bar, of alleen die de instap kiest (poort open), en tellen bij eis d(2) uitgesloten coins mee? Voorstel: de 5 rustigste uit de standaardlijst, met uitgesloten coins eruit, zodat S over dezelfde coins gaat als die gekocht kunnen worden.
+4. Eis d(2) noemt posities die "na de laatste dag van de periode nog in de open posities" staan. Met `tot` gaat elke lopende positie op de laatste dag uit op het slot van die dag (uitdatum = de einddatum, `af` false), dus die verzameling is in de praktijk leeg; de bijdrage is dezelfde (het slot van de laatste dag met verkoopkosten). Geen wijziging nodig.
+5. Niet het contract maar de werkwijze: `.gitignore` sluit `*.log` uit, dus `loop/uitslag/<id>.log` uit het runprotocol komt alleen met `git add -f` in een commit (of met een andere extensie).
 
 ## 8. Data
 
