@@ -111,10 +111,16 @@ Fase 1 (reparatie):
 3. "Laatste stuk" is letterlijk het laatste bewaarde stuk; delisting vereist ook dat er na het stuk geen candle meer in het ruwe bestand staat.
 4. Dagen tot de einddatum als datumverschil: meer dan 3 is delisting, 1 tot 3 doorlopend, 0 via de bestaande code.
 5. Doorlopend: `af = false`, `uitDatum = eindDatum`, uitprijs het laatste slot.
-6. Een gat dat na de einddatum eindigt (staat niet in het contract): lopende trade (`gatNaEinde`). Kwam in de data niet voor.
-7. `delistingVerlies` werkt alleen met `reparatie` aan.
+6. Een candle na de einddatum telt als afwezig (vervangt de eerdere lezing `gatNaEinde`, vervallen door B1). Een gat dat tot na de einddatum loopt valt dus onder delisting of doorlopend, gerekend vanaf de laatste candle van het stuk: 3 dagen of minder vóór de einddatum is doorlopend, meer dan 3 dagen is delisting. Zo geeft dezelfde coin dezelfde uitkomst, of de set nu met `tot` geladen is of niet. Kwam in de data niet voor.
+7. `delistingVerlies` werkt alleen met `reparatie` aan; anders gooit `handel()` (en `portefeuille()`/`losseTrades()` bij de `Strategie`) een fout.
 8. `opKnip` blijft true bij gat buiten 0,2 tot 5x, sprong en delisting; false bij gat-uitstap op de open en bij doorlopend.
 9. Onderdeel `reparatie` telt per genomen trade hetzelfde signaal onder de andere instelling.
+
+Na de review van fase 1 (bevindingen B1 tot en met B11):
+13. Een doorlopende positie wordt in `portefeuille()` op het slot van de einddatum gesloten met verkoopkosten, net als elke positie die op de einddatum nog loopt. Het contract (paragraaf 3) zegt "blijft open en wordt gewaardeerd op het laatste slot"; het verschil is alleen formeel (de verkoopkosten op de laatste dag gelden voor elke open positie).
+14. Een gat is een tijdsverschil van meer dan 3 dagen tussen twee candles, zoals `stukken()` knipt; precies 3 dagen is geen gat. De factor 0,2 en 5 tellen als binnen, ook zoals `stukken()`; `handel()` gebruikt dezelfde uitdrukkingen.
+
+Wat de review veranderde (commit na aee5218): een candle na de einddatum telt in `handel()` als afwezig en de soort `gatNaEinde` is weg (B1); het onderdeel `reparatie` laadt alle sets met `tot` = einddatum en telt de bestanden per einddag-categorie (B2); `handel()`, `portefeuille()` en `losseTrades()` gooien een fout bij reparatie zonder ruw bestand of geldige `ruwStart`, bij `delistingVerlies` zonder reparatie (B3) en bij `knipVerlies` samen met reparatie (B8); de route van ruwe candles naar `Coin[]` is de geëxporteerde functie `coinsUitRuw()`, getoetst met een bestand van twee stukken (B4); een volgende candle zonder gat en zonder sprong is een fout in plaats van het label `sprong` (B5); de zelftoets dekt nu de grenzen 3 dagen, 0,2x en 5x (gelijk aan `stukken()`), een gat direct na de instapcandle, het vangnet en `portefeuille()` met doorlopend en delisting (ook -90%, met kosten), en een mislukte toets schrijft naar stderr en zet de exitcode op 1 (B7); het onderdeel `reparatie` print een eigen kop met 1,5% per kant en rekent de einddagen met datumstrings (B9); `stukNr` is weg (B10). B6 en B11 zijn lezing 13 en 14. Met de schakelaar uit veranderen geen rekenpaden en geen bestaande prints.
 
 Al besloten voor fase 2 (nog te bouwen):
 10. Bestandsnamen volgens contract paragraaf 8 (`app/scripts/loop/loop.ts` en `app/scripts/loop/beoordeel.ts`) in plaats van `app/scripts/meting-loop.ts` uit de brief: het contract is leidend.

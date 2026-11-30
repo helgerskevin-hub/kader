@@ -54,9 +54,9 @@ export interface Coin {
   barOp: Map<number, Bar>;
   laatsteDatum: string;
   // Alleen voor de reparatie (docs/algoritme-loop-plan.md, paragraaf 3): het ruwe bestand na het
-  // `tot`-filter, de plek van de eerste candle van dit stuk daarin, het volgnummer van het stuk en of
-  // het het laatste bewaarde stuk van het bestand is. laadSet() vult ze; een losse laadCoin() niet.
-  ruw?: Candle[]; ruwStart?: number; stukNr?: number; laatsteStuk?: boolean;
+  // `tot`-filter, de plek van de eerste candle van dit stuk daarin en of het het laatste bewaarde
+  // stuk van het bestand is. coinsUitRuw() vult ze; een losse laadCoin() niet.
+  ruw?: Candle[]; ruwStart?: number; laatsteStuk?: boolean;
 }
 
 export function laadCoin(sym: string, c: Candle[]): Coin {
@@ -93,10 +93,15 @@ export function laadSet(map: string, alleen?: string[], tot?: string): Coin[] {
   console.error(`Kenmerken berekenen voor ${syms.length} coins uit ${map.split('/').slice(-1)[0]}...`);
   return syms.flatMap(s => {
     const ruw = (JSON.parse(readFileSync(join(map, `${s}.json`), 'utf8')) as Candle[]).filter(x => !tot || datumVan(x.tijd) <= tot);
-    // stukken() geeft slices, dus de eerste candle van een stuk is hetzelfde object als in `ruw`.
-    return stukken(ruw).map((c, k, alle) => Object.assign(laadCoin(alle.length > 1 ? `${s}#${k + 1}` : s, c),
-      { ruw, ruwStart: ruw.indexOf(c[0]), stukNr: k, laatsteStuk: k === alle.length - 1 }));
+    return coinsUitRuw(s, ruw);
   });
+}
+
+// Van het ruwe bestand van één coin naar zijn stukken, elk een eigen Coin (SYM, of SYM#1, SYM#2 ...).
+export function coinsUitRuw(s: string, ruw: Candle[]): Coin[] {
+  // stukken() geeft slices, dus de eerste candle van een stuk is hetzelfde object als in `ruw`.
+  return stukken(ruw).map((c, k, alle) => Object.assign(laadCoin(alle.length > 1 ? `${s}#${k + 1}` : s, c),
+    { ruw, ruwStart: ruw.indexOf(c[0]), laatsteStuk: k === alle.length - 1 }));
 }
 
 // Plan 6a: knippen bij een gat van meer dan 3 dagen of een open buiten 0,2 tot 5 keer het slot
@@ -150,15 +155,18 @@ export interface Trade {
 }
 // gat: open na het gat; gatSlot: gat, maar die open lag buiten 0,2 tot 5x het slot; sprong: open
 // buiten 0,2 tot 5x zonder gat; delisting: bestand hield meer dan 3 dagen voor de einddatum op;
-// doorlopend: bestand hield 1 tot 3 dagen voor de einddatum op; gatNaEinde: het gat liep tot na de
-// einddatum, de trade liep dus nog.
-export type ReparatieSoort = 'gat' | 'gatSlot' | 'sprong' | 'delisting' | 'doorlopend' | 'gatNaEinde';
+// doorlopend: bestand hield 1 tot 3 dagen voor de einddatum op. Een candle na de einddatum telt
+// als afwezig, dus een gat dat tot na de einddatum loopt valt onder delisting of doorlopend.
+export type ReparatieSoort = 'gat' | 'gatSlot' | 'sprong' | 'delisting' | 'doorlopend';
 export interface HandelOpties { reparatie?: boolean; delistingVerlies?: number }
 
 // Eén trade vanaf de open van candle i+1. Gap- en kostenregels als simuleer() in meting-kansen.ts:
 // een gap rekent met de open, raakt een candle stop en doel allebei dan telt de stop. Een
 // meelopende stop en een verkoopregel worden op het slot bepaald en gelden vanaf de volgende dag.
 export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: number, eindDatum: string, crash = false, opties: HandelOpties = {}): Trade | null {
+  if (opties.delistingVerlies !== undefined && !opties.reparatie) throw new Error('handel(): delistingVerlies werkt alleen met reparatie aan');
+  if (opties.reparatie && (!coin.ruw || coin.ruwStart === undefined || coin.ruwStart < 0))
+    throw new Error(`handel(): reparatie aan, maar ${coin.sym} heeft geen ruw bestand of geen geldige ruwStart (laad via laadSet of coinsUitRuw)`);
   const { c } = coin;
   const i = b.i;
   const eigen = u.niveaus ? u.niveaus(b, b.instap) : null;
@@ -197,24 +205,27 @@ export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: 
   // was. Wat er in het ruwe bestand na het stuk komt bepaalt de uitprijs. Voorrang: gat, sprong,
   // delisting. Een stuk dat precies op i + maxDagen eindigt valt hier niet onder: dan is de
   // houdtijd om en geldt het slot, zoals altijd.
-  if (opties.reparatie && laatste < i + u.maxDagen && coin.ruw && coin.ruwStart !== undefined) {
-    const ruw = coin.ruw, n = coin.ruwStart + laatste;   // de laatste candle van het stuk, in het ruwe bestand
+  if (opties.reparatie && laatste < i + u.maxDagen) {
+    const ruw = coin.ruw!, n = coin.ruwStart! + laatste;   // de laatste candle van het stuk, in het ruwe bestand
     const slot = c[laatste].close;
-    const volgende = ruw[n + 1];
+    // Een candle na de einddatum telt als afwezig: zo geeft dezelfde coin dezelfde uitkomst, of het
+    // bestand nu met `tot` geladen is of niet. Het geval valt dan onder delisting of doorlopend.
+    const volgende = ruw[n + 1] && datumVan(ruw[n + 1].tijd) <= eindDatum ? ruw[n + 1] : undefined;
     if (volgende) {
+      // Gat en factor precies zoals stukken() knipt: meer dan 3 dagen, en 0,2 en 5 tellen als binnen.
       const gat = (volgende.tijd as number) - (ruw[n].tijd as number) > 3 * DAG_MS;
       const factor = volgende.open / slot;
-      if (gat && factor >= 0.2 && factor <= 5) {
-        const d = datumVan(volgende.tijd);
-        // uitIdx één voorbij het stuk: de candle na het gat hoort niet bij dit stuk.
-        if (d <= eindDatum) return { ...uit(volgende.open, laatste + 1, true), uitDatum: d, reparatie: 'gat' };
-        return { ...uit(slot, laatste, false, false), uitDatum: eindDatum, reparatie: 'gatNaEinde' };
+      const binnen = factor >= 0.2 && factor <= 5;
+      // uitIdx één voorbij het stuk: de candle na het gat hoort niet bij dit stuk.
+      if (gat && binnen) return { ...uit(volgende.open, laatste + 1, true), uitDatum: datumVan(volgende.tijd), reparatie: 'gat' };
+      if (!binnen) {
+        // Een hergebruikte ticker (gat) of een redenominatie (sprong): het laatste slot, zoals vroeger.
+        return { ...uit(slot, laatste, false), opKnip: true, reparatie: gat ? 'gatSlot' : 'sprong' };
       }
-      // Een hergebruikte ticker (gat) of een redenominatie (sprong): het laatste slot, zoals vroeger.
-      return { ...uit(slot, laatste, false), opKnip: true, reparatie: gat ? 'gatSlot' : 'sprong' };
+      throw new Error(`handel(): ${coin.sym} heeft na ${coin.datum[laatste]} een volgende candle zonder gat en zonder sprong; daar had stukken() niet geknipt`);
     }
-    // Geen candle meer in het bestand. Meer dan 3 dagen voor de einddatum: delisting. 1 tot 3 dagen:
-    // doorlopend, de trade loopt nog en staat tot de einddatum op het laatste slot.
+    // Geen candle meer in het bestand t/m de einddatum. Meer dan 3 dagen voor de einddatum:
+    // delisting. 1 tot 3 dagen: doorlopend, de trade loopt nog en staat tot de einddatum op het laatste slot.
     const dagen = (Date.parse(eindDatum) - Date.parse(coin.datum[laatste])) / DAG_MS;
     if (dagen > 3) {
       const prijs = opties.delistingVerlies !== undefined ? instap * (1 - opties.delistingVerlies) : slot;
@@ -265,9 +276,16 @@ export interface Strategie {
   delistingVerlies?: number;
 }
 
+// Geen stille no-ops: een instelling die niets zou doen of twee keer dezelfde uitstap zou overschrijven, weigert.
+function controleerStrategie(s: Strategie) {
+  if (s.delistingVerlies !== undefined && !s.reparatie) throw new Error(`Strategie "${s.naam}": delistingVerlies werkt alleen met reparatie aan`);
+  if (s.knipVerlies !== undefined && s.reparatie) throw new Error(`Strategie "${s.naam}": knipVerlies en reparatie samen kan niet, kies er een`);
+}
+
 // --- per coin, als losse trades (zoals meting M en N) ------------------------------------------
 
 export function losseTrades(set: Coin[], s: Strategie, eind: string): Trade[] {
+  controleerStrategie(s);
   const kosten = s.kosten ?? KOSTEN_ETORO, minStop = s.minStop ?? 0;
   const uit: Trade[] = [];
   for (const coin of set) {
@@ -292,6 +310,7 @@ export interface Curve { datums: string[]; vermogen: number[]; belegd: number[];
 // rest tegen het slot gewaardeerd. Elke trade is vooraf uitgerekend; de portefeuille kiest alleen
 // welke ze neemt.
 export function portefeuille(set: Coin[], s: Strategie, datums: string[]): Curve {
+  controleerStrategie(s);
   const kosten = s.kosten ?? KOSTEN_ETORO, minStop = s.minStop ?? 0;
   const N = s.plekken ?? 10;
   const rang = RANGORDES[s.rang ?? 'score'];
@@ -441,7 +460,9 @@ if (onderdeel) {
   const eind = datums[datums.length - 1];
   const jaren = [...new Set(datums.map(d => d.slice(0, 4)))];
   const set = holdout ? laadSet(MAP_HOLDOUT) : set57;
-  console.log(`\nMETING O, ${onderdeel}. ${holdout ? 'HOLDOUT' : 'De 57 coins'}: ${set.length} coins, ${datums[0]} t/m ${eind}. 1% per kant, instap op de open na het signaal.\n`);
+  // Het onderdeel reparatie rekent met andere sets en 1,5% per kant en print daarom een eigen kop.
+  if (onderdeel === 'reparatie') console.log(`\nMETING O, reparatie. 148 coins en holdout, ${datums[0]} t/m ${eind}. 1,5% per kant, instap op de open na het signaal.\n`);
+  else console.log(`\nMETING O, ${onderdeel}. ${holdout ? 'HOLDOUT' : 'De 57 coins'}: ${set.length} coins, ${datums[0]} t/m ${eind}. 1% per kant, instap op de open na het signaal.\n`);
 
   const ijk = () => {
     const btcHouden = uitslag(eenMunt(btc, () => true, datums));
@@ -702,8 +723,9 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
   // aan, en aan met delistings op -90% van de instap.
   if (onderdeel === 'reparatie') {
     if (!existsSync(MAP_HOLDOUT)) { console.error('Geen holdout. Draai eerst node scripts/haal-holdout.mjs vanuit de repo-root.'); process.exit(1); }
-    const set148 = [...set57, ...laadSet(MAP_57, STANDAARD_UNIVERSUM.filter(s => !KLIMAAT_UNIVERSUM.includes(s)))];
-    const setHoldout = laadSet(MAP_HOLDOUT);
+    // Alle sets t/m de einddatum (`tot`), zodat geen candle na de einddatum meedoet.
+    const set148 = [...laadSet(MAP_57, KLIMAAT_UNIVERSUM, eind), ...laadSet(MAP_57, STANDAARD_UNIVERSUM.filter(s => !KLIMAAT_UNIVERSUM.includes(s)), eind)];
+    const setHoldout = laadSet(MAP_HOLDOUT, undefined, eind);
     const KOSTEN = 0.015;
     const KAMPIOEN: Strategie = { naam: 'Kampioen: regel C (I1 + U4, 5 plekken, rustig eerst)', instap: INSTAPPEN.I1, uitstap: UITSTAPPEN.U4, plekken: 5, rang: 'rustig', kosten: KOSTEN };
     const NU15: Strategie = { ...NU, naam: 'Nu: I0 + U0, 10 plekken', kosten: KOSTEN };
@@ -711,17 +733,18 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
     const SOORTEN: [ReparatieSoort, string][] = [
       ['gat', 'gat-uitstap, op de open na het gat'], ['gatSlot', 'gat, open buiten 0,2 tot 5x: laatste slot'],
       ['sprong', 'sprong zonder gat: laatste slot'], ['delisting', 'delisting'],
-      ['doorlopend', '1 tot 3 dagen doorlopend'], ['gatNaEinde', 'gat tot na de einddatum'],
+      ['doorlopend', '1 tot 3 dagen doorlopend'],
     ];
     const prijs = (x: number) => x.toPrecision(4);
     console.log(`  Reparatie uit docs/algoritme-loop-plan.md, paragraaf 3. 1,5% per kant, einddatum ${eind}.`);
     for (const [setNaam, set] of [['148 coins', set148], ['holdout', setHoldout]] as [string, Coin[]][]) {
       const perSym = new Map(set.map(c => [c.sym, c]));
       console.log(`\n  === ${setNaam}: ${set.length} reeksen ===`);
-      // Waar het bestand ophoudt (de laatste candle van het ruwe bestand, niet van het stuk).
-      const eindeBestand = set.filter(c => c.laatsteStuk).map(c => ({ sym: c.sym.split('#')[0], dagen: (Date.parse(eind) - (c.ruw![c.ruw!.length - 1].tijd as number)) / DAG_MS }));
-      const kort = eindeBestand.filter(x => x.dagen > 0 && x.dagen <= 3), weg = eindeBestand.filter(x => x.dagen > 3);
-      console.log(`  Bestanden die 1 tot 3 dagen voor de einddatum ophouden: ${kort.length}${kort.length ? ` (${kort.map(x => `${x.sym} ${x.dagen}d`).join(', ')})` : ''}. Meer dan 3 dagen ervoor (delisting): ${weg.length}.`);
+      // Waar het bestand ophoudt (de laatste candle van het ruwe bestand, niet van het stuk). Dagen als
+      // verschil van datumstrings, zoals handel() rekent. Eén regel per bestand: het laatste bewaarde stuk.
+      const eindeBestand = set.filter(c => c.laatsteStuk).map(c => ({ sym: c.sym.split('#')[0], dagen: (Date.parse(eind) - Date.parse(datumVan(c.ruw![c.ruw!.length - 1].tijd))) / DAG_MS }));
+      const op = eindeBestand.filter(x => x.dagen === 0), kort = eindeBestand.filter(x => x.dagen > 0 && x.dagen <= 3), weg = eindeBestand.filter(x => x.dagen > 3);
+      console.log(`  Bestanden per einddag: ${eindeBestand.length} met een bewaard stuk; op de einddatum ${op.length}, 1 tot 3 dagen ervoor ${kort.length}${kort.length ? ` (${kort.map(x => `${x.sym} ${x.dagen}d`).join(', ')})` : ''}, meer dan 3 dagen ervoor (delisting) ${weg.length}.`);
       for (const basis of [KAMPIOEN, NU15]) {
         console.log(`\n  ${basis.naam}`);
         console.log('    ' + 'variant'.padEnd(26) + 'CAGR'.padStart(8) + 'maxDD'.padStart(7) + 'eindvermogen'.padStart(14) + 'genomen'.padStart(9) + 'afgerond'.padStart(10));
@@ -732,7 +755,8 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
           return cv;
         });
         // Per genomen trade: hetzelfde signaal met de andere instelling doorgerekend. `nieuw` zegt
-        // of de genomen trade de gerepareerde is (dan oud = de ander).
+        // of de genomen trade de gerepareerde is (dan oud = de ander). Neemt minStop 0 en crash false
+        // aan, zoals KAMPIOEN en NU15 hierboven; een basis met minStop of crash vraagt een aanpassing hier.
         const vergelijk = (titel: string, trades: Trade[], ander: HandelOpties, nieuw: boolean) => {
           const per = new Map<ReparatieSoort, { oud: Trade; rep: Trade }[]>();
           for (const t of trades) {
@@ -781,57 +805,164 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
 // Zelftoets van de reparatie (docs/algoritme-loop-plan.md, paragraaf 3). Een stuk van zes vlakke
 // candles op 100 (dag 0 t/m 5); met U1 (stop 94, doel 118, 90 dagen) raakt niets, dus het stuk houdt
 // op terwijl de trade loopt. Wat er daarna in het ruwe bestand staat, bepaalt de uitstap.
+// Alle verwachte waarden zijn met de hand uitgerekend. Een mislukte toets schrijft een regel op
+// stderr en zet de exitcode op 1; een geslaagde zelftoets print niets.
 {
+  const toets = (goed: boolean, melding: string, ...extra: unknown[]) => {
+    if (goed) return;
+    console.error(`ZELFTOETS MISLUKT: ${melding}`, ...extra);
+    process.exitCode = 1;
+  };
+  const gooit = (f: () => unknown, deel: string) => { try { f(); return false; } catch (e) { return e instanceof Error && e.message.includes(deel); } };
   const dag = (k: number) => Date.UTC(2020, 0, 1 + k);
   const mk = (o: number, k: number): Candle => ({ open: o, high: o + 1, low: o - 1, close: o, volume: 1, tijd: dag(k) });
   const stuk = [0, 1, 2, 3, 4, 5].map(k => mk(100, k));
   const maak = (na: Candle[]): Coin => ({
     sym: 'R', c: stuk, datum: stuk.map(x => datumVan(x.tijd)), atr: stuk.map(() => 2), ema50: stuk.map(() => 0), low20: stuk.map(() => 0),
-    bars: [], barOp: new Map(), laatsteDatum: datumVan(dag(5)), ruw: [...stuk, ...na], ruwStart: 0, stukNr: 0, laatsteStuk: na.length === 0,
+    bars: [], barOp: new Map(), laatsteDatum: datumVan(dag(5)), ruw: [...stuk, ...na], ruwStart: 0, laatsteStuk: na.length === 0,
   });
   const b = { sym: 'R', i: 0, datum: datumVan(dag(0)), close: 100, instap: 100, atr: 2, poort: true } as Bar;
   const d = (k: number) => datumVan(dag(k));
   const AAN: HandelOpties = { reparatie: true };
+  const U1 = UITSTAPPEN.U1;
   const ok = (t: Trade | null, prijs: number, datum: string, opOpen: boolean, af: boolean, soort: ReparatieSoort | undefined) =>
     t !== null && Math.abs(t.uitPrijs - prijs) < 1e-9 && t.uitDatum === datum && t.uitOpOpen === opOpen && t.af === af && t.reparatie === soort;
+
   // Gat van 5 dagen, open 90 (0,9x): uit op de open na het gat.
-  const g = handel(maak([mk(90, 10)]), b, UITSTAPPEN.U1, 0, 0, d(30), false, AAN);
-  console.assert(ok(g, 90, d(10), true, true, 'gat') && g!.uitIdx === 6 && !g!.delisting, 'reparatie: gat-uitstap klopt niet', g);
+  const g = handel(maak([mk(90, 10)]), b, U1, 0, 0, d(30), false, AAN);
+  toets(ok(g, 90, d(10), true, true, 'gat') && g!.uitIdx === 6 && !g!.delisting, 'reparatie: gat-uitstap klopt niet', g);
   // Gat, maar de open is 10 (0,1x, hergebruikte ticker): het laatste slot.
-  const g2 = handel(maak([mk(10, 10)]), b, UITSTAPPEN.U1, 0, 0, d(30), false, AAN);
-  console.assert(ok(g2, 100, d(5), false, true, 'gatSlot'), 'reparatie: gat buiten 0,2-5x klopt niet', g2);
+  const g2 = handel(maak([mk(10, 10)]), b, U1, 0, 0, d(30), false, AAN);
+  toets(ok(g2, 100, d(5), false, true, 'gatSlot'), 'reparatie: gat buiten 0,2-5x klopt niet', g2);
   // Gat en sprong tegelijk (open 1000 na 5 dagen): gat gaat voor, de open valt buiten 5x, dus het slot.
-  const g3 = handel(maak([mk(1000, 10)]), b, UITSTAPPEN.U1, 0, 0, d(30), false, AAN);
-  console.assert(ok(g3, 100, d(5), false, true, 'gatSlot'), 'reparatie: voorrang gat boven sprong klopt niet', g3);
+  const g3 = handel(maak([mk(1000, 10)]), b, U1, 0, 0, d(30), false, AAN);
+  toets(ok(g3, 100, d(5), false, true, 'gatSlot'), 'reparatie: voorrang gat boven sprong klopt niet', g3);
   // Sprong zonder gat (open 1000 op dag 6): het laatste slot, zoals vroeger.
-  const s = handel(maak([mk(1000, 6)]), b, UITSTAPPEN.U1, 0, 0, d(30), false, AAN);
-  console.assert(ok(s, 100, d(5), false, true, 'sprong') && s!.opKnip === true, 'reparatie: sprong klopt niet', s);
+  const s = handel(maak([mk(1000, 6)]), b, U1, 0, 0, d(30), false, AAN);
+  toets(ok(s, 100, d(5), false, true, 'sprong') && s!.opKnip === true, 'reparatie: sprong klopt niet', s);
   // Bestand houdt 25 dagen voor de einddatum op: delisting op het laatste slot, of op 10% van de instap.
-  const x = handel(maak([]), b, UITSTAPPEN.U1, 0, 0, d(30), false, AAN);
-  console.assert(ok(x, 100, d(5), false, true, 'delisting') && x!.delisting, 'reparatie: delisting klopt niet', x);
-  const x9 = handel(maak([]), b, UITSTAPPEN.U1, 0.01, 0, d(30), false, { reparatie: true, delistingVerlies: 0.9 });
-  console.assert(ok(x9, 10, d(5), false, true, 'delisting') && Math.abs(x9!.r - (10 - 100 - 0.01 * 110) / 6) < 1e-9, 'reparatie: delisting op -90% klopt niet', x9);
+  const x = handel(maak([]), b, U1, 0, 0, d(30), false, AAN);
+  toets(ok(x, 100, d(5), false, true, 'delisting') && x!.delisting, 'reparatie: delisting klopt niet', x);
+  // -90%: uit op 10. Netto R = (10 - 100 - 0,01 x (100 + 10)) / 6 = -91,1 / 6.
+  const x9 = handel(maak([]), b, U1, 0.01, 0, d(30), false, { reparatie: true, delistingVerlies: 0.9 });
+  toets(ok(x9, 10, d(5), false, true, 'delisting') && Math.abs(x9!.r - (-91.1 / 6)) < 1e-9, 'reparatie: delisting op -90% klopt niet', x9);
   // 4 dagen voor de einddatum: delisting. 3 en 1 dag: doorlopend, de trade loopt nog tot de einddatum.
-  console.assert(ok(handel(maak([]), b, UITSTAPPEN.U1, 0, 0, d(9), false, AAN), 100, d(5), false, true, 'delisting'), 'reparatie: grens 4 dagen klopt niet');
-  console.assert(ok(handel(maak([]), b, UITSTAPPEN.U1, 0, 0, d(8), false, AAN), 100, d(8), false, false, 'doorlopend'), 'reparatie: grens 3 dagen klopt niet');
-  console.assert(ok(handel(maak([]), b, UITSTAPPEN.U1, 0, 0, d(6), false, AAN), 100, d(6), false, false, 'doorlopend'), 'reparatie: 1 dag klopt niet');
+  toets(ok(handel(maak([]), b, U1, 0, 0, d(9), false, AAN), 100, d(5), false, true, 'delisting'), 'reparatie: grens 4 dagen klopt niet');
+  toets(ok(handel(maak([]), b, U1, 0, 0, d(8), false, AAN), 100, d(8), false, false, 'doorlopend'), 'reparatie: grens 3 dagen klopt niet');
+  toets(ok(handel(maak([]), b, U1, 0, 0, d(6), false, AAN), 100, d(6), false, false, 'doorlopend'), 'reparatie: 1 dag klopt niet');
   // Bestand loopt t/m de einddatum: zoals altijd, de trade liep nog.
-  console.assert(ok(handel(maak([]), b, UITSTAPPEN.U1, 0, 0, d(5), false, AAN), 100, d(5), false, false, undefined), 'reparatie: tot de einddatum klopt niet');
-  // Het gat ligt na de einddatum: de trade liep nog.
-  console.assert(ok(handel(maak([mk(90, 10)]), b, UITSTAPPEN.U1, 0, 0, d(8), false, AAN), 100, d(8), false, false, 'gatNaEinde'), 'reparatie: gat na einddatum klopt niet');
+  toets(ok(handel(maak([]), b, U1, 0, 0, d(5), false, AAN), 100, d(5), false, false, undefined), 'reparatie: tot de einddatum klopt niet');
+
+  // B1: een candle na de einddatum telt als afwezig. Gat tot dag 10, einddatum dag 8: het stuk houdt
+  // 3 dagen ervoor op, dus doorlopend. Einddatum dag 9: 4 dagen, dus delisting. Precies op dag 10: gat.
+  // In alle drie gevallen gelijk aan hetzelfde bestand afgekapt op de einddatum (`tot`).
+  const gelijk = (a: Trade | null, z: Trade | null) => a !== null && z !== null && a.uitPrijs === z.uitPrijs && a.uitDatum === z.uitDatum &&
+    a.af === z.af && a.reparatie === z.reparatie && a.delisting === z.delisting && a.uitIdx === z.uitIdx;
+  const n8 = handel(maak([mk(90, 10)]), b, U1, 0, 0, d(8), false, AAN), n9 = handel(maak([mk(90, 10)]), b, U1, 0, 0, d(9), false, AAN);
+  toets(ok(n8, 100, d(8), false, false, 'doorlopend'), 'reparatie: gat tot na de einddatum, 3 dagen, klopt niet', n8);
+  toets(ok(n9, 100, d(5), false, true, 'delisting') && n9!.delisting, 'reparatie: gat tot na de einddatum, 4 dagen, klopt niet', n9);
+  toets(gelijk(n8, handel(maak([]), b, U1, 0, 0, d(8), false, AAN)) && gelijk(n9, handel(maak([]), b, U1, 0, 0, d(9), false, AAN)),
+    'reparatie: uitkomst hangt af van het afkappen op de einddatum');
+  toets(ok(handel(maak([mk(90, 10)]), b, U1, 0, 0, d(10), false, AAN), 90, d(10), true, true, 'gat'), 'reparatie: gat precies tot de einddatum klopt niet');
+
+  // Gat van precies 3 dagen is geen gat, in stukken() en in handel(). stukken(): 400 + 400 candles,
+  // 3 dagen ertussen geeft één stuk van 800, 4 dagen geeft twee stukken van 400.
+  const lang = (o: number, van: number, n: number) => Array.from({ length: n }, (_, k) => mk(o, van + k));
+  toets(stukken([...lang(100, 0, 400), ...lang(100, 402, 400)]).map(x => x.length).join() === '800', 'stukken: gat van 3 dagen knipt');
+  toets(stukken([...lang(100, 0, 400), ...lang(100, 403, 400)]).map(x => x.length).join() === '400,400', 'stukken: gat van 4 dagen knipt niet');
+  // handel(): 3 dagen met open 1000 is een sprong zonder gat; 3 dagen met open 90 had stukken() niet geknipt: fout.
+  toets(ok(handel(maak([mk(1000, 8)]), b, U1, 0, 0, d(30), false, AAN), 100, d(5), false, true, 'sprong'), 'reparatie: 3 dagen plus sprong klopt niet');
+  toets(gooit(() => handel(maak([mk(90, 8)]), b, U1, 0, 0, d(30), false, AAN), 'zonder gat en zonder sprong'), 'reparatie: 3 dagen zonder sprong gooit niet');
+  toets(gooit(() => handel(maak([mk(90, 6)]), b, U1, 0, 0, d(30), false, AAN), 'zonder gat en zonder sprong'), 'reparatie: volgende dag zonder sprong gooit niet');
+
+  // Grenzen 0,2x en 5x tellen als binnen. stukken(): open 20 na slot 100 (0,2x) en 500 (5x) knipt
+  // niet, 19,99 en 500,01 wel.
+  const knip = (o: number) => stukken([...lang(100, 0, 400), ...lang(o, 400, 400)]).length;
+  toets(knip(20) === 1 && knip(500) === 1 && knip(19.99) === 2 && knip(500.01) === 2, 'stukken: grenzen 0,2x en 5x kloppen niet', knip(20), knip(500), knip(19.99), knip(500.01));
+  // handel(), na een gat van 5 dagen: 20 en 500 zijn een gat-uitstap op die open, 19,99 en 500,01 het laatste slot.
+  toets(ok(handel(maak([mk(20, 10)]), b, U1, 0, 0, d(30), false, AAN), 20, d(10), true, true, 'gat'), 'reparatie: grens 0,2x klopt niet');
+  toets(ok(handel(maak([mk(500, 10)]), b, U1, 0, 0, d(30), false, AAN), 500, d(10), true, true, 'gat'), 'reparatie: grens 5x klopt niet');
+  toets(ok(handel(maak([mk(19.99, 10)]), b, U1, 0, 0, d(30), false, AAN), 100, d(5), false, true, 'gatSlot'), 'reparatie: net onder 0,2x klopt niet');
+  toets(ok(handel(maak([mk(500.01, 10)]), b, U1, 0, 0, d(30), false, AAN), 100, d(5), false, true, 'gatSlot'), 'reparatie: net boven 5x klopt niet');
+  // Zonder gat: 0,2x en 5x had stukken() niet geknipt, dus fout; net erbuiten is een sprong.
+  toets(gooit(() => handel(maak([mk(20, 6)]), b, U1, 0, 0, d(30), false, AAN), 'zonder gat en zonder sprong'), 'reparatie: 0,2x zonder gat gooit niet');
+  toets(gooit(() => handel(maak([mk(500, 6)]), b, U1, 0, 0, d(30), false, AAN), 'zonder gat en zonder sprong'), 'reparatie: 5x zonder gat gooit niet');
+  toets(ok(handel(maak([mk(19.99, 6)]), b, U1, 0, 0, d(30), false, AAN), 100, d(5), false, true, 'sprong'), 'reparatie: net onder 0,2x zonder gat klopt niet');
+
+  // Gat direct na de instapcandle: signaal op dag 4, instap op de open van dag 5 (de laatste van het
+  // stuk), daarna het gat. Uit op de open van dag 10 op 90, uitIdx 6.
+  const bLaat = { ...b, i: 4, datum: d(4) } as Bar;
+  const gi = handel(maak([mk(90, 10)]), bLaat, U1, 0, 0, d(30), false, AAN);
+  toets(ok(gi, 90, d(10), true, true, 'gat') && gi!.inIdx === 5 && gi!.uitIdx === 6, 'reparatie: gat direct na de instap klopt niet', gi);
+
   // Reparatie uit: het gat-geval gaat zoals vroeger op het laatste slot uit.
-  const o = handel(maak([mk(90, 10)]), b, UITSTAPPEN.U1, 0, 0, d(30));
-  console.assert(ok(o, 100, d(5), false, true, undefined) && o!.opKnip === true, 'reparatie uit: oude uitstap klopt niet', o);
+  const o = handel(maak([mk(90, 10)]), b, U1, 0, 0, d(30));
+  toets(ok(o, 100, d(5), false, true, undefined) && o!.opKnip === true, 'reparatie uit: oude uitstap klopt niet', o);
   // Het stuk eindigt precies op i + maxDagen: de houdtijd is om, het slot geldt, geen reparatie.
   const h = handel(maak([mk(90, 10)]), b, { naam: 't', soort: 'doel', doelR: 3, maxDagen: 5 }, 0, 0, d(30), false, AAN);
-  console.assert(ok(h, 100, d(5), false, true, undefined) && !h!.opKnip, 'reparatie: houdtijd op het einde van het stuk klopt niet', h);
+  toets(ok(h, 100, d(5), false, true, undefined) && !h!.opKnip, 'reparatie: houdtijd op het einde van het stuk klopt niet', h);
+
+  // Geen stille no-ops.
+  toets(gooit(() => handel({ ...maak([]), ruw: undefined }, b, U1, 0, 0, d(30), false, AAN), 'geen ruw bestand'), 'reparatie: zonder ruw gooit niet');
+  toets(gooit(() => handel({ ...maak([]), ruwStart: undefined }, b, U1, 0, 0, d(30), false, AAN), 'geen ruw bestand'), 'reparatie: zonder ruwStart gooit niet');
+  toets(gooit(() => handel({ ...maak([]), ruwStart: -1 }, b, U1, 0, 0, d(30), false, AAN), 'geen ruw bestand'), 'reparatie: ruwStart -1 gooit niet');
+  toets(gooit(() => handel(maak([]), b, U1, 0, 0, d(30), false, { delistingVerlies: 0.9 }), 'alleen met reparatie'), 'handel: delistingVerlies zonder reparatie gooit niet');
+
+  // B4: twee stukken uit één ruw bestand, via coinsUitRuw() en dus stukken(). Stuk 1: 450 candles op
+  // 100 (dag 0 t/m 449). Gat van 10 dagen. Stuk 2: 420 candles op 90 (dag 459 t/m 878). Einddatum dag 900.
+  const ruw2 = [...lang(100, 0, 450), ...lang(90, 459, 420)];
+  const twee = coinsUitRuw('S', ruw2);
+  toets(twee.length === 2 && twee[0].sym === 'S#1' && twee[1].sym === 'S#2' && twee[0].ruw === ruw2 && twee[1].ruw === ruw2 &&
+    twee[0].ruwStart === 0 && twee[1].ruwStart === 450 && twee[0].laatsteStuk === false && twee[1].laatsteStuk === true,
+  'coinsUitRuw: stukken, ruwStart of laatsteStuk kloppen niet', twee.map(c => [c.sym, c.c.length, c.ruwStart, c.laatsteStuk]));
+  if (twee.length === 2) {
+    // Signaal op candle 447 van stuk 1, instap 100 op candle 448. Het stuk houdt op na candle 449;
+    // de eerste candle van stuk 2 (ruw[450], dag 459, open 90) is de gat-uitstap.
+    const t1 = handel(twee[0], { sym: 'S#1', i: 447, datum: d(447), close: 100, instap: 100, atr: 2, poort: true } as Bar, U1, 0, 0, d(900), false, AAN);
+    toets(ok(t1, 90, d(459), true, true, 'gat') && t1!.uitIdx === 450, 'coinsUitRuw: gat-uitstap aan het einde van stuk 1 klopt niet', t1);
+    // Signaal op candle 417 van stuk 2 (dag 876), instap 90 (stop 84, doel 108). Na candle 419 (dag 878)
+    // staat er niets meer in het bestand, 22 dagen voor de einddatum: delisting op het slot 90.
+    const t2 = handel(twee[1], { sym: 'S#2', i: 417, datum: d(876), close: 90, instap: 90, atr: 2, poort: true } as Bar, U1, 0, 0, d(900), false, AAN);
+    toets(ok(t2, 90, d(878), false, true, 'delisting') && t2!.delisting && t2!.uitIdx === 419, 'coinsUitRuw: delisting aan het einde van stuk 2 klopt niet', t2);
+  }
+
   // Portefeuille: koopt op dag 1 op 100, staat tijdens het gat op 100, verkoopt op de open van dag 10 op 90.
   const coin = maak([mk(90, 10)]);
   coin.bars = [b];
   const datums = Array.from({ length: 13 }, (_, k) => d(k));
-  const s0: Strategie = { naam: 't', instap: { naam: 't', kiest: () => true }, uitstap: UITSTAPPEN.U1, plekken: 1, kosten: 0 };
+  const s0: Strategie = { naam: 't', instap: { naam: 't', kiest: () => true }, uitstap: U1, plekken: 1, kosten: 0 };
   const pa = portefeuille([coin], { ...s0, reparatie: true }, datums), pu = portefeuille([coin], s0, datums);
-  console.assert(Math.abs(pa.vermogen[9] - 1) < 1e-9 && pa.belegd[9] === 1 && Math.abs(pa.vermogen[10] - 0.9) < 1e-9 && pa.belegd[10] === 0,
+  toets(Math.abs(pa.vermogen[9] - 1) < 1e-9 && pa.belegd[9] === 1 && Math.abs(pa.vermogen[10] - 0.9) < 1e-9 && pa.belegd[10] === 0,
     'reparatie: portefeuille sluit niet op de open na het gat', pa.vermogen, pa.belegd);
-  console.assert(Math.abs(pu.vermogen[12] - 1) < 1e-9 && pu.belegd[5] === 0, 'reparatie uit: portefeuille sluit niet op het laatste slot', pu.vermogen, pu.belegd);
+  toets(Math.abs(pu.vermogen[12] - 1) < 1e-9 && pu.belegd[5] === 0, 'reparatie uit: portefeuille sluit niet op het laatste slot', pu.vermogen, pu.belegd);
+  // Vangnet: dag 10 (de gat-uitstap) staat niet in de datums. Op dag 9 (plek 9) nog 1 belegd op 1,0;
+  // op dag 11 (plek 10) gesloten op 90: vermogen 0,9.
+  const zonder10 = datums.filter(x => x !== d(10));
+  const pv = portefeuille([coin], { ...s0, reparatie: true }, zonder10);
+  toets(Math.abs(pv.vermogen[9] - 1) < 1e-9 && pv.belegd[9] === 1 && Math.abs(pv.vermogen[10] - 0.9) < 1e-9 && pv.belegd[10] === 0,
+    'reparatie: vangnet in portefeuille sluit niet', pv.vermogen, pv.belegd);
+  // Met 1% kosten per kant. Kopen op dag 1: bedrag 1, stuks 1 / (100 x 1,01) = 1/101, waarde op het
+  // slot 100/101 = 0,990099.
+  const sk: Strategie = { ...s0, kosten: 0.01, reparatie: true };
+  const kaal = maak([]);
+  kaal.bars = [b];
+  // Doorlopend: datums dag 0 t/m 7, einddatum dag 7, bestand hield 2 dagen eerder op. Dag 6 nog open
+  // op 100/101; dag 7 verkocht op het slot 100 min 1%: 1/101 x 100 x 0,99 = 99/101 = 0,980198.
+  const pd = portefeuille([kaal], sk, datums.slice(0, 8));
+  toets(Math.abs(pd.vermogen[6] - 100 / 101) < 1e-9 && pd.belegd[6] === 1 && Math.abs(pd.vermogen[7] - 99 / 101) < 1e-9 && pd.belegd[7] === 0 &&
+    pd.trades.length === 1 && pd.trades[0].reparatie === 'doorlopend' && !pd.trades[0].af, 'reparatie: portefeuille met doorlopend klopt niet', pd.vermogen, pd.belegd);
+  // Delisting: datums dag 0 t/m 12, 7 dagen na het einde van het bestand. Dag 4 open op 100/101; dag 5
+  // verkocht op het slot 100 min 1%: 99/101 = 0,980198, en zo tot het einde.
+  const px = portefeuille([kaal], sk, datums);
+  toets(Math.abs(px.vermogen[4] - 100 / 101) < 1e-9 && Math.abs(px.vermogen[5] - 99 / 101) < 1e-9 && px.belegd[5] === 0 && Math.abs(px.vermogen[12] - 99 / 101) < 1e-9,
+    'reparatie: portefeuille met delisting klopt niet', px.vermogen, px.belegd);
+  // Delisting op -90%: verkocht op 10 min 1%: 1/101 x 10 x 0,99 = 9,9/101 = 0,0980198.
+  const px9 = portefeuille([kaal], { ...sk, delistingVerlies: 0.9 }, datums);
+  toets(Math.abs(px9.vermogen[4] - 100 / 101) < 1e-9 && Math.abs(px9.vermogen[5] - 9.9 / 101) < 1e-9 && px9.belegd[5] === 0 && Math.abs(px9.vermogen[12] - 9.9 / 101) < 1e-9,
+    'reparatie: portefeuille met delisting op -90% klopt niet', px9.vermogen, px9.belegd);
+  // Verboden combinaties, ook als er geen enkele trade zou vallen.
+  toets(gooit(() => portefeuille([kaal], { ...s0, delistingVerlies: 0.9 }, datums), 'alleen met reparatie'), 'portefeuille: delistingVerlies zonder reparatie gooit niet');
+  toets(gooit(() => losseTrades([kaal], { ...s0, delistingVerlies: 0.9 }, d(12)), 'alleen met reparatie'), 'losseTrades: delistingVerlies zonder reparatie gooit niet');
+  toets(gooit(() => portefeuille([kaal], { ...s0, reparatie: true, knipVerlies: 0.5 }, datums), 'knipVerlies en reparatie'), 'portefeuille: knipVerlies met reparatie gooit niet');
+  toets(gooit(() => losseTrades([kaal], { ...s0, reparatie: true, knipVerlies: 0.5 }, d(12)), 'knipVerlies en reparatie'), 'losseTrades: knipVerlies met reparatie gooit niet');
 }
