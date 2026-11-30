@@ -1,7 +1,7 @@
 # De kluis: schone toetsdata voor de eindtoets
 
 > **WAARSCHUWING: REKEN HIER NOOIT EEN UITKOMST OP UIT.**
-> Dit is de enige schone data die er is. Geen rendement van een strategie, regel, poort, score of indicator-selectie, geen "even kijken of het werkt", geen koop-en-houd-vergelijking tussen coins. Eén blik op een uitkomst maakt de kluis waardeloos als eindtoets. `scripts/haal-kluis.mjs` telt alleen: aantallen, gaten, sprongen, dubbelingen, omzetfilters en hashes. Dezelfde waarschuwing staat bovenaan het script. Alles in dit document is geteld uit het manifest en uit de tijdstempels van de bestanden, nooit uit prijzen.
+> Dit is de enige schone data die er is. Geen rendement van een strategie, regel, poort, score of indicator-selectie, geen "even kijken of het werkt", geen koop-en-houd-vergelijking tussen coins. Eén blik op een uitkomst maakt de kluis waardeloos als eindtoets. `scripts/haal-kluis.mjs` telt alleen: aantallen, gaten, sprongen, dubbelingen, omzetfilters en hashes. Dezelfde waarschuwing staat bovenaan het script. Alles in dit document is geteld uit het manifest en uit de tijdstempels van de bestanden; er staat geen uitkomst uit prijzen in. Een paar controles kijken wel naar prijzen, maar alleen als kwaliteitstoets: de sprongcontrole (open tegen het vorige slot), de vergelijking tussen bronnen van dezelfde coin (dagen met meer dan 10 procent verschil) en het omzetfilter.
 
 ## Waarom een kluis
 
@@ -12,12 +12,15 @@ De 57 coins van `KLIMAAT_UNIVERSUM`, de 148 van `STANDAARD_UNIVERSUM` en de hold
 | | |
 |---|---|
 | Einddatum | 2026-11-29 (vast, schuift niet) |
-| Scriptversie | 4 (`scripts/haal-kluis.mjs`, zie de commit waarin dit document staat) |
+| Script van de run | versie 4, sha256 `42e0c5e9562ea4c2997166bf30ddfb782e13ac3b006878f3454d90533a9257fb`, gelijk aan `scripts/haal-kluis.mjs` in commit `17c45ee` |
+| Script nu | versie 5: alleen strengere controles en meer tellingen, zie hieronder; leest het manifest van run 2 ongewijzigd |
 | Run | run 2 op ai-workstation, 30 nov 2026, 26,7 minuten, exit 0 |
 | SHA-256 van `_manifest.json` | `e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01` |
 | Bestanden | 75 reeksbestanden plus `_manifest.json`; elke sha256 staat in het manifest en in de bijlage onderaan |
 | Vaste kopie | `/home/thom/dev/Kader-kluis-data/` op ai-workstation (buiten elke worktree), byte voor byte gelijk aan de run, getoetst met `--controleer --uit=/home/thom/dev/Kader-kluis-data`: "Kluis ongewijzigd: 75 bestanden kloppen met het manifest" |
 | Holdout-lijst gebruikt voor de controle | `/home/thom/dev/Kader-harnas/data/holdout/_verslag.json`, sha256 `4a580c21dab6483048737b529b03c9023639bbf9922f9c1653659b1c85a1b347` (352 bewaard, 646 bekeken) |
+
+**Is het script tijdens run 2 veranderd? Nee.** Het bestand is voor het laatst gewijzigd om 19:19:28 UTC; run 2 zette de oude map om 19:21:29 UTC opzij en schreef het manifest om 19:48:14 UTC. De sha256 van het script op schijf na de run is gelijk aan die in commit `17c45ee` (`42e0c5e9...`). Node leest een script bovendien één keer bij de start.
 
 Alleen de tellingen van run 2 gelden. Run 1 (scriptversie 3, manifest `da4ff125...`) staat opzij in `data/kluis.oud-2026-11-30T19-21-29-253Z` in de worktree en is niet de kluis: daarna kwamen nog de reviewbevindingen (zie `docs/overdracht/kluis-toetsdata.md`).
 
@@ -27,11 +30,14 @@ Alleen de tellingen van run 2 gelden. Run 1 (scriptversie 3, manifest `da4ff125.
 node scripts/haal-kluis.mjs --einddatum=2026-11-29 --holdout=/pad/naar/data/holdout/_verslag.json
 node scripts/haal-kluis.mjs --controleer
 node scripts/haal-kluis.mjs --tel
+node scripts/haal-kluis.mjs --zelftoets --holdout=/pad/naar/data/holdout/_verslag.json
 ```
 
 - De einddatum moet een afgesloten dag zijn. De map `data/kluis/` moet leeg zijn, of gebruik `--overschrijf` (zet de oude map opzij, wist niets).
 - Een nieuwe run hoort dezelfde reeksen te geven, maar bronnen kunnen achteraf waarden corrigeren. Er is niet getest dat een tweede run byte voor byte gelijk is. De vaste kopie en de manifest-hash hierboven zijn daarom de kluis, niet het commando.
-- `--controleer` toetst elke sha256 en meldt ontbrekende, veranderde en extra bestanden. `--tel` telt alleen dagen en coins per deel, zonder prijzen.
+- `--controleer` toetst elke sha256 en meldt ontbrekende, veranderde en extra bestanden. `--tel` toetst eerst dezelfde hashes en stopt bij een afwijking, en telt daarna alleen tijdstempels per deel: elk getal in de tabellen hieronder komt uit `--tel` (scriptversie 5, uitvoer in `/home/thom/dev/Kader-kluis-log/tel-v5.txt`).
+- `--zelftoets` toetst de controles van versie 5 zonder netwerk en zonder iets te schrijven, ook tegen de metadata van run 2 (uitvoer in `zelftoets-v5.txt`).
+- Het script stopt als het holdout-verslag een ander is dan dat van deze kluis (sha256 hierboven, 352 bewaard, 646 bekeken), tenzij `--ander-holdout`.
 - Het manifest bevat geen tijdstip en de lijsten erin zijn gesorteerd: dezelfde inhoud geeft dezelfde hash.
 
 ## Tellingen per deel
@@ -45,18 +51,20 @@ Alle dagtellingen gaan over de primaire reeks van elke coin (één per coin, zie
 | Eerste en laatste dag | 2011-08-18 t/m 2019-11-14 | 2019-01-01 t/m 2026-11-29 |
 | Totale lengte in dagen | 3011 | 2890 |
 | Dagen met minstens 1 coin | 3011 | 2890 |
+| Dagen met minstens 5 coins | 1942 | 2028 |
 | Dagen met minstens 10 coins | 595 (eerste: 2016-10-28) | 990 (eerste: 2024-03-15) |
 | **Dagen met minstens 20 coins** | **0** | **722** (eerste: 2024-12-08) |
 | Meeste coins op één dag | 13 | 23 |
 | **Dagen waarop BTC data heeft** | **2191** (2011-08-18 t/m 2017-08-16) | **0** (BTC zit er niet in) |
+| Dagen met minstens 10 coins én BTC | 293 | 0 |
 | Gaten van meer dan 3 dagen (alle reeksen) | 23 | 3 |
 | Gaten van 2 tot 3 dagen (alle reeksen) | 41 | 7 |
 | Ontbrekende dagen binnen reeksen (alle reeksen) | 209 | 20 |
 | Sprongen buiten 0,2 tot 5 keer het vorige slot | 41 | 0 |
 
-**De tijdkluis haalt op geen enkele dag 20 coins.** Het maximum is 13 coins op één dag. Een marktbreedte over minstens 20 coins is in de tijdkluis dus nergens te bepalen; volgens paragraaf 10 punt 4 van het contract geldt daar overal alleen de BTC-voorwaarde. De coinkluis haalt 20 coins vanaf 2024-12-08 en daarna elke dag (722 dagen).
+**De tijdkluis haalt op geen enkele dag 20 coins.** Het maximum is 13 coins op één dag. Een marktbreedte over minstens 20 coins is in de tijdkluis dus nergens te bepalen; volgens paragraaf 10 punt 4 van het contract vervalt daar de breedte-eis. De BTC-voorwaarde is alleen te bepalen waar BTC data heeft: 2191 dagen, en 820 dagen niet (2017-08-17 t/m 2019-11-14). De coinkluis haalt 20 coins vanaf 2024-12-08 en daarna elke dag (722 dagen).
 
-**BTC in de tijdkluis stopt op 2017-08-16**, de dag vóór de eerste Binance-USDT-candle van BTC. Van 2017-08-17 tot en met 2019-11-14 (820 dagen) heeft de tijdkluis wel altcoins maar geen BTC. Dagen met minstens 10 coins én BTC: 293 (alle in 2016 en 2017). Zie open besluit (e).
+**BTC in de tijdkluis stopt op 2017-08-16**, de dag vóór de eerste Binance-USDT-candle van BTC. Van 2017-08-17 tot en met 2019-11-14 (820 dagen) heeft de tijdkluis wel altcoins maar geen BTC. Dagen met minstens 10 coins én BTC: 293 (alle in 2016 en 2017). Zie besluit (e) en "Besluiten".
 
 ### Coins per kalenderjaar
 
@@ -87,7 +95,9 @@ De tijdkluis loopt in 2019 tot 14 nov (318 dagen), de coinkluis in 2026 tot 29 n
 
 ## Deel 1: de tijdkluis (vóór 15 nov 2019)
 
-**Wat er schoon is.** Binance-historie vanaf listing is in meting C t/m L bekeken. Per coin telt alleen het deel vóór zijn eerste Binance-USDT-candle, onder alle namen die Binance voor die coin gebruikte (`BINANCE_NAMEN` in het script, bijvoorbeeld BCH ook als BCC en BCHABC, A ook als EOS). Een coin die nooit een Binance-USDT-paar had, is tot 14 nov 2019 schoon. De bestanden bevatten alleen dat schone deel. Een Binance-controle zonder eenduidig antwoord sluit de coin uit; een coin uit de 148, de 57 of de holdout die als "nooit op Binance" uitkomt laat de hele run falen (in run 2 gebeurde dat niet).
+**Wat er schoon is.** Binance-historie vanaf listing is in meting C t/m L bekeken. Per coin telt alleen het deel vóór zijn eerste Binance-USDT-candle, onder alle namen die Binance voor die coin gebruikte (`BINANCE_NAMEN` in het script, bijvoorbeeld BCH ook als BCC en BCHABC, A ook als EOS). Een coin die nooit een Binance-USDT-paar had, is tot 14 nov 2019 schoon. De bestanden bevatten alleen dat schone deel. Een Binance-controle zonder eenduidig antwoord sluit de coin uit.
+
+**De harde toets tegen de gemeten lijsten.** In versie 4 (run 2) liet een coin de run falen als hij als "nooit op Binance" uitkwam en letterlijk in de 148, de 57 of de holdout stond (het voorvoegsel `1000`, `1000000` of `1M` viel alleen aan de kant van de lijst weg). Hij ving dus geen coin die onder een andere naam in een lijst stond, en geen coin die te laat op Binance werd gevonden. In versie 5 vergelijkt de toets alle namen van een coin (zijn ticker, `BINANCE_NAMEN`, `TIJD_ALIAS` en `BINANCE_ALIAS` van de app), haalt het voorvoegsel aan beide kanten weg, en faalt de run ook als de holdout voor die coin een eerdere eerste candle kent dan de Binance-controle vond. `--zelftoets` heeft beide regels op de metadata van run 2 toegepast: geen enkele coin had gefaald, en `in148`, `in57` en `inHoldout` blijven voor alle 24 coins gelijk.
 
 **Bronnen** (gratis, zonder sleutel of account, neutrale User-Agent zonder projectnaam, pauze per host):
 - Poloniex (`/markets/{symbol}/candles`, `DAY_1`, max 500 per verzoek, achteruit gepagineerd): BTC-genoteerde paren vanaf 2014 en USDT-paren vanaf 2015. BTC-paren zijn omgerekend naar USD met **Bitstamp BTC/USD** van dezelfde dag: open en slot met het BTC/USD-open en -slot, high en low met het gemiddelde van BTC/USD-open en -slot (begrensd zodat high niet onder open of slot ligt en low er niet boven), omzet met dat gemiddelde. Dat is niet dezelfde bron: Poloniex had pas vanaf feb 2015 een USDT-markt. Zulke reeksen hebben `afgeleidViaBtcUsd: true`.
@@ -129,23 +139,23 @@ De tijdkluis loopt in 2019 tot 14 nov (318 dagen), de coinkluis in 2026 tot 29 n
 KNC staat in de holdout (bewaard); BNT, LSK, REP, SC en SNT bekeek de holdout als te kort of te dun. Hun Binance-periode begint pas in 2020 of later, hun kluisdeel ligt ervoor.
 
 **Uitgesloten in de tijdkluis** (met reden in `tijd.uitgesloten` in het manifest):
-- A (EOS, sinds 2025 Vaulta), ALGO, ATOM, BSV, LINK, QTUM, XTZ: minder dan 60 schone dagen vóór hun eerste Binance-USDT-candle.
-- RRT: de Recovery Right Token van Bitfinex, een vordering uit de hack van augustus 2016 die Bitfinex terugkocht. Geen marktmunt.
+- A (EOS, sinds 2025 Vaulta), ALGO, ATOM, BSV, LINK, QTUM, XTZ: minder dan 60 schone candles vóór hun eerste Binance-USDT-candle. Die drempel (`MIN_TIJD_CANDLES`) stond al in versie 2 van het script, vóór elke run.
+- RRT: de Recovery Right Token van Bitfinex, een vordering uit de hack van augustus 2016 die Bitfinex terugkocht. Uitgesloten na run 1 en vóór run 2, om het soort token (geen marktmunt), niet om een prijs of een telling: in run 1 is alleen de naam en het bereik van de reeks bekeken.
 
 **Gemarkeerd, niet uitgesloten**:
 - PNK (Kleros, Bitfinex): de reeks is dun. 204 candles met 175 ontbrekende dagen, 19 gaten van meer dan 3 dagen en 1 sprong (2019-07-04). Na de knipregel blijft er weinig aaneengesloten over.
 - LEO (de token van Bitfinex zelf, vanaf 2019-05-20): een beurstoken, geen gewone altcoin.
 - De Poloniex-USDT-markten van 2015 (DASH, XLM, XMR, XRP, LTC) zijn dun: veel dagen zonder volume (XLM 180, XRP 162, DASH 139) en 40 van de 41 sprongen. Geen van die reeksen is primair.
 
-**Hergebruikte en hernoemde tickers nagelopen.** Alle 24 coins zijn naam voor naam bekeken. Geen ticker in de tijdkluis hoort vóór 2019 bij een andere munt dan erna: XLM is de oude STR (Poloniex hernoemde), DASH is de oude Darkcoin (zelfde munt, nieuwe naam), KNC en REP zijn de oude versies van tokens die later migreerden (zelfde project). `A_USDT` bij Poloniex (Vaulta, sinds 2025) heeft geen data vóór 2019; EOS wordt via `TIJD_ALIAS` onder A geteld en valt af op zijn Binance-start van 2018-05-28. Via een alias of de naamkaart van de bron kwamen binnen: `bitfinex:ALG->ALGO`, `bitfinex:BCHN->BCH`, `bitfinex:DSH->DASH`, `bitfinex:IOT->IOTA`, `coinbase:EOS->A`, `poloniex:BCHSV->BSV`, en vier namen zonder schone data (`bitfinex:ETH2X->ETH2`, `LIFIII->LIF3`, `OPX->OP`, `WHBT->WBT`). `bitfinex:TON->GRAM` is een oude naam uit de naamkaart van Bitfinex; TON heeft geen data vóór 2019, dus het heeft geen gevolg.
+**Hergebruikte en hernoemde tickers nagelopen.** Alle 24 coins zijn naam voor naam bekeken. Geen ticker in de tijdkluis hoort vóór 2019 bij een andere munt dan erna: XLM is de oude STR (Poloniex hernoemde), DASH is de oude Darkcoin (zelfde munt, nieuwe naam), KNC en REP zijn de oude versies van tokens die later migreerden (zelfde project). `A_USDT` bij Poloniex (Vaulta, sinds 2025) heeft geen data vóór 2019; EOS wordt via `TIJD_ALIAS` onder A geteld en valt af op zijn Binance-start van 2018-05-28. Via een alias of de naamkaart van de bron kwamen binnen: `bitfinex:ALG->ALGO`, `bitfinex:BCHN->BCH`, `bitfinex:DSH->DASH`, `bitfinex:IOT->IOTA`, `coinbase:EOS->A`, `poloniex:BCHSV->BSV`, en vier namen zonder schone data (`bitfinex:ETH2X->ETH2`, `LIFIII->LIF3`, `OPX->OP`, `WHBT->WBT`). `bitfinex:TON->GRAM` is een oude naam uit de naamkaart van Bitfinex; TON heeft geen data vóór 2019, dus het had geen gevolg. Sinds versie 5 staan alle hernoemingen van die naamkaart expliciet in `BITFINEX_KAART` (TON blijft daar TON), en een nieuwe hernoeming die een gemeten coin raakt laat de run falen.
 
-**Primaire reeks.** Per coin is primair de reeks met de vroegste start, bij gelijke start de niet-afgeleide, dan de langste. Bij DASH, DOGE, ETC, XLM, XMR en XRP is de primaire reeks daardoor afgeleid via BTC/USD terwijl er ook een echte USD-reeks is die later begint. Zie open besluit (d).
+**Primaire reeks.** Per coin is primair de reeks met de vroegste start, bij gelijke start de niet-afgeleide, dan de langste. Bij DASH, DOGE, ETC, XLM, XMR en XRP is de primaire reeks daardoor afgeleid via BTC/USD terwijl er ook een echte USD-reeks is die later begint. Zie besluit (d).
 
 ## Deel 2: de coinkluis (2019 tot de einddatum)
 
 Coins die nooit een Binance-USDT-paar hadden, van OKX, KuCoin en Gate, van 1 jan 2019 tot 29 nov 2026.
 
-**Filters** (`docs/algoritme-plan.md` paragraaf 2): geen stablecoins, fiat, goud, wrapped of leveraged tokens, geen oude of nieuwe ticker van een bekende coin, minstens 400 dagcandles, mediane dagomzet minstens 1 miljoen USDT. "Nooit een Binance-USDT-paar" wordt per coin getoetst met de huidige exchangeInfo, met de klines-endpoint onder alle namen (die levert ook gedelistte paren) en met de voorvoegsels `1000`, `1000000` en `1M`. Daarna nog een harde toets: een coin uit de 148, de 57 of de holdout-lijst (alle 646 bekeken namen, met en zonder voorvoegsel) laat de run falen.
+**Filters** (`docs/algoritme-plan.md` paragraaf 2): geen stablecoins, fiat, goud, wrapped of leveraged tokens, geen oude of nieuwe ticker van een bekende coin, minstens 400 dagcandles, mediane dagomzet minstens 1 miljoen USDT. "Nooit een Binance-USDT-paar" wordt per coin getoetst met de huidige exchangeInfo, met de klines-endpoint onder alle namen (die levert ook gedelistte paren) en met de voorvoegsels `1000`, `1000000` en `1M`. Daarna nog een harde toets. In versie 4 (run 2): een kandidaat die letterlijk in de 148, de 57 of de holdout-lijst (alle 646 bekeken namen) stond, liet de run falen; het voorvoegsel viel alleen aan de kant van de lijst weg. In versie 5 gaat dezelfde toets over alle namen van de coin, met het voorvoegsel aan beide kanten weg, en weigert hij ook elke naam uit `ZELFDE_COIN`. Toegepast op de 23 coins van run 2: geen enkele had gefaald.
 
 **Bronnen**:
 - OKX (`/api/v5/market/history-candles`, `bar=1Dutc` want `1D` opent op UTC+8, `limit` 300; de officiële docs zeggen "The maximum is 300", nagelezen op 30 nov 2026; omzet uit `volCcyQuote`). OKX leverde 9 reeksen.
@@ -199,7 +209,7 @@ Alles wordt geteld en benoemd, niets wordt gerepareerd of geknipt in de bestande
 
 **Andere tellingen**: 1 dubbele tijd (GT bij Gate, zelfde waarden), 15 onbevestigde candles weggelaten (coinkluis), 2 ongeldige candles (Poloniex ETH_USDT en XLM_USDT), 0 niet-UTC-middernacht, 0 reeksen met onvolledige historie. De Bitstamp BTC/USD-referentie is volledig opgehaald (3011 candles). `dagenWeggevallenZonderBtcUsd` is 0 in alle afgeleide reeksen: Bitstamp heeft een candle op elke dag, ook in de storing van 5 tot 9 januari 2015. Of de candles van die dagen handel bevatten is niet apart gecontroleerd. Er is geen terugvalbron ingebouwd.
 
-**Mislukte verzoeken: 4**, alle bij Poloniex: `COOL_USDT`, `GASSOL_USDT`, `TRUMPWIF_USDT`, `TUCKER_USDT`. Geen storing: Poloniex geeft voor deze markten HTTP 200 met een leeg antwoord. Ze staan op `PAUSE` met een listingdatum in 2099 en zijn nooit gehandeld. Ze tellen ook als "eerste venster mislukt" (4, alle Poloniex). Ze hebben geen data vóór 2019 en hun ontbreken verandert de tijdkluis niet.
+**Mislukte verzoeken: 4**, alle bij Poloniex: `COOL_USDT`, `GASSOL_USDT`, `TRUMPWIF_USDT`, `TUCKER_USDT`. Geen storing: Poloniex geeft voor deze markten HTTP 200 met een leeg antwoord. Ze staan op `PAUSE` met een listingdatum in 2099 en zijn nooit gehandeld. Ze tellen ook als "eerste venster mislukt" (4, alle Poloniex). Ze hebben geen data vóór 2019 en hun ontbreken verandert de tijdkluis niet. Sinds versie 5 slaat het script zulke markten vooraf over (gelogd als "nooit gehandeld"), probeert het een leeg antwoord nog twee keer, en laat een overgebleven mislukt eerste venster de run falen, tenzij die markt met een reden in `EERSTE_VENSTER_TOEGESTAAN` staat. Een paginalus die op zijn maximum eindigt, zet nu `onvolledigeHistorie`.
 
 ## Dubbelingen
 
@@ -212,19 +222,21 @@ Alles wordt geteld en benoemd, niets wordt gerepareerd of geknipt in de bestande
 
 - **Overlevingsbias in beide delen**: alle paarlijsten zijn de huidige lijsten van de beurzen. Coins die verdwenen zijn, staan er niet in.
 - **Het omzetfilter van de coinkluis** gebruikt de mediaan over de hele periode, dus ook de toekomst van elke reeks, zoals bij de holdout.
-- **`BINANCE_NAMEN` is met de hand gemaakt.** Op 30 nov 2026 aangevuld met hernoemingen die elk getoetst zijn tegen de klines-endpoint van Binance (`data-api.binance.vision`, die ook gedelistte paren levert): NPXS/PUNDIX, ERD/EGLD, STORM/STMX, GXS/GXC, TOMO/VIC, KEEP en NU/T, EOS/A, KLAY/KAIA, GAL/G, MFT/HIFI, EPS/EPX, POLY/POLYX, GNT/GLM, STRAT/STRAX, BQX/VGX, DAR/D, WAX/WAXP, MC/BEAMX, CGLD/CELO. Een naam die nog ontbreekt, kan een coin onterecht schoon laten lijken; de harde toets tegen de 148, de 57 en de holdout vangt dat alleen voor coins in die lijsten.
-- **High en low van de afgeleide reeksen** zijn een benadering, zie open besluit (c).
+- **`BINANCE_NAMEN` is met de hand gemaakt.** Op 30 nov 2026 aangevuld met hernoemingen die elk getoetst zijn tegen de klines-endpoint van Binance (`data-api.binance.vision`, die ook gedelistte paren levert): NPXS/PUNDIX, ERD/EGLD, STORM/STMX, GXS/GXC, TOMO/VIC, KEEP en NU/T, EOS/A, KLAY/KAIA, GAL/G, MFT/HIFI, EPS/EPX, POLY/POLYX, GNT/GLM, STRAT/STRAX, BQX/VGX, DAR/D, WAX/WAXP, MC/BEAMX, CGLD/CELO. In versie 5 (na run 2) nog RON/RONIN (Binance noteert RONIN vanaf 2024-02-05, RON bestaat daar niet), COCOS/COMBO, BZRX/OOKI, en de andere richting van GXS/GXC, XZC/FIRO, VEN/VET, LEND/AAVE, MIOTA/IOTA en FET/AGIX/OCEAN/ASI; geen van die namen hoort bij een coin in de kluis, dus de bestanden van run 2 waren hetzelfde gebleven. Een naam die nog ontbreekt, kan een coin onterecht schoon laten lijken. De harde toets vangt dat alleen voor coins die (onder een van hun bekende namen) in de 148, de 57 of de holdout staan.
+- **High en low van de afgeleide reeksen** zijn een benadering, zie besluit (c).
 - **Bronkwaliteit**: de Bitstamp-volume-eenheid staat niet in de docs (in een proef was het basisvolume); de limieten van Coinbase en Poloniex staan niet in de docs, de pauzes zijn voorzichtig gekozen en er is geen 429 gezien.
 
 ## Wat elk deel wel en niet kan bewijzen
 
-**Tijdkluis.** Wel: of de regels en de BTC-voorwaarde van de poort standhouden in jaren die buiten de afsteljaren liggen, met een volle bull- en bearcyclus van BTC (2013 tot 2017) en de altcoin-opgang van 2017. Niet: de marktbreedte van de poort, want er zijn nooit 20 coins tegelijk; de keuze van de coin, want de coins zijn de overlevers van de huidige beurslijsten; en alles na 2017-08-16 met BTC, want daar ontbreekt BTC (zie (e)). Met 13 coins op zijn hoogst en 24 in totaal is een mandje van tientallen coins hier niet na te bootsen.
+**Tijdkluis.** Wel: of de regels en de BTC-voorwaarde van de poort standhouden in jaren die buiten de afsteljaren liggen: BTC van 2011-08-18 t/m 2017-08-16 (2191 dagen) en altcoins vanaf 2014 (7 coins in 2014, 12 in 2017). Niet: de marktbreedte van de poort, want er zijn nooit 20 coins tegelijk; de keuze van de coin, want de coins zijn de overlevers van de huidige beurslijsten; en alles na 2017-08-16 met BTC, want daar ontbreekt BTC (zie (e)). Met 13 coins op zijn hoogst en 24 in totaal is een mandje van tientallen coins hier niet na te bootsen.
 
 **Coinkluis.** Wel: of de regels ook werken op coins die niet door de keuze voor Binance zijn gekozen, vanaf 2024-12-08 met minstens 20 coins per dag (722 dagen, bijna twee jaar). Niet: de klimaatpoort, want BTC zit er niet in en BTC loopt in alle sets hetzelfde pad; en niets over de jaren vóór 2024, toen er minder dan 10 coins waren. De coins zijn grotendeels memecoins en beurstokens van 2024 en 2025, dus de kluis zegt iets over "coins buiten Binance" in die jaren, niet over altcoins in het algemeen.
 
 Voor paragraaf 14 punt 1 van het contract: de coinkluis is 2890 dagen lang, maar het deel met 20 of meer coins is 722 dagen (ongeveer 8 blokken van 91 dagen). De tijdkluis is 3011 dagen lang, maar BTC heeft er 2191 dagen en de breedte-eis is er nergens te toetsen.
 
-## Open besluiten
+## Besluiten die open stonden: (c), (d) en (e)
+
+De letters volgen de opdracht aan deze sessie, die bij (c) begon. Besluiten met de letters (a) en (b) staan niet in dit document en zijn ook niet gevonden in `docs/algoritme-loop-plan.md` of `docs/algoritme-loop-overdracht.md` op `origin/claude/meting-algoritme-loop-ebd3dc`. De open punten van het contract staan in paragraaf 14 van `docs/algoritme-loop-plan.md`, en de uitwerking voor de kluis komt in paragraaf 10a daarvan.
 
 **(c) High en low van de BTC-afgeleide reeksen.** Het gaat om 9 bewaarde reeksen (Poloniex tegen BTC: DASH, DOGE, ETC, ETH, LTC, XLM, XMR, XRP, ZEC); 6 daarvan zijn primair (DASH, DOGE, ETC, XLM, XMR, XRP).
 - Optie 1, laten staan zoals nu (benadering met het gemiddelde van BTC/USD-open en -slot, begrensd door open en slot). Gevolg: regels die high of low gebruiken (ATR, swing-low-stop) rekenen op die coins op een benadering; regels op het slot merken niets.
@@ -237,9 +249,21 @@ Voor paragraaf 14 punt 1 van het contract: de coinkluis is 2890 dagen lang, maar
 - **Aanbeveling: optie 1.** De afgeleide reeksen zijn langer en hebben geen sprong en geen gat, de echte USD-reeksen van 2015 wel.
 
 **(e) BTC na 2017-08-16 in de tijdkluis.** BTC is afgekapt op zijn Binance-start, dus de BTC-voorwaarde van de poort heeft van 2017-08-17 tot 2019-11-14 geen data.
-- Optie 1, de tijdkluis voor elke toets met de poort laten eindigen op 2017-08-16. Gevolg: 2191 dagen met BTC; de bear van 2018 valt eruit; het altcoin-deel van 2018 en 2019 blijft alleen bruikbaar voor regels zonder poort.
+- Optie 1, de tijdkluis voor elke toets met de poort laten eindigen op 2017-08-16. Gevolg: 2191 dagen met BTC; 2017-08-17 t/m 2019-11-14 valt voor die toetsen weg; het altcoin-deel van die periode blijft alleen bruikbaar voor regels zonder poort.
 - Optie 2, BTC van een andere bron (Bitstamp) ook na 2017-08-16 meenemen. Gevolg: de BTC-koers van die jaren is op Binance al bekeken in meting C t/m L, en het pad van BTC is op elke beurs vrijwel hetzelfde, dus dat deel is niet schoon.
-- **Aanbeveling: optie 1.** Een schone toets weegt zwaarder dan een langere; dat de bear van 2018 ontbreekt, staat dan bij de uitslag.
+- **Aanbeveling: optie 1.** Een schone toets weegt zwaarder dan een langere; dat 2017-08-17 t/m 2019-11-14 ontbreekt, staat dan bij de uitslag.
+- Ook bij optie 1 geldt: het altcoin-deel van 2017-08-17 tot 2019-11-14 is schoon per coin (vóór de eigen Binance-start), maar valt in een periode waarvan het marktregime via BTC en de 57 al gemeten is. Het is dus niet blind voor het regime.
+
+(e) is inmiddels beslist, zie "Besluiten" hieronder.
+
+## Besluiten
+
+Besluiten van de eigenaar (Thom, 30 nov 2026), doorgegeven door de orchestrator:
+
+- **De eindtoets** is de tijdkluis van medio 2014 t/m 2017-08-16 als bindende toets (`p` < 0,05), plus alleen het teken (beter of slechter) op de coinkluis.
+- **Open besluit (e) is daarmee beslist**: voor de toets eindigt de tijdkluis waar BTC stopt, op 2017-08-16.
+- **(c) en (d)** neemt de orchestrator over zoals aanbevolen: high en low van de afgeleide reeksen blijven staan, en de afgeleide reeks blijft primair. Dat geldt tenzij de eindreview van het contract anders uitwijst.
+- De exacte uitwerking (welke dag "medio 2014" is, hoe de poort zonder breedte werkt) komt in paragraaf 10a van `docs/algoritme-loop-plan.md`. Dat document is vanuit deze branch niet gewijzigd.
 
 ## Bijlage: alle bestanden met hun SHA-256
 

@@ -1,6 +1,6 @@
 # Overdracht: de kluis met schone toetsdata
 
-Stand: 30 nov 2026, ai-workstation. **De kluis is opgehaald, gecontroleerd en vastgezet** (run 2, manifest `e45cf8d2...`, kopie in `/home/thom/dev/Kader-kluis-data/`). `docs/kluis-data.md` is af. Open: een aparte review en verifier, en de besluiten (c), (d) en (e) voor Thom.
+Stand: 30 nov 2026, ai-workstation. **De kluis is definitief: run 2** (manifest `e45cf8d2...`, 75 bestanden, kopie in `/home/thom/dev/Kader-kluis-data/`). De herreview van versie 4 en de verifier vonden geen afwijking in de data; er komt geen nieuwe run. Het script is daarna naar versie 5 gegaan (strengere controles voor toekomstige runs, meer tellingen); `--controleer` en `--tel` geven op run 2 dezelfde uitkomst als ervoor.
 
 ## De harde regel
 
@@ -57,8 +57,8 @@ Om (1) en (2) te kunnen leveren heeft het script een telmodus (alleen tellen, ge
 
 ## Wat er in deze branch staat
 
-- `scripts/haal-kluis.mjs` versie 4: na de rename-controle en de tweede review (zie hieronder). Schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json`. Opties: `--einddatum=`, `--uit=` (relatief aan de werkmap), `--holdout=` (pad naar het holdout-verslag), `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer`, `--tel`.
-- `docs/kluis-data.md`: af, met de tellingen van run 2, de manifest-hash, de coinlijsten, de bijlage met alle bestandshashes en de open besluiten (c), (d) en (e).
+- `scripts/haal-kluis.mjs` versie 5. Run 2 is gemaakt met versie 4 (sha256 `42e0c5e9...`, gelijk aan commit `17c45ee`; het bestand is niet gewijzigd tussen de start van run 2 en die commit). Versie 5 voegt `--zelftoets` en `--ander-holdout` toe. Schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json`. Opties: `--einddatum=`, `--uit=` (relatief aan de werkmap), `--holdout=` (pad naar het holdout-verslag), `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer`, `--tel`.
+- `docs/kluis-data.md`: af, met de tellingen van run 2 (nu allemaal uit `--tel`), de manifest-hash, de coinlijsten, de bijlage met alle bestandshashes, de besluiten (c), (d) en (e) en de besluiten van Thom.
 - Dit document.
 
 ## Stand op 30 nov 2026 (ai-workstation)
@@ -103,10 +103,34 @@ Bron: de klines-endpoint van `data-api.binance.vision`, die ook gedelistte paren
 
 **Eigen toevoeging**: RRT (Recovery Right Token van Bitfinex) staat in `TIJD_UITSLUITEN`: geen marktmunt.
 
+## Herreview van versie 4 en versie 5 van het script
+
+De herreview vond 0 kritiek, 0 hoog, 5 middel en 16 laag; geen fix verandert de bestanden van run 2. Verwerkt in versie 5:
+- F1: het holdout-verslag wordt getoetst (lijsten van namen, niet leeg) en moet sha256 `4a580c21...` met 352 bewaard en 646 bekeken hebben, anders een fout tenzij `--ander-holdout`.
+- F2: de tijdkluis faalt ook als de holdout een eerdere eerste candle kent dan de Binance-controle ("te laat", niet alleen "nooit").
+- F3: `RON: ['RONIN']`, `RONIN: ['RON']` in `BINANCE_NAMEN`, RON in `ZELFDE_COIN`. Gecontroleerd met de klines-endpoint: RONINUSDT vanaf 2024-02-05, RONUSDT bestaat niet (-1121).
+- F4: de harde toets gaat over alle namen van een coin (`BINANCE_NAMEN`, `TIJD_ALIAS`, `BINANCE_ALIAS` van de app), het voorvoegsel valt aan beide kanten weg, en de coinkluis weigert ook `ZELFDE_COIN`; `in57` klopt nu voor S, POL, RENDER en SKY.
+- F5: een leeg antwoord wordt twee keer opnieuw geprobeerd; Poloniex-markten op `PAUSE` met een handelsstart in de toekomst worden vooraf overgeslagen; een overgebleven mislukt eerste venster laat de run falen tenzij het met reden in `EERSTE_VENSTER_TOEGESTAAN` staat (nu leeg).
+- F6: een paginalus die op zijn maximum eindigt, zet `onvolledig`.
+- F7, F8, F13: het holdout-pad staat relatief in het manifest, `opDataDetails` en `reeksen` per coin zijn gesorteerd (`alBekendBijBinanceLijst` was dat al), het manifest krijgt de sha256 van het script en per tijdkluis-coin `inHoldoutBekeken`. Alleen voor toekomstige runs.
+- F9: `--tel` telt ook per jaar en deel (coins, coins met 300+ dagen, dagen met 1, 5, 10 en 20 coins, dagen met BTC, dagen met 10 coins én BTC) en de totalen daarvan. Vergeleken met het document: geen enkel verschil.
+- F10: `--tel` toetst eerst de hashes en stopt bij een afwijking.
+- F11: `--overschrijf` zet de oude map pas opzij vlak vóór het schrijven.
+- F12: `leesLijst` zoekt `export const NAAM = [`.
+- F14: alle hernoemingen uit de naamkaart van Bitfinex staan expliciet in `BITFINEX_KAART` (TON blijft TON); een nieuwe die een gemeten coin raakt laat de run falen. De kaart is daarvoor één keer opgehaald (11 hernoemingen voor USD-paren).
+- F15 t/m F20 en de zinnen over de harde toets: verwerkt in `docs/kluis-data.md`. F19 deels: de besluiten (a) en (b) zijn in de repo niet gevonden; het document zegt dat en verwijst naar paragraaf 14 en 10a van het contract.
+- F21: de andere richting toegevoegd voor GXS/GXC, XZC/FIRO, VEN/VET, LEND/AAVE, MIOTA/IOTA en FET/AGIX/OCEAN/ASI, plus COCOS/COMBO en BZRX/OOKI (beide bevestigd door de klines-endpoint). LUNA/LUNC ongewijzigd.
+
+Getoetst zonder netwerk met `--zelftoets` (verzonnen verslagen voor F1, een nagebootste fetch voor F5 en F6, losse functies voor F2, F4 en F14, en de metadata van run 2). Uitvoer en controles in `/home/thom/dev/Kader-kluis-log/`: `zelftoets-v5.txt`, `controleer-v5.txt`, `controleer-kopie-v5.txt`, `tel-v5.txt`, `manifest-sha256-v5.txt`.
+
+## Besluiten van Thom (30 nov 2026)
+
+De eindtoets is de tijdkluis van medio 2014 t/m 2017-08-16 als bindende toets (`p` < 0,05) plus alleen het teken op de coinkluis; daarmee is (e) beslist. (c) en (d) neemt de orchestrator over zoals aanbevolen, tenzij de eindreview van het contract anders uitwijst. De uitwerking komt in paragraaf 10a van `docs/algoritme-loop-plan.md`.
+
 ## Wat nog moet gebeuren
 
-1. Een aparte code-reviewer op de diff van deze branch en een verifier (draait `--controleer` op de vaste kopie, controleert het manifest en dat er nergens een rendement berekend wordt).
-2. Thom beslist de open besluiten (c), (d) en (e) in `docs/kluis-data.md` en paragraaf 14 punt 1 van het contract; daarna kan paragraaf 10a van `docs/algoritme-loop-plan.md` worden ingevuld (dat document is hier niet aangeraakt).
+1. Een aparte code-reviewer op de diff van versie 5 en een verifier.
+2. Paragraaf 10a van `docs/algoritme-loop-plan.md` invullen met de besluiten hierboven (dat document is vanuit deze branch niet aangeraakt).
 3. Pushen en een PR alleen op opdracht.
 
 ## Wat niet geverifieerd is
@@ -116,3 +140,4 @@ Bron: de klines-endpoint van `data-api.binance.vision`, die ook gedelistte paren
 - De Bitstamp-volume-eenheid (basis of quote) en de rate limits van Coinbase en Poloniex staan niet in de docs die gelezen zijn; er is geen 429 gezien.
 - `BINANCE_NAMEN` is getoetst tegen de Binance-endpoint, niet tegen een volledige officiële lijst van hernoemingen. Een ontbrekende naam van een coin buiten de 148, de 57 en de holdout wordt niet automatisch gevangen. Voor de 24 tijdkluis- en 23 coinkluis-coins is de naam met de hand nagelopen.
 - Overlevingsbias en het vooruitkijkende omzetfilter zijn beschreven, niet opgelost.
+- Versie 5 is niet in een volledige run gedraaid. Ongetest zonder netwerk: het overslaan van gepauzeerde Poloniex-markten in de echte lus (alleen de losse functie is getoetst), de fout bij een onverklaard eerste venster aan het eind van een run, het late opzij zetten bij `--overschrijf`, de sha256 van het script in het manifest, en de werking van F6 bij de andere vijf bronnen (alleen Gate is met een nagebootste fetch getoetst).
