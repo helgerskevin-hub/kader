@@ -81,8 +81,9 @@ delisting. Delisting geldt alleen voor het laatste stuk van een bestand, en alle
 candle van dat bestand meer dan 3 dagen vóór de einddatum ligt. Een bestand dat 1 tot 3 dagen
 vóór de einddatum ophoudt (verouderd) telt als doorlopend: een open positie blijft open en wordt
 gewaardeerd op het laatste slot, als bij een gat van minder dan 3 dagen.
-Een coin is het symbool vóór het `#`-teken: `SYM`, `SYM#1`, `SYM#2` enzovoort zijn samen één coin,
-overal waar dit contract over coins praat (eis d, uitsluiten, "BTC").
+Voor eis d(2) (bijdrage, rangschikking, uitsluiten), de BTC-kern en het woord "BTC" in eis d is een
+coin het symbool vóór het `#`-teken: `SYM`, `SYM#1`, `SYM#2` enzovoort zijn samen één coin. In de
+simulator en in de regels van de hypotheses blijft elk stuk een eigen coin, zoals in het harnas.
 
 Daarna, in deze volgorde:
 
@@ -153,7 +154,7 @@ en met H8 hebben vaste instellingen en worden dus op alle jaren gemeten.
 | a. Hoofdgetal | hoofdgetal > 0 en `p` kleiner dan de grens uit de tabel hieronder. `p` is het deel van 20000 trekkingen met een gemiddeld verschil van nul of lager. Trekking: aaneengesloten blokken van 91 dagen, één startdag per blok, `floor(rnd() * n)` (de dagen liggen op een kring: na de laatste dag volgt de eerste), `ceil(n/91)` blokken aan elkaar en afgekapt op `n` dagen. Vaste seed 20261130, generator zoals `maandVerschil` in het harnas (`s = s*1664525 + 1013904223 mod 2^32`), voor elke test opnieuw begonnen. Twee drempels: **a-K** (`p` < 0,10/`K`) en **a-0,05** (`p` < 0,05). Met `aantal` = het aantal trekkingen met een gemiddelde van nul of lager rekent het script met gehele getallen: a-K is `aantal x K < 2000`, a-0,05 is `aantal < 1000` |
 | b. Bull en bear | som van `g` over de bear-dagen van de uitdager >= die van de kampioen, én som van `g` over de bull-dagen van de uitdager >= 0,9 keer die van de kampioen. Is de bull-som van de kampioen nul of negatief, dan geldt: uitdager >= kampioen |
 | c. Het blok 2023 | som van `g` van 1 jan 2023 t/m de einddatum is hoger dan die van de kampioen |
-| d. Zonder uitschieters | (1) hoofdgetal > 0 over alle dagen buiten het kalenderjaar waarin de som van `d` het grootst is; (2) hoofdgetal > 0 als de uitdager en de kampioen allebei opnieuw lopen zonder de 3 coins met de grootste bijdrage aan het resultaat van de uitdager. **Bijdrage per coin in geld**: de som, over alle posities in die coin (`SYM`, `SYM#1`, ... samen), van `stuks x uitprijs x (1 - kosten) - bedrag`, met `bedrag` wat bij instap uit de kas ging (inclusief de instapkosten) en kosten 1,5%. `uitprijs` is de uitstapprijs van het gerepareerde harnas (paragraaf 3, hoofduitkomst, dus niet de gevoeligheid van eis i). Een positie die aan het einde nog loopt telt tegen het laatste bekende slot van die coin op of vóór de einddatum (`laatste` in het harnas), met verkoopkosten. Het resultaat is in eenheden van het startvermogen (1 op de eerste dag). De coins worden gerangschikt op die som, de hoogste eerst (de 3 beste, ook als die negatief zijn); bij gelijke som gaat het alfabetisch eerste symbool voor. Zijn er minder dan 3 coins met een positie, dan worden alle coins met een positie uitgesloten. Dit werkt ook bij ongelijke gewichten (H7). Bij walk-forward komt de bijdrage uit de posities van de aaneengeplakte jaren (1 jan 2020 t/m einddatum), en kiest de herrun zonder de 3 coins de instelling per jaar opnieuw. **Regel met een vaste BTC-kern (H1, H1v)**: de kern blijft staan. De 3 coins worden dan gekozen uit de coins anders dan BTC, op de bijdrage van hun posities; BTC-posities van het mandje zelf tellen dan niet mee voor die keuze, en BTC als geheel valt buiten deze eis. Zonder vaste kern worden de 3 coins gekozen uit alle coins, BTC meegerekend. De 3 coins worden uitgesloten uit alles wat verhandeld wordt (voor beide strategieën dezelfde 3). Uitsluiten betekent alleen: de coin wordt niet gekocht. De poort blijft ongewijzigd, met de BTC-voorwaarde en de breedte van de 57 zoals in de volledige run, ook als BTC een van de 3 coins is. De kern van H1 wordt daardoor niet door deze eis getoetst maar door de eisen b (bull en bear), c (2023 t/m nu), de kluis en de rest |
+| d. Zonder uitschieters | (1) hoofdgetal > 0 over alle dagen buiten het kalenderjaar waarin de som van `d` het grootst is; (2) hoofdgetal > 0 als de uitdager en de kampioen allebei opnieuw lopen zonder de 3 coins met de grootste bijdrage aan het resultaat van de uitdager. **Bijdrage per coin in geld**: de som, over alle posities in die coin (`SYM`, `SYM#1`, ... samen), van `stuks x uitprijs x (1 - kosten) - bedrag`, met `bedrag` wat bij instap uit de kas ging (inclusief de instapkosten) en kosten 1,5%. `uitprijs` is de uitstapprijs van het gerepareerde harnas (paragraaf 3, hoofduitkomst, dus niet de gevoeligheid van eis i). Een positie die na de laatste dag van de periode nog in de open posities van de simulator staat (ongeacht `af`) telt tegen het slot van die coin op de laatste dag waarop hij op of vóór de einddatum een candle had (`Positie.laatste` in `portefeuille`), met verkoopkosten; elke andere positie telt tegen haar uitstapprijs. Het resultaat is in eenheden van het startvermogen (1 op de eerste dag). De coins worden gerangschikt op die som, de hoogste eerst (de 3 beste, ook als die negatief zijn); bij gelijke som gaat het symbool voor dat het eerst komt op tekencode (zoals `<` in JavaScript). Zijn er minder dan 3 coins met een positie onder de coins waaruit gekozen wordt (bij een vaste kern: zonder BTC), dan worden al die coins uitgesloten. Dit werkt ook bij ongelijke gewichten (H7). Bij walk-forward telt per jaar Y elke positie uit de simulatie van Y die in Y werd geopend, met haar bijdrage gedeeld door het vermogen van die simulatie op 31 dec Y-1 en vermenigvuldigd met het vermogen van de aaneengeplakte reeks op die dag; de herrun zonder de 3 coins kiest de instelling per jaar opnieuw. **Regel met een vaste BTC-kern (H1, H1v)**: de kern blijft staan. De 3 coins worden dan gekozen uit de coins anders dan BTC, op de bijdrage van hun posities; BTC-posities van het mandje zelf tellen dan niet mee voor die keuze, en BTC als geheel valt buiten deze eis. Zonder vaste kern worden de 3 coins gekozen uit alle coins, BTC meegerekend. De 3 coins worden uitgesloten uit alles wat verhandeld wordt (voor beide strategieën dezelfde 3). Uitsluiten betekent alleen: de coin wordt niet gekocht. De poort blijft ongewijzigd, met de BTC-voorwaarde en de breedte van de 57 zoals in de volledige run, ook als BTC een van de 3 coins is. De kern van H1 wordt daardoor niet door deze eis getoetst maar door de eisen b (bull en bear), c (2023 t/m nu), de kluis en de rest |
 | e. Terugval | maximale terugval van de uitdager over zijn eigen dagen (de periode, of 1 jan 2020 t/m de einddatum bij walk-forward; de kampioen en BTC houden over dezelfde dagen) >= het maximum van (terugval kampioen minus 5 procentpunt) en (terugval BTC houden). Terugvallen zijn negatief: bij -70% voor de kampioen en -77% voor BTC houden mag de uitdager niet dieper dan -75% |
 | f. Plateau | elke getalsinstelling van de hypothese is ook gedraaid op ongeveer 0,7 en 1,4 keer zijn waarde, een instelling per keer (de rest op het midden). Afronding: op het dichtstbijzijnde hele getal, halven omhoog (percentages op een heel procent). Elke buur heeft hoofdgetal > 0, en het laagste hoofdgetal van alle buren is minstens de helft van het hoofdgetal van het midden. Buren tellen niet mee in K. Getalsinstellingen zijn precies die onder "Instellingen en buren" per hypothese in paragraaf 7; andere getallen in een regel (zoals de EMA200 bij H1 of de ondergrens van 90 candles bij H5) liggen vast en schuiven niet mee |
 | g. Genoeg trades | minstens 100 genomen trades over de periode |
@@ -219,17 +220,23 @@ verwijderen (`git diff --numstat` toont nul verwijderde regels).
   1. hij wijzigt precies één onderdeel van de regel van de verworpen hypothese; de rest is
      letterlijk gelijk. Een instelling is een getal onder "Instellingen en buren" in paragraaf 7;
      een regelonderdeel is een vast getal of een enkele voorwaarde in de regel-alinea. Een variant
-     voegt geen nieuwe instelling toe, en een gewijzigd vast getal blijft vast en krijgt geen buren;
-  2. hij neemt geen waarde als nieuw midden die al gemeten is voor die instelling. "Al gemeten" is
-     na de afronding van eis f gelijk aan een midden of buur van die instelling in een run uit het
-     logboek; een waarde tussen midden en buur is toegestaan. Voor een regelonderdeel is het
-     antwoord "n.v.t.";
+     voegt geen nieuwe instelling toe, en een gewijzigd vast getal blijft vast en krijgt geen buren.
+     Een rijtje dat onder "Instellingen en buren" samen verschuift (H2 gemiddelden, H3 dagen) is één
+     instelling; een variant verschuift het rijtje dan samen. Een kalenderkeuze zonder buurwaarde
+     (de maand bij H4) is een regelonderdeel;
+  2. hij neemt geen waarde als nieuw midden die al gemeten is voor die instelling van de verworpen
+     hypothese. "Al gemeten" is na de afronding van eis f gelijk aan een midden of buur van die
+     instelling in een run uit het logboek; bij een rijtje: het afgeronde rijtje is element voor
+     element gelijk aan een gemeten midden of buur. Een waarde tussen midden en buur is toegestaan.
+     Voor een regelonderdeel is het antwoord "n.v.t.";
   3. hij noemt één eis (a tot en met i) waarop de hypothese faalde (waren het er meer: een van die
      eisen naar keuze, met naam), en in één zin welk gemeten getal van die eis het gewijzigde
      onderdeel moet veranderen. Of de variant die eis daarna haalt, telt niet mee voor deze voorwaarde.
-  De integrator die `K` uitgeeft controleert voorwaarde 1 en 2 tegen het logboek en tekent ze af in
-  dezelfde commit; zonder die aftekening krijgt de variant geen `K` en mag hij niet draaien. Haalt
-  een variant een van de drie niet, dan mag hij ook niet draaien.
+  De integrator controleert alle drie de voorwaarden tegen het logboek (bij voorwaarde 3: de
+  genoemde eis staat als "nee" in de commit na de run van de verworpen hypothese) en tekent ze af in
+  de commit vóór de run. Hij geeft `K` alleen uit als alle drie zijn afgetekend met ja. Een variant
+  zonder `K` is niet gecommit als run, telt nergens mee en draait niet. Een variant met `K` draait
+  altijd.
 
 ## 7. De eerste hypotheses
 
@@ -510,10 +517,10 @@ Waar de brief meer dan één lezing toeliet, is de eenvoudigste genomen:
 
 ## 14. Open punten voor Thom
 
-Een aparte review van dit contract vond drie punten die een besluit zouden veranderen. Punt 2 en 3
-zijn op 30 nov 2026 door Thom beslist en verwerkt. Punt 1 staat nog open: Thom beslist het vóór
-stap 0 (zodra `docs/kluis-data.md` er is) en de uitkomst komt hier te staan, in een commit vóór het
-bevriezen.
+Aparte reviews van dit contract vonden vier punten die een besluit zouden veranderen. Punt 2 en 3
+zijn op 30 nov 2026 door Thom beslist en verwerkt. Punt 1 en 4 staan nog open: Thom beslist ze vóór
+stap 0 (punt 1 zodra `docs/kluis-data.md` er is) en de uitkomst komt hier te staan, in een commit
+vóór het bevriezen.
 
 1. **De kluis bestaat nog niet en is mogelijk te kort.** `docs/kluis-data.md` staat niet in de
    repo, en alle Binance-data is al bekeken (de holdout is nieuw in coins, niet in tijd). Wat de
@@ -524,13 +531,21 @@ bevriezen.
 2. **Eis d(2) en de BTC-kern van H1. BESLOTEN door Thom op 30 nov 2026: "BTC-kern overslaan".** De
    bijdrage per coin wordt in geld gemeten (winst of verlies op de ingelegde bedragen, na kosten),
    en bij een regel met een vaste BTC-kern blijft de kern staan: de 3 beste van de overige coins gaan
-   eruit. De kern wordt getoetst door eis b, eis c en de kluis. Uitgewerkt in eis d en de begrippen in
-   paragraaf 5. (Aanleiding: met de ongewogen som van `uitprijs / instap - 1` kwam de BTC-kern
+   eruit. De kern wordt getoetst door eis b, eis c en de kluis. Daarmee wordt ook BTC uit het mandje
+   van H1 niet door d(2) getoetst. Uitgewerkt in eis d en de begrippen in paragraaf 5. (Aanleiding: met de ongewogen som van `uitprijs / instap - 1` kwam de BTC-kern
    vrijwel zeker in de top 3, en haalde H1 eis d(2) per constructie bijna zeker niet.)
 3. **Wat een verwante variant mag zijn. BESLOTEN door Thom op 30 nov 2026: "Streng begrensd".** Een
    variant wijzigt precies één onderdeel van de regel, mag geen al gemeten waarde (midden of buur)
    als nieuw midden nemen, noemt de eis waarop de hypothese faalde, en telt mee in `K`. Uitgewerkt in
    paragraaf 6.
+4. **Een vast getal in een variant (OPEN, nog niet beslist).** Volgens paragraaf 6 mag een variant
+   een vast getal uit de regel (zoals de EMA200 bij H1 of de 90 candles bij H5) wijzigen; dat getal
+   blijft vast en krijgt geen buren. Een variant kan zo, na het zien van de uitslag, een vast getal
+   op een willekeurige waarde zetten zonder plateautoets (eis f), voor 1 punt in `K`. Dat is de
+   ruimte die het besluit "Streng begrensd" dicht wilde houden. Voorstel: of een vast getal dat een
+   variant wijzigt krijgt voor die variant buren op 0,7x en 1,4x en moet eis f halen, of een variant
+   mag alleen een instelling of een voorwaarde wijzigen, geen vast getal. Tot het besluit staat, geldt
+   de tekst van paragraaf 6.
 
 Kleinere keuzes die ik zelf heb gemaakt en die Thom kan omgooien zonder dat de rest verandert:
 
