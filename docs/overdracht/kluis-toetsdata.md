@@ -1,6 +1,6 @@
 # Overdracht: de kluis met schone toetsdata
 
-Stand: 30 nov 2026, ai-workstation. **De kluis is definitief: run 2** (manifest `e45cf8d2...`, 75 bestanden, kopie in `/home/thom/dev/Kader-kluis-data/`). De herreview van versie 4 en de verifier vonden geen afwijking in de data; er komt geen nieuwe run. Het script is daarna naar versie 5 gegaan (strengere controles voor toekomstige runs, meer tellingen); `--controleer` en `--tel` geven op run 2 dezelfde uitkomst als ervoor.
+Stand: 30 nov 2026, ai-workstation. **De kluis is definitief: run 2** (manifest `e45cf8d2...`, 75 bestanden, kopie in `/home/thom/dev/Kader-kluis-data/`). De herreview van versie 4 en de verifier vonden geen afwijking in de data; er komt geen nieuwe run. Het script is daarna naar versie 5 en 6 gegaan (controles, robuustheid bij een nieuwe run, manifest-metadata en tellingen; de ophaalregels van run 2 zijn niet gewijzigd); `--controleer` en `--tel` geven op run 2 dezelfde uitkomst als ervoor. Run 2 wordt niet opnieuw gedraaid.
 
 ## De harde regel
 
@@ -57,7 +57,7 @@ Om (1) en (2) te kunnen leveren heeft het script een telmodus (alleen tellen, ge
 
 ## Wat er in deze branch staat
 
-- `scripts/haal-kluis.mjs` versie 5. Run 2 is gemaakt met versie 4 (sha256 `42e0c5e9...`, gelijk aan commit `17c45ee`; het bestand is niet gewijzigd tussen de start van run 2 en die commit). Versie 5 voegt `--zelftoets` en `--ander-holdout` toe. Schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json`. Opties: `--einddatum=`, `--uit=` (relatief aan de werkmap), `--holdout=` (pad naar het holdout-verslag), `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer`, `--tel`.
+- `scripts/haal-kluis.mjs` versie 6. Run 2 is gemaakt met versie 4. Voor zover bekend is het script niet gewijzigd: laatste wijziging 19:19:28 UTC, vóór de start om 19:21:29 UTC; de hash na afloop (`42e0c5e9...`) is gelijk aan die van commit `17c45ee`. Het manifest van versie 4 legt de scripthash niet vast, dus dit is afgeleid en niet bewezen. Versie 5 en 6 voegen `--zelftoets`, `--ander-holdout` en `--ander-manifest` toe. Schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json`. Opties: `--einddatum=`, `--uit=` (relatief aan de werkmap), `--holdout=` (pad naar het holdout-verslag), `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer`, `--tel`.
 - `docs/kluis-data.md`: af, met de tellingen van run 2 (nu allemaal uit `--tel`), de manifest-hash, de coinlijsten, de bijlage met alle bestandshashes, de besluiten (c), (d) en (e) en de besluiten van Thom.
 - Dit document.
 
@@ -67,8 +67,8 @@ De kluis is opgehaald, gecontroleerd en vastgezet. Alleen run 2 telt.
 
 - Run 2: `node scripts/haal-kluis.mjs --einddatum=2026-11-29 --overschrijf --holdout=/home/thom/dev/Kader-harnas/data/holdout/_verslag.json`, 26,7 minuten, exit 0, 75 bestanden.
 - SHA-256 van `_manifest.json`: `e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01`.
-- Vaste kopie: `/home/thom/dev/Kader-kluis-data/`, byte voor byte gelijk, `--controleer --uit=/home/thom/dev/Kader-kluis-data` geeft "Kluis ongewijzigd: 75 bestanden".
-- Logbestanden in `/home/thom/dev/Kader-kluis-log/`: `run-1.log`, `run-2.log`, `controleer-run-2.txt`, `tel-run-2.txt`, `controleer-kopie.txt`, `kopie-sha256.txt`, `manifest-sha256.txt`, `audit-run-1.txt`, `audit-run-2.txt` en `audit-manifest.mjs` (leest alleen het manifest).
+- Vaste kopie: `/home/thom/dev/Kader-kluis-data/` (buiten de repo, op ai-workstation), byte voor byte gelijk, `--controleer --uit=/home/thom/dev/Kader-kluis-data` geeft "Kluis ongewijzigd: 75 bestanden".
+- Logbestanden in `/home/thom/dev/Kader-kluis-log/` (buiten de repo, op ai-workstation): `run-1.log`, `run-2.log`, `controleer-run-2.txt`, `tel-run-2.txt`, `controleer-kopie.txt`, `kopie-sha256.txt`, `manifest-sha256.txt`, `audit-run-1.txt`, `audit-run-2.txt` en `audit-manifest.mjs` (leest alleen het manifest).
 - Tijdkluis: 24 coins, 48 reeksen, 3011 dagen (2011-08-18 t/m 2019-11-14), 0 dagen met 20 coins (maximaal 13), BTC op 2191 dagen (tot 2017-08-16).
 - Coinkluis: 23 coins, 27 reeksen, 2890 dagen (2019-01-01 t/m 2026-11-29), 722 dagen met 20 coins (vanaf 2024-12-08), geen BTC.
 - Gaten van meer dan 3 dagen 23 en 3, sprongen 41 en 0, mislukte verzoeken 4 (Poloniex, lege antwoorden op nooit gehandelde markten, geen storing).
@@ -123,13 +123,33 @@ De herreview vond 0 kritiek, 0 hoog, 5 middel en 16 laag; geen fix verandert de 
 
 Getoetst zonder netwerk met `--zelftoets` (verzonnen verslagen voor F1, een nagebootste fetch voor F5 en F6, losse functies voor F2, F4 en F14, en de metadata van run 2). Uitvoer en controles in `/home/thom/dev/Kader-kluis-log/`: `zelftoets-v5.txt`, `controleer-v5.txt`, `controleer-kopie-v5.txt`, `tel-v5.txt`, `manifest-sha256-v5.txt`.
 
-## Besluiten van Thom (30 nov 2026)
+## Review van versie 5 en versie 6 van het script
 
-De eindtoets is de tijdkluis van medio 2014 t/m 2017-08-16 als bindende toets (`p` < 0,05) plus alleen het teken op de coinkluis; daarmee is (e) beslist. (c) en (d) neemt de orchestrator over zoals aanbevolen, tenzij de eindreview van het contract anders uitwijst. De uitwerking komt in paragraaf 10a van `docs/algoritme-loop-plan.md`.
+De review van versie 5 vond 0 kritiek, 0 hoog, 3 middel en 12 laag; geen bevinding raakt de bestanden van run 2. Verwerkt in versie 6:
+- M1: de sha256 van het script wordt bij de start gelezen, vóór elk netwerkverzoek, en zo in het manifest gezet.
+- M2: het late opzij zetten gebeurt alleen met `--overschrijf` en alleen voor een map met `_manifest.json`; een map zonder manifest weigert het script al bij de start (getoetst met een verzonnen map: exit 2, niets verplaatst).
+- M3 en de documentpunten: verwerkt in `docs/kluis-data.md`.
+- L1: `KLUIS_MANIFEST_SHA256` = `e45cf8d2...`; `--controleer` en `--tel` weigeren een ander manifest, tenzij `--ander-manifest`.
+- L2: `van` moet `JJJJ-MM-DD` zijn en een bewaarde coin alleen `[A-Z0-9]`. In `teKort` staan twee tickers die Binance in Chinese tekens noteert; voor `teKort`, `teDun` en `leeg` geldt daarom: niet leeg, geen witruimte.
+- L3: `NEOGAS: ['GAS']` en `ABC: ['XEC']`, beide ook in `ZELFDE_COIN`; `BINANCE_NAMEN` wordt bij het laden symmetrisch gemaakt.
+- L7 en L12: het commentaar bij Bitfinex (`sort=1` geeft de oudste 10000) en de verdwaalde kop rond `--zelftoets` verbeterd.
+- L9: `--zelftoets` meldt het als het manifest ontbreekt en slaat de kluistoets dan uitdrukkelijk over; een verschil in `in148`, `in57` of `inHoldout` telt als mislukte toets; de F2-toets kiest een holdoutcoin zonder andere namen; zonder `--holdout=` zoekt het script ook `/home/thom/dev/Kader-loop-data/holdout/_verslag.json`, anders een melding welk argument nodig is.
+- L10: `--tel` ontdubbelt de tijden per bestand.
+- Nieuw in `--tel`: de eerste dag met minstens 5 coins per deel (tijdkluis 2014-05-19, coinkluis 2021-05-12).
+
+**Bekende beperkingen voor een toekomstige run (L4, L5, L6, L8, niet gebouwd).** De review van versie 5 noemde nog vier lage punten die alleen een nieuwe run raken. Hun tekst stond niet in de opdracht aan deze branch en is hier daarom niet overgenomen; ze staan in het reviewverslag bij de orchestrator.
+
+Uitvoer in `/home/thom/dev/Kader-kluis-log/`: `zelftoets-v6.txt`, `controleer-v6.txt`, `controleer-kopie-v6.txt`, `tel-v6.txt`, `manifest-sha256-v6.txt`. De enige verandering in `--tel` tegenover versie 5 is het nieuwe veld `eersteDagMetMinstens5Coins`.
+
+## Besluiten (30 nov 2026)
+
+- Van Thom: de eindtoets is de tijdkluis als bindende toets (`p` < 0,05) plus alleen het teken op de coinkluis; daarmee is (e) beslist. De bindende toets loopt van 2014-05-19 t/m 2017-08-16 (1186 dagen, 14 blokken van 91 dagen: 13 hele plus een rest), de coinkluis-toets van 2024-12-08 t/m 2026-11-29 (722 dagen).
+- Door de orchestrator overgenomen op aanbeveling van deze branch: (c) high en low van de afgeleide reeksen blijven staan, (d) de afgeleide reeks blijft primair; tenzij de eindreview van het contract anders uitwijst.
+- (a) en (b) bestaan niet; het contract nummert zijn besluiten 1 tot en met 4 in paragraaf 14. De uitwerking staat in paragraaf 10a van `docs/algoritme-loop-plan.md`.
 
 ## Wat nog moet gebeuren
 
-1. Een aparte code-reviewer op de diff van versie 5 en een verifier.
+1. Een aparte code-reviewer op de diff van versie 6 en een verifier.
 2. Paragraaf 10a van `docs/algoritme-loop-plan.md` invullen met de besluiten hierboven (dat document is vanuit deze branch niet aangeraakt).
 3. Pushen en een PR alleen op opdracht.
 
@@ -140,4 +160,4 @@ De eindtoets is de tijdkluis van medio 2014 t/m 2017-08-16 als bindende toets (`
 - De Bitstamp-volume-eenheid (basis of quote) en de rate limits van Coinbase en Poloniex staan niet in de docs die gelezen zijn; er is geen 429 gezien.
 - `BINANCE_NAMEN` is getoetst tegen de Binance-endpoint, niet tegen een volledige officiële lijst van hernoemingen. Een ontbrekende naam van een coin buiten de 148, de 57 en de holdout wordt niet automatisch gevangen. Voor de 24 tijdkluis- en 23 coinkluis-coins is de naam met de hand nagelopen.
 - Overlevingsbias en het vooruitkijkende omzetfilter zijn beschreven, niet opgelost.
-- Versie 5 is niet in een volledige run gedraaid. Ongetest zonder netwerk: het overslaan van gepauzeerde Poloniex-markten in de echte lus (alleen de losse functie is getoetst), de fout bij een onverklaard eerste venster aan het eind van een run, het late opzij zetten bij `--overschrijf`, de sha256 van het script in het manifest, en de werking van F6 bij de andere vijf bronnen (alleen Gate is met een nagebootste fetch getoetst).
+- Versie 5 en 6 zijn niet in een volledige run gedraaid; dat hoeft ook niet, run 2 is definitief. Ongetest zonder netwerk: het overslaan van gepauzeerde Poloniex-markten in de echte lus (alleen de losse functie is getoetst), de fout bij een onverklaard eerste venster aan het eind van een run, het late opzij zetten bij `--overschrijf` (alleen de weigering bij de start is getoetst), de sha256 van het script in een nieuw manifest, en de werking van F6 bij de andere vijf bronnen (alleen Gate is met een nagebootste fetch getoetst).

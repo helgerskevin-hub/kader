@@ -28,6 +28,7 @@
 //   node scripts/haal-kluis.mjs --tel                 telt alleen dagen en coins per deel (geen prijzen)
 //   node scripts/haal-kluis.mjs --holdout=pad/_verslag.json   holdout-verslag (standaard data/holdout/_verslag.json)
 //   node scripts/haal-kluis.mjs --ander-holdout       sta bewust een ander holdout-verslag toe dan dat van deze kluis
+//   node scripts/haal-kluis.mjs --ander-manifest      sta --controleer en --tel toe op een andere kluis dan die van run 2
 //   node scripts/haal-kluis.mjs --zelftoets           toetst de controles zonder netwerk en zonder iets te schrijven
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, renameSync } from 'node:fs';
@@ -36,7 +37,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, relative, resolve } from 'node:path';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
-const TOEGESTAAN = { uit: true, einddatum: true, holdout: true, 'ander-holdout': false, overschrijf: false, controleer: false, tel: false, zelftoets: false };   // naam -> heeft een waarde nodig
+// De sha256 van dit script, gelezen bij de start (vóór elk netwerkverzoek), zodat het manifest vastlegt welk script draaide.
+const SCRIPT_SHA256 = createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
+const TOEGESTAAN = { uit: true, einddatum: true, holdout: true, 'ander-holdout': false, 'ander-manifest': false, overschrijf: false, controleer: false, tel: false, zelftoets: false };   // naam -> heeft een waarde nodig
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = a.match(/^--([^=]+)(?:=(.*))?$/);
@@ -97,8 +100,12 @@ function controleerHashes(man) {
   }
   return afwijkingen;
 }
+// De definitieve kluis (run 2, 30 nov 2026). Een ander manifest geeft een fout, tenzij --ander-manifest.
+const KLUIS_MANIFEST_SHA256 = 'e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01';
 const leesManifest = () => {
   if (!existsSync(MANIFEST)) { console.error(`Geen manifest in ${UIT}`); process.exit(2); }
+  const manSha = sha(readFileSync(MANIFEST));
+  if (manSha !== KLUIS_MANIFEST_SHA256 && !args['ander-manifest']) { console.error(`Dit manifest (${manSha}) is niet dat van de definitieve kluis (${KLUIS_MANIFEST_SHA256}). Bewust toestaan: --ander-manifest`); process.exit(1); }
   return JSON.parse(readFileSync(MANIFEST, 'utf8'));
 };
 
@@ -124,7 +131,8 @@ if (args.tel) {
     const perJaar = {};
     let btcTijden = new Set();
     for (const c of man[deelNaam].coins) {
-      const tijden = JSON.parse(readFileSync(join(UIT, c.primair.bestand), 'utf8')).map(x => x.tijd);
+      // Ontdubbeld: een tijd telt per coin hoogstens één keer, ook als een bestand dubbele tijden zou hebben.
+      const tijden = [...new Set(JSON.parse(readFileSync(join(UIT, c.primair.bestand), 'utf8')).map(x => x.tijd))];
       for (const t of tijden) teller.set(t, (teller.get(t) ?? 0) + 1);
       if (c.coin === 'BTC') btcTijden = new Set(tijden);
       const dagenPerJaar = {};
@@ -159,7 +167,7 @@ if (args.tel) {
       coins: man[deelNaam].coins.length,
       dagenMetMinstens5Coins: dagenLijst.filter(([, n]) => n >= 5).length,
       dagenMetMinstens10CoinsEnBtc: dagenLijst.filter(([t, n]) => n >= 10 && btcTijden.has(t)).length,
-      eersteDagMetMinstens10Coins: eerste(10), eersteDagMetMinstens20Coins: eerste(20),
+      eersteDagMetMinstens5Coins: eerste(5), eersteDagMetMinstens10Coins: eerste(10), eersteDagMetMinstens20Coins: eerste(20),
       meesteCoinsOpEenDag: dagenLijst.reduce((m, [, n]) => Math.max(m, n), 0),
       laatsteDagMetBtc: btcTijden.size ? dag(Math.max(...btcTijden)) : null,
       perJaar,
@@ -180,8 +188,10 @@ function leesLijst(src, naam) {
 }
 const ANALYZER_PAD = join(HIER, '..', 'app', 'src', 'engine', 'analyzer.ts');
 const MARKETDATA_PAD = join(HIER, '..', 'app', 'src', 'engine', 'marketData.ts');
-const HOLDOUT_PAD = resolve(args.holdout ?? join(HIER, '..', 'data', 'holdout', '_verslag.json'));
-if (!existsSync(HOLDOUT_PAD)) throw new Error(`Holdout-verslag niet gevonden: ${HOLDOUT_PAD}. Geef het pad met --holdout=.../_verslag.json`);
+// Zonder --holdout= zoekt het script het verslag op de bekende plekken (in de repo, dan de vaste map op ai-workstation).
+const HOLDOUT_KANDIDATEN = [join(HIER, '..', 'data', 'holdout', '_verslag.json'), '/home/thom/dev/Kader-loop-data/holdout/_verslag.json'];
+const HOLDOUT_PAD = resolve(args.holdout ?? HOLDOUT_KANDIDATEN.find(x => existsSync(x)) ?? HOLDOUT_KANDIDATEN[0]);
+if (!existsSync(HOLDOUT_PAD)) { console.error(`Holdout-verslag niet gevonden (gezocht: ${args.holdout ? HOLDOUT_PAD : HOLDOUT_KANDIDATEN.join(', ')}). Geef het pad mee met --holdout=/pad/naar/_verslag.json`); process.exit(2); }
 const analyzerTekst = readFileSync(ANALYZER_PAD, 'utf8');
 const marketDataTekst = readFileSync(MARKETDATA_PAD, 'utf8');
 const holdoutTekst = readFileSync(HOLDOUT_PAD);
@@ -197,9 +207,13 @@ const VERWACHT_HOLDOUT = { sha256: '4a580c21dab6483048737b529b03c9023639bbf9922f
 // Leest en toetst het verslag: "bewaard" is een lijst van { coin: tekst, van: datum }, de andere lijsten zijn teksten.
 // Geeft { bewaard, alles, van } terug; van is coin -> eerste candle-datum in de holdout.
 function leesHoldout(json, shaTekst, anderToegestaan) {
-  const isTekst = x => typeof x === 'string' && x.length > 0;
+  const isTicker = x => typeof x === 'string' && /^[A-Z0-9]+$/.test(x);   // bewaarde coins: alleen hoofdletters en cijfers
+  // De andere lijsten bevatten ook tickers die Binance in Chinese tekens noteert (twee in teKort), dus daar alleen:
+  // een niet-lege naam zonder witruimte.
+  const isTekst = x => typeof x === 'string' && /^\S+$/.test(x);
+  const isDatum = x => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
   if (!json || !Array.isArray(json.bewaard)) throw new Error('Holdout-verslag zonder lijst "bewaard"');
-  if (!json.bewaard.every(x => x && isTekst(x.coin) && isTekst(x.van))) throw new Error('Holdout-verslag: "bewaard" bevat een regel zonder coin of van');
+  if (!json.bewaard.every(x => x && isTicker(x.coin) && isDatum(x.van))) throw new Error('Holdout-verslag: "bewaard" bevat een regel zonder geldige coin (A-Z, 0-9) of van (JJJJ-MM-DD)');
   for (const k of ['teKort', 'teDun', 'leeg']) if (json[k] !== undefined && !(Array.isArray(json[k]) && json[k].every(isTekst))) throw new Error(`Holdout-verslag: "${k}" is geen lijst van namen`);
   const bewaard = new Set(json.bewaard.map(x => x.coin));
   // Alles wat de holdout ooit bekeek (ook te kort, te dun of leeg): allemaal Binance-USDT-paren.
@@ -228,6 +242,10 @@ if (STANDAARD.size !== 148 || KLIMAAT.size !== 57) throw new Error(`Verwacht 148
 const uitBezet = () => existsSync(UIT) && readdirSync(UIT).length > 0;
 if (!args.zelftoets && uitBezet() && !args.overschrijf) {
   console.error(`${UIT} bevat al bestanden. Gebruik --controleer om een kluis te toetsen, of --overschrijf om de map eerst opzij te zetten.`);
+  process.exit(2);
+}
+if (!args.zelftoets && uitBezet() && !existsSync(MANIFEST)) {
+  console.error(`${UIT} bevat bestanden maar geen _manifest.json: geen kluis, dus ook met --overschrijf wordt die map niet verplaatst.`);
   process.exit(2);
 }
 
@@ -328,7 +346,7 @@ const ZELFDE_COIN = new Set([
   'IOT', 'QTM', 'NANO', 'XNO', 'REPV2', 'REPV1', 'EOSC', 'ETHW', 'ETHF', 'NEO3', 'HNT2', 'MOB2', 'GRT2',
   'BCHN', 'BAB', 'EOS', 'BCHSV', 'BEAM', 'RONIN', 'NPXS', 'ERD', 'STORM', 'GXS', 'TOMO', 'KLAY', 'GAL', 'MFT',
   'EPS', 'POLY', 'GNT', 'STRAT', 'BQX', 'DAR', 'WAX', 'MC', 'KEEP', 'NU', 'XZC', 'YOYO', 'LOOMOLD',
-  'RON', 'COMBO', 'OOKI', 'BZRX',
+  'RON', 'COMBO', 'OOKI', 'BZRX', 'NEOGAS', 'ABC',
 ]);
 
 // Oude namen die in de tijdkluis naar de huidige ticker worden vertaald, zodat de Binance-controle de juiste coin vindt.
@@ -358,10 +376,15 @@ const BINANCE_NAMEN = {
   // COMBO 2023-06-02, BZRX 2020-08-31 en OOKI 2021-12-24. Daarnaast de andere richting van paren die er maar in één
   // richting stonden (GXS 2020-05-13, XZC 2020-04-07, VEN 2018-06-22, LEND 2020-05-15, FET 2019-02-28, AGIX 2023-02-17,
   // OCEAN 2020-08-19). LUNA/LUNC blijft zoals het was: beide richtingen, de vroegste candle telt.
+  NEOGAS: ['GAS'], ABC: ['XEC'],
   RON: ['RONIN'], RONIN: ['RON'], COCOS: ['COMBO'], COMBO: ['COCOS'], BZRX: ['OOKI'], OOKI: ['BZRX'],
   GXS: ['GXC'], XZC: ['FIRO'], VEN: ['VET'], LEND: ['AAVE'], MIOTA: ['IOTA'],
   FET: ['ASI', 'AGIX', 'OCEAN'], AGIX: ['ASI', 'FET', 'OCEAN'], OCEAN: ['ASI', 'FET', 'AGIX'],
 };
+// Tweede pass: elke naam wijst ook terug, zodat de controle niet afhangt van de richting waarin een paar is ingevoerd.
+for (const [coin, namen] of Object.entries(BINANCE_NAMEN)) {
+  for (const n of namen) { BINANCE_NAMEN[n] ??= []; if (!BINANCE_NAMEN[n].includes(coin)) BINANCE_NAMEN[n].push(coin); }
+}
 
 // Bitfinex noemt sommige munten anders en levert een naamkaart. Elke hernoeming uit die kaart staat hier expliciet,
 // zodat de kaart een ticker nooit stil op een andere coin zet. TON blijft TON: de kaart zegt GRAM, de oude naam van
@@ -524,13 +547,13 @@ async function poloniexCandles(symbool, totMs) {
 }
 
 // Bitfinex v2 (docs.bitfinex.com/reference/rest-public-candles): [MTS, OPEN, CLOSE, HIGH, LOW, VOLUME].
-// Max 10000 per verzoek en 30 verzoeken per minuut.
+// Max 10000 per verzoek en 30 verzoeken per minuut. Met sort=1 komen de oudste 10000 candles terug.
 async function bitfinexCandles(paar, totMs) {
   const alle = nieuweLijst();
   const rijen = await api('bitfinex', `/v2/candles/trade:1D:t${paar}/hist?sort=1&start=0&end=${totMs + DAG_MS - 1}&limit=10000`);
   if (!Array.isArray(rijen)) { markeerMislukt(alle, 0, 'bitfinex', paar); return alle; }
   for (const r of rijen) alle.push(candle(num(r[0]), r[1], r[3], r[4], r[2], r[5], null));
-  if (rijen.length >= 10000) alle.onvolledig = true;   // meer dan 10000 dagen kan niet, maar dan zou de reeks te laat beginnen
+  if (rijen.length >= 10000) alle.onvolledig = true;   // sort=1 geeft de oudste 10000: dan kan het einde ontbreken (meer dan 27 jaar, komt niet voor)
   return alle;
 }
 
@@ -631,8 +654,6 @@ async function gateCandles(paar, vanMs, totMs) {
   return Object.assign(alle.filter(c => c.tijd >= vanMs && c.tijd <= totMs), { onvolledig: alle.onvolledig, onbevestigd: alle.onbevestigd });
 }
 
-// ---------- Binance: wat is al bekeken? ----------
-
 // ---------- --zelftoets: de controles toetsen zonder netwerk en zonder te schrijven ----------
 
 if (args.zelftoets) {
@@ -648,6 +669,11 @@ if (args.zelftoets) {
   toets('F1 ander verslag zonder --ander-holdout geeft een fout', gooit(() => leesHoldout(geldig, 'x', false)));
   toets('F1 ander verslag met --ander-holdout mag', !gooit(() => leesHoldout(geldig, 'x', true)));
   toets('F1 het verslag van deze kluis is geladen (352 en 646)', HOLDOUT.size === 352 && HOLDOUT_ALLES.size === 646);
+  toets('L2 van zonder JJJJ-MM-DD geeft een fout', gooit(() => leesHoldout({ bewaard: [{ coin: 'XYZ', van: '1-1-2020' }] }, 'x', true)));
+  toets('L2 een bewaarde coin met kleine letters geeft een fout', gooit(() => leesHoldout({ bewaard: [{ coin: 'xyz', van: '2020-01-01' }] }, 'x', true)));
+  toets('L2 een naam met witruimte in teKort geeft een fout', gooit(() => leesHoldout({ bewaard: [{ coin: 'XYZ', van: '2020-01-01' }], teKort: ['A B'] }, 'x', true)));
+  toets('L3 BINANCE_NAMEN is symmetrisch', Object.entries(BINANCE_NAMEN).every(([c, ns]) => ns.every(n => (BINANCE_NAMEN[n] ?? []).includes(c))));
+  toets('L3 GAS heeft ook NEOGAS, XEC ook ABC', BINANCE_NAMEN.GAS.includes('NEOGAS') && BINANCE_NAMEN.XEC.includes('ABC'));
   // F4: namen, aliassen en voorvoegsels
   toets('F4 S heeft ook de naam FTM', namenVan('S').has('FTM'));
   toets('F4 S, POL, RENDER en SKY staan in de 57 via FTM, MATIC, RNDR en MKR', ['S', 'POL', 'RENDER', 'SKY'].every(c => zitIn(KLIMAAT, c) && !KLIMAAT.has(c)));
@@ -658,7 +684,8 @@ if (args.zelftoets) {
   toets('F4 coinkluis weigert RON (ZELFDE_COIN) en BTC', coinTegenspraak('RON') === 'RON' && coinTegenspraak('BTC') === 'BTC');
   toets('F4 coinkluis laat OKB door', coinTegenspraak('OKB') === null);
   // F2: te laat of nooit
-  const [hCoin, hVan] = [...holdout.van.entries()][0];
+  // Een holdoutcoin zonder andere namen, zodat de toets niet afhangt van aliassen.
+  const [hCoin, hVan] = [...holdout.van.entries()].find(([c]) => namenVan(c).size === 1 && [...holdout.van.keys()].filter(x => kaal(x) === kaal(c)).length === 1);
   toets(`F2 ${hCoin} met een Binance-start na de holdout geeft een fout`, tijdTegenspraak(hCoin, '2099-01-01') !== null);
   toets(`F2 ${hCoin} met dezelfde start als de holdout is goed`, tijdTegenspraak(hCoin, hVan) === null);
   toets('F2 BTC als nooit op Binance geeft een fout', tijdTegenspraak('BTC', null) !== null);
@@ -691,11 +718,15 @@ if (args.zelftoets) {
     const coinStrijd = man.coin.coins.map(c => coinTegenspraak(c.coin)).filter(Boolean);
     toets(`kluis: geen coinkluis-coin faalt op F4 (${coinStrijd.join(', ') || 'geen'})`, coinStrijd.length === 0);
     const anders57 = man.tijd.coins.filter(c => c.in57 !== zitIn(KLIMAAT, c.coin) || c.in148 !== zitIn(IN148, c.coin) || c.inHoldout !== zitIn(HOLDOUT, c.coin)).map(c => c.coin);
-    console.log(`      lidmaatschap anders dan in het manifest met de nieuwe namenregel: ${anders57.join(', ') || 'geen'}`);
+    toets(`kluis: in148, in57 en inHoldout gelijk aan het manifest (${anders57.join(', ') || 'geen verschil'})`, anders57.length === 0);
+  } else {
+    console.log(`LET OP  geen manifest in ${UIT}: de toetsen op de kluis van run 2 zijn OVERGESLAGEN.`);
   }
   console.log(fouten === 0 ? 'Zelftoets geslaagd.' : `${fouten} toetsen mislukt.`);
   process.exit(fouten === 0 ? 0 : 1);
 }
+
+// ---------- Binance: wat is al bekeken? ----------
 
 console.log(`Kluis, einddatum ${EINDDATUM}. Uitvoer: ${UIT}`);
 console.log('Binance-exchangeInfo ophalen...');
@@ -1106,6 +1137,10 @@ const EERSTE_VENSTER_TOEGESTAAN = {};
 const onverklaard = eersteVensterMislukt.filter(x => !(`${x.bron}:${x.paar}` in EERSTE_VENSTER_TOEGESTAAN));
 if (onverklaard.length) throw new Error(`Eerste venster mislukt zonder verklaring: ${onverklaard.map(x => `${x.bron}:${x.paar}`).join(', ')}. Zie mislukteVerzoeken; zet een bekende uitzondering met reden in EERSTE_VENSTER_TOEGESTAAN.`);
 if (uitBezet()) {
+  // Alleen met --overschrijf, en alleen een map die zelf een kluis is (met _manifest.json): --uit=. mag nooit
+  // een willekeurige map verplaatsen.
+  if (!args.overschrijf) throw new Error(`${UIT} is tijdens de run gevuld; zonder --overschrijf wordt er niets opzij gezet of geschreven.`);
+  if (!existsSync(MANIFEST)) throw new Error(`${UIT} bevat bestanden maar geen _manifest.json: dat is geen kluis, dus die map wordt niet verplaatst.`);
   const opzij = `${UIT}.oud-${new Date().toISOString().replace(/[:.]/g, '-')}`;
   renameSync(UIT, opzij);
   console.log(`Bestaande map opzij gezet als ${opzij}`);
@@ -1121,8 +1156,8 @@ const manifest = {
   omschrijving: 'Kluis met dagcandles die nog nooit in een Kader-meting zaten. Rekenen op deze data is verboden tot de eindtoets, zie docs/kluis-data.md.',
   einddatum: EINDDATUM,
   tijdkluisGrens: dag(TIJD_CAP_MS),
-  scriptVersie: 5,
-  scriptSha256: sha(readFileSync(fileURLToPath(import.meta.url))),
+  scriptVersie: 6,
+  scriptSha256: SCRIPT_SHA256,
   afgeleidMethode: 'Series met afgeleidViaBtcUsd=true zijn BTC-genoteerde Poloniex-paren omgerekend met Bitstamp BTC/USD van dezelfde dag: open en slot met het BTC/USD-open en -slot; high en low met het gemiddelde van BTC/USD-open en -slot (begrensd zodat high niet onder open/slot en low niet erboven ligt); omzet in USD met dat gemiddelde. High en low zijn dus een benadering, geen echte dagrange in USD.',
   methodeBeperkingen: [
     'Alle lijsten van paren (Poloniex, Bitfinex, Bitstamp, Coinbase, OKX, KuCoin, Gate) zijn de huidige lijsten. Coins die van een beurs verdwenen zijn staan er niet in: overlevingsbias in beide delen.',
