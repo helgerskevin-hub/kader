@@ -71,12 +71,12 @@ Daarna kwam de opdracht tot deze overdracht, die "niet pushen" uit de brief verv
 **Fase 1, commit 3513cd1** (`app/scripts/meting-algoritme.ts`), gebouwd door een opus-bouwer:
 
 - Schakelaar `Strategie.reparatie?: boolean` (standaard uit) en `Strategie.delistingVerlies?: number` (alleen voor delisting-trades, 0.9 = uit op 0,1 x instap). `knipVerlies` (meting R) is ongewijzigd.
-- `Coin` kreeg `ruw`, `ruwStart`, `stukNr`, `laatsteStuk` (gevuld in `laadSet`; `ruwStart` via `ruw.indexOf(c[0])`). `stukken()` is ongewijzigd.
-- `Trade` kreeg `uitDatum`, `delisting` en optioneel `reparatie` (soort: `gat`, `gatSlot`, `sprong`, `delisting`, `doorlopend`, `gatNaEinde`). `handel()` kreeg een 8e parameter `opties: HandelOpties`.
-- Reparatieblok in `handel()` (ongeveer r.196-225), alleen met de schakelaar aan en alleen als `laatste < i + maxDagen`; voorrang gat, sprong, delisting.
+- `Coin` kreeg `ruw`, `ruwStart`, `laatsteStuk` en `tot`, gevuld door de geëxporteerde functie `coinsUitRuw(s, ruw, tot)` (r.104), die `laadSet` gebruikt; `ruwStart` via `ruw.indexOf(c[0])`. `stukken()` is ongewijzigd. (`stukNr` en `gatNaEinde` uit de eerste versie zijn weg, zie B1 en B10.)
+- `Trade` kreeg `uitDatum`, `delisting` en optioneel `reparatie` (soort: `gat`, `gatSlot`, `sprong`, `delisting`, `doorlopend`, r.163). `handel()` (r.169) kreeg een 8e parameter `opties: HandelOpties`.
+- Reparatieblok in `handel()` (r.215-244), alleen met de schakelaar aan en alleen als `laatste < i + maxDagen`; voorrang gat, sprong, delisting. `handel()` weigert de reparatie als de coin met een `tot` vóór de einddatum geladen is, en weigert een `delistingVerlies` buiten 0 tot 1.
 - `portefeuille()` sluit op `p.t.uitDatum` (ook in het vangnet); met de schakelaar uit is dat dezelfde string als vroeger.
 - Nieuw onderdeel `reparatie` (CLI: `npx tsx scripts/meting-algoritme.ts reparatie`) dat kampioen en Nu op de 148 coins en de holdout draait met reparatie uit, aan, en aan plus delisting -90%, en telt welke trades veranderen.
-- Uitgebreide zelftoets onderaan het bestand (gat, gat buiten 0,2 tot 5x, gat plus sprong, sprong, delisting op slot en -90%, 4/3/1/0 dagen vóór de einddatum, gat tot na de einddatum, schakelaar uit, stuk precies op i+maxDagen, `portefeuille` met en zonder reparatie). Volgens de bouwer geen assert-meldingen.
+- Uitgebreide zelftoets onderaan het bestand (r.799 en verder: meelopende stop en vast doel, gat, gat buiten 0,2 tot 5x, gat plus sprong, sprong, delisting op slot en -90%, 4/3/1/0 dagen vóór de einddatum, gat tot na de einddatum, schakelaar uit, stuk precies op i+maxDagen, twee en drie stukken via `coinsUitRuw` (met een weggevallen middenstuk), `tot` vóór de einddatum, `delistingVerlies` buiten 0 tot 1, `portefeuille` met en zonder reparatie). Alles via `toets()`: een geslaagde zelftoets print niets, een mislukte schrijft naar stderr en zet de exitcode op 1, en een onverwachte fout binnen de toets telt als mislukte toets in plaats van de import te breken.
 
 **Byte-identiteit (volgens de bouwer, niet onafhankelijk gecontroleerd):** `npx tsx scripts/meting-algoritme.ts x` voor x = ijk, uitstap, instap, selectie, combinatie, toets, lat, klimaat, en `npx tsx scripts/meting-vergelijk.ts` (heeft geen argumenten): 18 van 18 bestanden (stdout en stderr) identiek, zelfde SHA-256, basis gedraaid vóór de wijziging op dezelfde data. Het bewijs stond in de scratchpad van deze pc en gaat met de pc verloren; het moet op ai-workstation opnieuw.
 
@@ -93,7 +93,7 @@ Daarna kwam de opdracht tot deze overdracht, die "niet pushen" uit de brief verv
 
 ## 4. Gereviewd
 
-Niets. Een aparte review van fase 1 (opus code-reviewer) was gestart maar is afgebroken door het uitzetten van de pc; er zijn geen bevindingen bekend. Er staan dus ook geen open reviewbevindingen; de hele review moet nog.
+Fase 1 is gereviewd. De eerste review (aparte opus code-reviewer) gaf de bevindingen B1 tot en met B11, verwerkt in bc871c7 (zie paragraaf 7). De herreview van bc871c7 vond geen kritieke of hoge bevinding; de lage punten daaruit (`tot` op `Coin` en de weigering in `handel()`, een toets met drie stukken, de vangst van een onverwachte fout in de zelftoets, de twee oude `console.assert`s naar `toets()`, `delistingVerlies` binnen 0 tot 1, `minStop` en `crash` van de basis in onderdeel `reparatie`, en het commentaar bij 0 dagen) zijn verwerkt in de eerste commit van fase 2.
 
 ## 5. Half af
 
@@ -108,10 +108,10 @@ Alles van punt 2 tot en met 6 uit de brief: datavastheid (einddatum-instelling, 
 Fase 1 (reparatie):
 1. Houdtijd bij een gat-uitstap telt in candles en telt niet opnieuw: de candle na het gat valt per definitie binnen `i + maxDagen` (stuk-einde < i+maxDagen). Uit op de open van die candle, ook als dat in kalenderdagen veel later is (CVC#1: vijf maanden). Stop en doel worden op die candle niet getoetst.
 2. Een stuk dat precies op `i + maxDagen` eindigt: houdtijd om, uit op het slot, geen reparatie.
-3. "Laatste stuk" is letterlijk het laatste bewaarde stuk; delisting vereist ook dat er na het stuk geen candle meer in het ruwe bestand staat.
+3. "Laatste stuk" is letterlijk het laatste bewaarde stuk; delisting vereist ook dat er na het stuk t/m de einddatum geen candle meer in het ruwe bestand staat (een candle na de einddatum telt als afwezig, lezing 6).
 4. Dagen tot de einddatum als datumverschil: meer dan 3 is delisting, 1 tot 3 doorlopend, 0 via de bestaande code.
 5. Doorlopend: `af = false`, `uitDatum = eindDatum`, uitprijs het laatste slot.
-6. Een candle na de einddatum telt als afwezig (vervangt de eerdere lezing `gatNaEinde`, vervallen door B1). Een gat dat tot na de einddatum loopt valt dus onder delisting of doorlopend, gerekend vanaf de laatste candle van het stuk: 3 dagen of minder vóór de einddatum is doorlopend, meer dan 3 dagen is delisting. Zo geeft dezelfde coin dezelfde uitkomst, of de set nu met `tot` geladen is of niet. Kwam in de data niet voor.
+6. Een candle na de einddatum telt als afwezig (vervangt de eerdere lezing `gatNaEinde`, vervallen door B1). Een gat dat tot na de einddatum loopt valt dus onder delisting of doorlopend, gerekend vanaf de laatste candle van het stuk: 3 dagen of minder vóór de einddatum is doorlopend, meer dan 3 dagen is delisting. Dat gaat alleen over de afhandeling na een gegeven stuk: dan geeft dezelfde coin dezelfde uitkomst, of de set met `tot` geladen is of niet. Zonder `tot` kan `stukken()` een bestand wel anders knippen (candles na de einddatum horen dan bij het laatste stuk), daarom laadt fase 2 elke set met `tot` = de einddatum. Kwam in de data niet voor.
 7. `delistingVerlies` werkt alleen met `reparatie` aan; anders gooit `handel()` (en `portefeuille()`/`losseTrades()` bij de `Strategie`) een fout.
 8. `opKnip` blijft true bij gat buiten 0,2 tot 5x, sprong en delisting; false bij gat-uitstap op de open en bij doorlopend.
 9. Onderdeel `reparatie` telt per genomen trade hetzelfde signaal onder de andere instelling.
@@ -137,10 +137,9 @@ Al besloten voor fase 2 (nog te bouwen):
 
 ## 9. Niet geverifieerd
 
-- Fase 1 is door niemand anders dan de bouwer bekeken.
-- De byte-identiteit en de geslaagde zelftoets zijn alleen door de bouwer zelf aangetoond, en het bewijs is verloren.
-- De effectcijfers gelden voor de data van deze pc.
-- Niets van fase 2 bestaat.
+- Fase 1 is gereviewd (eerste review B1 tot en met B11, verwerkt in bc871c7; herreview zonder kritieke of hoge bevinding, zie paragraaf 4).
+- De byte-identiteit is op ai-workstation opnieuw aangetoond tegen de basisuitvoer van 20d2792 op dezelfde data (`/home/thom/dev/Kader-loop-bewijs/basis/`, buiten de repo), na de lage punten van de herreview opnieuw (`head2/`).
+- De effectcijfers in paragraaf 3 gelden voor de data van de oude pc; de data van ai-workstation (einddatum 2026-11-29, `/home/thom/dev/Kader-loop-data/`) gaf bij `reparatie` dezelfde tabel.
 
 ## 10. Eerstvolgende drie stappen
 

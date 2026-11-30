@@ -57,6 +57,9 @@ export interface Coin {
   // `tot`-filter, de plek van de eerste candle van dit stuk daarin en of het het laatste bewaarde
   // stuk van het bestand is. coinsUitRuw() vult ze; een losse laadCoin() niet.
   ruw?: Candle[]; ruwStart?: number; laatsteStuk?: boolean;
+  // De `tot` waarmee het bestand geladen is (leeg: zonder `tot`). handel() weigert de reparatie als
+  // `tot` vóór de einddatum ligt: dan zou elke lopende trade stil een delisting worden.
+  tot?: string;
 }
 
 export function laadCoin(sym: string, c: Candle[]): Coin {
@@ -93,15 +96,15 @@ export function laadSet(map: string, alleen?: string[], tot?: string): Coin[] {
   console.error(`Kenmerken berekenen voor ${syms.length} coins uit ${map.split('/').slice(-1)[0]}...`);
   return syms.flatMap(s => {
     const ruw = (JSON.parse(readFileSync(join(map, `${s}.json`), 'utf8')) as Candle[]).filter(x => !tot || datumVan(x.tijd) <= tot);
-    return coinsUitRuw(s, ruw);
+    return coinsUitRuw(s, ruw, tot);
   });
 }
 
 // Van het ruwe bestand van één coin naar zijn stukken, elk een eigen Coin (SYM, of SYM#1, SYM#2 ...).
-export function coinsUitRuw(s: string, ruw: Candle[]): Coin[] {
+export function coinsUitRuw(s: string, ruw: Candle[], tot?: string): Coin[] {
   // stukken() geeft slices, dus de eerste candle van een stuk is hetzelfde object als in `ruw`.
   return stukken(ruw).map((c, k, alle) => Object.assign(laadCoin(alle.length > 1 ? `${s}#${k + 1}` : s, c),
-    { ruw, ruwStart: ruw.indexOf(c[0]), laatsteStuk: k === alle.length - 1 }));
+    { ruw, ruwStart: ruw.indexOf(c[0]), laatsteStuk: k === alle.length - 1 }, tot === undefined ? {} : { tot }));
 }
 
 // Plan 6a: knippen bij een gat van meer dan 3 dagen of een open buiten 0,2 tot 5 keer het slot
@@ -165,8 +168,12 @@ export interface HandelOpties { reparatie?: boolean; delistingVerlies?: number }
 // meelopende stop en een verkoopregel worden op het slot bepaald en gelden vanaf de volgende dag.
 export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: number, eindDatum: string, crash = false, opties: HandelOpties = {}): Trade | null {
   if (opties.delistingVerlies !== undefined && !opties.reparatie) throw new Error('handel(): delistingVerlies werkt alleen met reparatie aan');
+  if (opties.delistingVerlies !== undefined && !(opties.delistingVerlies >= 0 && opties.delistingVerlies <= 1))
+    throw new Error(`handel(): delistingVerlies ${opties.delistingVerlies} ligt buiten 0 tot 1`);
   if (opties.reparatie && (!coin.ruw || coin.ruwStart === undefined || coin.ruwStart < 0))
     throw new Error(`handel(): reparatie aan, maar ${coin.sym} heeft geen ruw bestand of geen geldige ruwStart (laad via laadSet of coinsUitRuw)`);
+  if (opties.reparatie && coin.tot !== undefined && coin.tot < eindDatum)
+    throw new Error(`handel(): reparatie aan, maar ${coin.sym} is geladen t/m ${coin.tot}, vóór de einddatum ${eindDatum}`);
   const { c } = coin;
   const i = b.i;
   const eigen = u.niveaus ? u.niveaus(b, b.instap) : null;
@@ -232,7 +239,8 @@ export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: 
       return { ...uit(prijs, laatste, false), opKnip: true, delisting: true, reparatie: 'delisting' };
     }
     if (dagen > 0) return { ...uit(slot, laatste, false, false), uitDatum: eindDatum, reparatie: 'doorlopend' };
-    // Het bestand loopt t/m de einddatum: hieronder, zoals altijd (de trade liep nog).
+    // 0 dagen (het bestand loopt t/m de einddatum) of minder dan 0 (het stuk loopt door na de
+    // einddatum, alleen mogelijk zonder `tot`): hieronder, zoals altijd (de trade liep nog).
   }
   // Houdtijd om: verkopen op het slot. Hield de data van deze coin op (gedelist), dan is dat slot
   // het laatste dat er te verkopen viel. Hield ALLE data op, dan liep de trade nog.
@@ -279,6 +287,7 @@ export interface Strategie {
 // Geen stille no-ops: een instelling die niets zou doen of twee keer dezelfde uitstap zou overschrijven, weigert.
 function controleerStrategie(s: Strategie) {
   if (s.delistingVerlies !== undefined && !s.reparatie) throw new Error(`Strategie "${s.naam}": delistingVerlies werkt alleen met reparatie aan`);
+  if (s.delistingVerlies !== undefined && !(s.delistingVerlies >= 0 && s.delistingVerlies <= 1)) throw new Error(`Strategie "${s.naam}": delistingVerlies ${s.delistingVerlies} ligt buiten 0 tot 1`);
   if (s.knipVerlies !== undefined && s.reparatie) throw new Error(`Strategie "${s.naam}": knipVerlies en reparatie samen kan niet, kies er een`);
 }
 
@@ -755,13 +764,12 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
           return cv;
         });
         // Per genomen trade: hetzelfde signaal met de andere instelling doorgerekend. `nieuw` zegt
-        // of de genomen trade de gerepareerde is (dan oud = de ander). Neemt minStop 0 en crash false
-        // aan, zoals KAMPIOEN en NU15 hierboven; een basis met minStop of crash vraagt een aanpassing hier.
+        // of de genomen trade de gerepareerde is (dan oud = de ander). minStop en crash komen van de basis.
         const vergelijk = (titel: string, trades: Trade[], ander: HandelOpties, nieuw: boolean) => {
           const per = new Map<ReparatieSoort, { oud: Trade; rep: Trade }[]>();
           for (const t of trades) {
             const coin = perSym.get(t.sym)!;
-            const a = handel(coin, coin.barOp.get(t.inIdx - 1)!, basis.uitstap, KOSTEN, 0, eind, false, ander)!;
+            const a = handel(coin, coin.barOp.get(t.inIdx - 1)!, basis.uitstap, KOSTEN, basis.minStop ?? 0, eind, basis.crash ?? false, ander)!;
             const [oud, rep] = nieuw ? [a, t] : [t, a];
             if (!rep.reparatie) continue;
             (per.get(rep.reparatie) ?? per.set(rep.reparatie, []).get(rep.reparatie)!).push({ oud, rep });
@@ -788,31 +796,34 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
   }
 }
 
-// Zelftoets van de meelopende stop op een gemaakte reeks met bekende uitkomst.
-{
-  const mk = (o: number, h: number, l: number, cl: number, k: number): Candle => ({ open: o, high: h, low: l, close: cl, volume: 1, tijd: Date.UTC(2020, 0, 1 + k) });
-  const c = [mk(100, 100, 100, 100, 0), mk(100, 101, 99, 100, 1), mk(100, 111, 99, 110, 2), mk(110, 121, 109, 120, 3), mk(120, 121, 112, 113, 4), mk(113, 114, 100, 101, 5)];
-  const coin: Coin = { sym: 'T', c, datum: c.map(x => datumVan(x.tijd)), atr: c.map(() => 2), ema50: c.map(() => 0), low20: c.map(() => 0), bars: [], barOp: new Map(), laatsteDatum: '2099-01-01' };
-  const b = { sym: 'T', i: 0, datum: coin.datum[0], close: 100, instap: 100, atr: 2 } as Bar;
-  // Beginstop 94. Slot dag 3 is 120, dus vanaf dag 4 stop 120 - 6 = 114. Dag 4 low 112: uit op 114.
-  const t = handel(coin, b, UITSTAPPEN.U2, 0, 0, '2099-01-01');
-  console.assert(t !== null && t.uitIdx === 4 && Math.abs(t.uitPrijs - 114) < 1e-9 && !t.uitOpOpen, 'meelopende stop klopt niet', t);
-  // Met doel 3R (= 118) gaat dezelfde trade op dag 3 uit op het doel.
-  const t2 = handel(coin, b, UITSTAPPEN.U0, 0, 0, '2099-01-01');
-  console.assert(t2 !== null && t2.uitIdx === 3 && Math.abs(t2.uitPrijs - 118) < 1e-9, 'vast doel klopt niet', t2);
-}
-
-// Zelftoets van de reparatie (docs/algoritme-loop-plan.md, paragraaf 3). Een stuk van zes vlakke
-// candles op 100 (dag 0 t/m 5); met U1 (stop 94, doel 118, 90 dagen) raakt niets, dus het stuk houdt
-// op terwijl de trade loopt. Wat er daarna in het ruwe bestand staat, bepaalt de uitstap.
-// Alle verwachte waarden zijn met de hand uitgerekend. Een mislukte toets schrijft een regel op
-// stderr en zet de exitcode op 1; een geslaagde zelftoets print niets.
+// Zelftoets van de meelopende stop en de reparatie (docs/algoritme-loop-plan.md, paragraaf 3), op
+// gemaakte reeksen met bekende uitkomst. Alle verwachte waarden zijn met de hand uitgerekend. Een
+// mislukte toets schrijft een regel op stderr en zet de exitcode op 1; een geslaagde zelftoets print
+// niets. Een onverwachte fout binnen de toets breekt de import niet af: hij telt als mislukte toets.
 {
   const toets = (goed: boolean, melding: string, ...extra: unknown[]) => {
     if (goed) return;
     console.error(`ZELFTOETS MISLUKT: ${melding}`, ...extra);
     process.exitCode = 1;
   };
+  try {
+  // De meelopende stop en het vaste doel.
+  {
+    const mk = (o: number, h: number, l: number, cl: number, k: number): Candle => ({ open: o, high: h, low: l, close: cl, volume: 1, tijd: Date.UTC(2020, 0, 1 + k) });
+    const c = [mk(100, 100, 100, 100, 0), mk(100, 101, 99, 100, 1), mk(100, 111, 99, 110, 2), mk(110, 121, 109, 120, 3), mk(120, 121, 112, 113, 4), mk(113, 114, 100, 101, 5)];
+    const coin: Coin = { sym: 'T', c, datum: c.map(x => datumVan(x.tijd)), atr: c.map(() => 2), ema50: c.map(() => 0), low20: c.map(() => 0), bars: [], barOp: new Map(), laatsteDatum: '2099-01-01' };
+    const b = { sym: 'T', i: 0, datum: coin.datum[0], close: 100, instap: 100, atr: 2 } as Bar;
+    // Beginstop 94. Slot dag 3 is 120, dus vanaf dag 4 stop 120 - 6 = 114. Dag 4 low 112: uit op 114.
+    const t = handel(coin, b, UITSTAPPEN.U2, 0, 0, '2099-01-01');
+    toets(t !== null && t.uitIdx === 4 && Math.abs(t.uitPrijs - 114) < 1e-9 && !t.uitOpOpen, 'meelopende stop klopt niet', t);
+    // Met doel 3R (= 118) gaat dezelfde trade op dag 3 uit op het doel.
+    const t2 = handel(coin, b, UITSTAPPEN.U0, 0, 0, '2099-01-01');
+    toets(t2 !== null && t2.uitIdx === 3 && Math.abs(t2.uitPrijs - 118) < 1e-9, 'vast doel klopt niet', t2);
+  }
+
+  // De reparatie. Een stuk van zes vlakke candles op 100 (dag 0 t/m 5); met U1 (stop 94, doel 118,
+  // 90 dagen) raakt niets, dus het stuk houdt op terwijl de trade loopt. Wat er daarna in het ruwe
+  // bestand staat, bepaalt de uitstap.
   const gooit = (f: () => unknown, deel: string) => { try { f(); return false; } catch (e) { return e instanceof Error && e.message.includes(deel); } };
   const dag = (k: number) => Date.UTC(2020, 0, 1 + k);
   const mk = (o: number, k: number): Candle => ({ open: o, high: o + 1, low: o - 1, close: o, volume: 1, tijd: dag(k) });
@@ -926,6 +937,36 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
     toets(ok(t2, 90, d(878), false, true, 'delisting') && t2!.delisting && t2!.uitIdx === 419, 'coinsUitRuw: delisting aan het einde van stuk 2 klopt niet', t2);
   }
 
+  // Drie stukken, het middelste korter dan 400 candles. Stuk A: 450 candles op 100 (dag 0 t/m 449).
+  // Gat van 10 dagen. Stuk B: 100 candles op 90 (dag 459 t/m 558), valt af. Gat van 10 dagen. Stuk C:
+  // 420 candles op 80 (dag 568 t/m 987). Gat van 10 dagen. Stuk D: 50 candles op 70 (dag 997 t/m
+  // 1046), valt af. Bewaard: S#1 = A (ruwStart 0) en S#2 = C (ruwStart 450 + 100 = 550).
+  const ruw3 = [...lang(100, 0, 450), ...lang(90, 459, 100), ...lang(80, 568, 420), ...lang(70, 997, 50)];
+  const drie = coinsUitRuw('S', ruw3, d(1100));
+  toets(drie.length === 2 && drie[0].sym === 'S#1' && drie[1].sym === 'S#2' && drie[0].ruwStart === 0 && drie[1].ruwStart === 550 &&
+    drie[0].c.length === 450 && drie[1].c.length === 420 && drie[0].laatsteStuk === false && drie[1].laatsteStuk === true && drie[1].tot === d(1100),
+  'coinsUitRuw: drie stukken met een weggevallen middenstuk kloppen niet', drie.map(c => [c.sym, c.c.length, c.ruwStart, c.laatsteStuk, c.tot]));
+  if (drie.length === 2) {
+    // S#1: signaal op candle 447, instap 100 op candle 448, stuk houdt op na candle 449 (dag 449).
+    // De volgende candle in het ruwe bestand is ruw[450]: de eerste van het weggevallen stuk B, dag 459,
+    // open 90 (0,9x). Gat-uitstap op 90 op dag 459, uitIdx 450.
+    const a = handel(drie[0], { sym: 'S#1', i: 447, datum: d(447), close: 100, instap: 100, atr: 2, poort: true } as Bar, U1, 0, 0, d(1100), false, AAN);
+    toets(ok(a, 90, d(459), true, true, 'gat') && a!.uitIdx === 450, 'drie stukken: gat-uitstap naar het weggevallen stuk klopt niet', a);
+    // S#2 (ruwStart 550): signaal op candle 417 (dag 568 + 417 = 985), instap 80 (stop 74, doel 98).
+    // Stuk houdt op na candle 419 (dag 987); ruw[550 + 420] = ruw[970] is de eerste van stuk D,
+    // dag 997, open 70 (0,875x). Gat-uitstap op 70 op dag 997, uitIdx 420.
+    const c3 = handel(drie[1], { sym: 'S#2', i: 417, datum: d(985), close: 80, instap: 80, atr: 2, poort: true } as Bar, U1, 0, 0, d(1100), false, AAN);
+    toets(ok(c3, 70, d(997), true, true, 'gat') && c3!.uitIdx === 420, 'drie stukken: gat-uitstap uit een stuk met ruwStart > 0 klopt niet', c3);
+    // Geladen t/m dag 1000 en gerekend met einddatum dag 1100: weigert (anders stil een delisting).
+    const kort = coinsUitRuw('S', ruw3.filter(x => datumVan(x.tijd) <= d(1000)), d(1000));
+    toets(gooit(() => handel(kort[1], { sym: 'S#2', i: 417, datum: d(985), close: 80, instap: 80, atr: 2, poort: true } as Bar, U1, 0, 0, d(1100), false, AAN), 'vóór de einddatum'),
+      'reparatie: tot vóór de einddatum gooit niet');
+  }
+  // delistingVerlies buiten 0 tot 1 weigert; 0 en 1 zelf mogen.
+  toets(gooit(() => handel(maak([]), b, U1, 0, 0, d(30), false, { reparatie: true, delistingVerlies: 1.5 }), 'buiten 0 tot 1'), 'handel: delistingVerlies 1,5 gooit niet');
+  toets(gooit(() => handel(maak([]), b, U1, 0, 0, d(30), false, { reparatie: true, delistingVerlies: -0.1 }), 'buiten 0 tot 1'), 'handel: delistingVerlies -0,1 gooit niet');
+  toets(ok(handel(maak([]), b, U1, 0, 0, d(30), false, { reparatie: true, delistingVerlies: 1 }), 0, d(5), false, true, 'delisting'), 'handel: delistingVerlies 1 klopt niet');
+
   // Portefeuille: koopt op dag 1 op 100, staat tijdens het gat op 100, verkoopt op de open van dag 10 op 90.
   const coin = maak([mk(90, 10)]);
   coin.bars = [b];
@@ -965,4 +1006,8 @@ const metPoort = (set: Coin[], poort: (d: string) => boolean): Coin[] =>
   toets(gooit(() => losseTrades([kaal], { ...s0, delistingVerlies: 0.9 }, d(12)), 'alleen met reparatie'), 'losseTrades: delistingVerlies zonder reparatie gooit niet');
   toets(gooit(() => portefeuille([kaal], { ...s0, reparatie: true, knipVerlies: 0.5 }, datums), 'knipVerlies en reparatie'), 'portefeuille: knipVerlies met reparatie gooit niet');
   toets(gooit(() => losseTrades([kaal], { ...s0, reparatie: true, knipVerlies: 0.5 }, d(12)), 'knipVerlies en reparatie'), 'losseTrades: knipVerlies met reparatie gooit niet');
+  toets(gooit(() => portefeuille([kaal], { ...s0, reparatie: true, delistingVerlies: 2 }, datums), 'buiten 0 tot 1'), 'portefeuille: delistingVerlies 2 gooit niet');
+  } catch (e) {
+    toets(false, 'zelftoets gooide onverwacht een fout', e instanceof Error ? e.message : e);
+  }
 }
