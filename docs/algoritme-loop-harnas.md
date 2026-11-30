@@ -21,14 +21,19 @@ worktrees: `/home/thom/dev/Kader-loop-data/` (`historie/` 149 bestanden, `holdou
 samen 502, einddatum 2026-11-29). Een worktree komt eraan met
 
 ```bash
-npx tsx scripts/loop/loop.ts kopieer-data            # van /home/thom/dev/Kader-loop-data naar <worktree>/data
+npx tsx scripts/loop/loop.ts kopieer-data --van /home/thom/dev/Kader-loop-data   # naar <worktree>/data
+KADER_LOOP_DATA=/home/thom/dev/Kader-loop-data npx tsx scripts/loop/loop.ts kopieer-data   # hetzelfde
 npx tsx scripts/loop/loop.ts controleer              # data tegen het manifest
 ```
+
+De bronmap is verplicht (`--van` of `KADER_LOOP_DATA`); de code kent geen standaardpad.
 
 `kopieer-data` controleert eerst de bron tegen het manifest, kopieert alleen naar een lege map en
 controleert daarna het doel. Elke zelftoets, bevriezing en run controleert de data tegen het manifest
 vóór het harnas geladen wordt (het harnas leest bij het importeren al data) en weigert bij één
-afwijkend, extra of ontbrekend bestand. Daarbij: de laatste BTC-dag is de einddatum, geen bestand heeft
+afwijkend, extra of ontbrekend bestand. Na het importeren van het harnas en na het laden van de sets
+wordt de data nog een keer tegen het manifest gecontroleerd (het venster tussen controleren en
+inlezen). Daarbij: de laatste BTC-dag is de einddatum, geen bestand heeft
 een candle na de einddatum, en de meest voorkomende laatste dag van de holdout is de einddatum.
 `manifest` maakt het manifest opnieuw en weigert te overschrijven zonder `--overschrijf`; daarom staat
 de SHA-256 van het manifest ook in de bevriezing en controleert elke run hem.
@@ -39,15 +44,31 @@ holdout 359 reeksen (118 bestanden gedelist).
 ## Zelftoets
 
 ```bash
-npx tsx scripts/loop/loop.ts zelftoets               # ongeveer 50 s, exitcode 0 als alles ja is
+npx tsx scripts/loop/loop.ts zelftoets               # ongeveer 65 s, exitcode 0 als alles ja is
 ```
 
-97 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt. Ze geven geen hypothese-uitkomst
+131 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt (bewijs:
+`/home/thom/dev/Kader-loop-bewijs/fix1/`). Ze geven geen hypothese-uitkomst
 prijs: op echte data draaien alleen de kampioen, Nu, de ijklijnen en kunstmatige reeksen.
 
 - deel A: datavastheid, de simulator zonder haken bit voor bit gelijk aan `portefeuille()` (kampioen
   en Nu, hoofdset en holdout, met en zonder delisting -90%), de uitbreidingen op gemaakte candles, de
   toets op vooruitkijken;
+- de Markt van de hoofdset tegen `meting-kansen.ts`: `poortOpen` en `btcBoven200` op alle 3284 BTC-dagen,
+  de poort van alle 700268 bars van de 148 en de holdout, de BTC-candles, `bullDagen()`, de ijklijnen bit
+  voor bit tegen de oude berekening, `btcEma(50)` tegen `btc50`, en `setUitRuw()` tegen `laadSet()`;
+- neutrale haken op echte data: poorthaak `btc50() && breedteStijgt()`, daghaak zonder besluit of met
+  `standaard()` als kandidaten, bedraghaak vermogen van gisteren / 5, `delen: [20]`; de kampioen op de
+  hoofdset en de holdout, met en zonder delisting -90%: elke keer 2572 van 2572 dagen bit voor bit
+  gelijk aan `portefeuille()`, ook de trades. Geen pad vroeg een tolerantie;
+- de kluisachtige run op gemaakte candles (zie "Een kluisscript");
+- de verstoringstoets op vooruitkijken: een regel met alle vier de haken roept elke methode van de Blik
+  aan en legt een SHA-256 vast van alles wat hij terugkrijgt; de tweede run heeft alle candles na dag k
+  willekeurig veranderd (ook BTC en de breedte in de Markt). Voor k = 70, 160 en 215: alles t/m
+  beslisdag k gelijk, op beslisdag k + 1 de poort-, dag- en kernhaak ook, het vermogen t/m dag k gelijk,
+  en op beslisdag k + 2 wel een verschil (de toets ziet iets). Hoe vaak de bedraghaak op k + 1 wordt
+  aangeroepen mag afhangen van de open van k + 1 (een uitstap op die open maakt een plek vrij), wat hij
+  terugkrijgt niet. De oude toets met een met de hand gebouwde lekkende Blik staat er nog;
 - de generator naast `maandVerschil()` in `meting-algoritme.ts` (de uitdrukking wordt uit dat bestand
   gelezen en uitgevoerd, eerste 1000 getallen gelijk) en het eerste getal met BigInt;
 - de blokbootstrap op met de hand getelde gevallen en tegen een letterlijke uitwerking;
@@ -133,7 +154,7 @@ baanbestand staat. Het bewijs van de proefrun (in een tijdelijke kloon buiten de
 
 ## Uitbreidingen van het harnas
 
-In `loop.ts` (deel A; `meting-algoritme.ts` is niet gewijzigd):
+In `loop.ts` (deel A; `meting-algoritme.ts` is in deel A niet gewijzigd, in fix 1 alleen de weigering van een `tot` na de einddatum):
 
 - `simuleer()`: `portefeuille()` in dezelfde rekenvolgorde, met haken. Zonder haken bit voor bit gelijk.
 - Posities met een id en een herkomst (`kern` of `mandje`), zodat dezelfde coin twee keer open kan
@@ -147,6 +168,46 @@ In `loop.ts` (deel A; `meting-algoritme.ts` is niet gewijzigd):
 - Kern: een coin aan of uit op een regel, kopen en verkopen op de open (H1).
 - Uitsluiten van coins voor elke herkomst (eis d(2)).
 - De Blik: elke haak ziet alleen data t/m het slot van gisteren, bevroren.
+
+Na de review van de simulator (fix 1):
+
+- **De Markt** (`Markt`, `bouwMarkt()`): de BTC-candles, `btcBoven200`, `btc50`, `breedteStijgt`,
+  `breedteVervalt`, `poortOpen` en `btcEma(lengte)`. De simulator neemt de poort van elke bar uit
+  `markt.poortOpen` (niet uit het veld `poort` dat `laadCoin()` met de hoofdset vulde), de standaardpoort
+  ook, en de Blik, de ijklijnen en `bullDagen()` lezen BTC alleen uit de Markt. Haken vragen een Markt.
+  De Markt van de hoofdset (`laadSets()`) geeft dezelfde poort als `poortOpen()` van `meting-kansen.ts`
+  op alle BTC-dagen, ook vóór 2019-11-15.
+- **De optie `breedteVervaltOnder20`** van `bouwMarkt()` (voor de kluis, contract paragraaf 10 punt 4):
+  `breedteStijgt(d)` is dan waar ("klopt") op elke dag waarop vandaag of 20 kalenderdagen eerder minder
+  dan 20 breedtereeksen een candle hebben, en de standaardpoort is daar alleen BTC strikt boven de EMA50
+  (die bestaat vanaf candle-index 50). Zonder de optie (de hoofdset) is alles zoals voorheen. Een poort in
+  een baanbestand rekent de breedte-eis niet zelf uit: de Blik geeft alleen `breedteStijgt()`.
+- `btcEma(lengte)` (Markt en Blik): de EMA van het BTC-slot met de conventie van `meting-kansen.ts`
+  (`ema()` vanaf de eerste candle, startwaarde het eerste slot; een waarde vanaf candle-index `lengte`,
+  daarvoor `null`). De Blik geeft hem t/m de signaaldag, één waarde per candle van `btcCandles()`.
+- Kandidaten van de daghaak gaan door de instapregel met de poort van die dag, zoals de kampioen. De
+  uitzondering `Haken.kandidatenZonderPoort` moet een regel bewust aanzetten; H1 tot en met H8 hebben
+  hem niet nodig.
+- `omzetMediaan(sym, n)`: zie lezing 21. `standaard()` laat de uitgesloten coins weg (lezing 43).
+- De kern: alleen BTC; BTC uitgesloten bij een kernregel weigert; een kern op een set zonder BTC
+  zonder `kernCoins` weigert. `uitdagerVan` controleert de kern bij elke aanroep van de regel.
+  `Sets.kernCoins` zegt waar de kern zijn BTC zoekt (de loop: de hoofdset).
+- Een uitstap van soort `poort` (U6) weigert de simulator: `handel()` leest daarvoor de poort van de
+  hoofdset, niet die van de Markt.
+- `setUitRuw(ruw, tot)` bouwt een set uit ruwe candles per coin, zoals `laadSet()`.
+
+## Een kluisscript
+
+Na het bevriezen verandert `loop.ts` niet meer; een kluisscript hoeft daarom alleen bestanden te lezen:
+de set met `setUitRuw(ruw, tot)`, de Markt met `bouwMarkt(btcCandles, { breedte, breedteVervaltOnder20:
+true })`, de periode als `datums`, en dan `simuleer(set, kampioen(), datums, { markt, kernCoins })`,
+`ijklijnen({ markt, datums })` en `bullDagen(markt, datums)`. Een uitdager draait via `uitdagerVan(h,
+sets)` met een eigen `Sets` (`set148` de kluisset, `datums`, `markt`, `kernCoins`). De zelftoets
+"kluisachtige run" doet dat op gemaakte candles: BTC vanaf 2014-01-01, zes coins, 420 dagen opwarmen,
+een periode van 10 dagen, de optie aan (en uit, en met 21 breedtereeksen), de kampioen, een regel met
+een kern, dezelfde kern op een set zonder BTC met `kernCoins`, een poorthaak met een eigen marge op
+`btcEma(50)` plus `breedteStijgt()`, en de twee ijklijnen, elk met de hand nagerekend (instapdag, een
+dag met de poort dicht, eindvermogen).
 
 In deel B:
 
@@ -216,20 +277,26 @@ Fase 2, deel A:
     uitstap van soort `low20`.
 20. Een haak ziet de stand na het slot van gisteren; "coins met een bar die dag" zijn de coins die de
     dag erna handelen (zoals `laadCoin`).
-21. Mediane dagomzet over de laatste N candles t/m de signaaldag, bij een even aantal het gemiddelde van
-    de twee middelste; het minimum van 90 candles (H5) is `aantalCandles(sym) >= 90`.
-22. Kandidaten uit de daghaak worden genomen zoals gegeven; uitsluiten, "al in het mandje", "pas na de
-    uitstapdag opnieuw" en "de volgende candle is morgen" gelden altijd.
+21. Mediane dagomzet (`omzetMediaan(sym, n)`, contract lezing 8): over de laatste `n` candles van het
+    stuk t/m de signaaldag, bij een even aantal het gemiddelde van de twee middelste. De ondergrens van
+    90 candles ligt vast en schuift niet mee: minder dan 90 geeft `null`, 90 of meer maar minder dan `n`
+    de mediaan over de candles die er zijn. (Gewijzigd in fix 1; eerst was het `null` bij minder dan `n`.)
+22. Kandidaten uit de daghaak gaan door de instapregel met de poort van die dag, tenzij
+    `kandidatenZonderPoort`; uitsluiten, "al in het mandje", "pas na de uitstapdag opnieuw" en "de
+    volgende candle is morgen" gelden altijd. (Gewijzigd in fix 1; eerst gingen ze zonder poort door.)
 23. Bedraghaak: een bedrag onder 1e-9 slaat de kandidaat over; een lege kas stopt het kopen.
 24. Een trade (eis g) is een positie-id: delen samen één, kernposities en lopende posities tellen mee.
 25. De poorthaak wordt vanaf de tweede dag één keer per dag aangeroepen; een poort met een eerdere
-    toestand bouwt die zelf op uit `btcCandles()`.
-26. Uitsluiten geldt voor elke herkomst, ook de kern. Met een vaste kern worden de 3 coins van d(2)
+    toestand bouwt die zelf op uit `btcCandles()`. Sinds fix 1 geeft `btcEma(lengte)` de EMA van BTC met de conventie van `meting-kansen.ts`, zodat
+    een poort op drie gemiddelden (H2) geen eigen EMA hoeft te bouwen.
+26. Uitsluiten geldt voor het mandje; bij een kernregel weigert de simulator als BTC uitgesloten is
+    (gewijzigd in fix 1). Met een vaste kern worden de 3 coins van d(2)
     gekozen uit de coins anders dan BTC (ook de BTC-posities van het mandje tellen niet mee), dus BTC
     wordt dan nooit uitgesloten: de kern blijft staan en het mandje mag BTC blijven kopen. Zonder kern
     worden de 3 uit alle coins gekozen, BTC meegerekend; zit BTC erbij, dan koopt geen herkomst nog
     BTC, maar de poort blijft BTC gebruiken. (Nagekeken in deel B en getoetst in de simulator.)
-27. De kern zoekt zijn coin in `kernCoins`, standaard de handelset.
+27. De kern zoekt zijn coin in `kernCoins`, standaard de handelset; heeft die geen BTC en is `kernCoins`
+    niet gegeven, dan weigert de simulator. De kern is alleen BTC (`coinVan(sym) === 'BTC'`).
 
 Fase 2, deel B:
 
@@ -273,6 +340,26 @@ Fase 2, deel B:
 41. Bij d(2) draait de kampioen opnieuw met `kampioen()` (de bevroren code) zonder de 3 coins; bij h en i
     komt de kampioen uit de bevroren reeksen.
 42. `uitdagerVan` roept `regel` één keer extra aan op het midden, alleen om te zien of er een kern is.
+    De kerncontrole (alleen H1 en H1v, alleen BTC) geldt daarna ook bij elke draai; heeft de regel bij
+    een buur wel een kern en bij het midden niet (of andersom), dan weigert de draai.
+
+Fix 1 (review van de simulator):
+
+43. `standaard()` geeft de standaardselectie zonder de uitgesloten coins (eis d(2)); `bars()` blijft alle
+    coins met een bar geven. Voor H7 is `S` dus de som over de 5 rustigste van `standaard()`: bij de
+    herrun van d(2) vult de volgende coin de plek van een uitgesloten coin (besluit; gat 3 is daarmee
+    gesloten). Al gehouden coins tellen mee.
+44. `tot` en de reparatie: `handel()` weigert een `tot` vóór én na de einddatum. Zonder `tot` (gemaakte
+    candles, de zelftoets van `meting-algoritme.ts`) blijft het toegestaan: die zelftoets gebruikt coins
+    zonder `tot` en mag niet veranderen. Alleen daar kan een positie na de laatste dag open staan.
+45. De optie `breedteVervaltOnder20`: "minder dan 20 breedtereeksen een candle" telt candles op die
+    datum, niet reeksen met een EMA50. "20 dagen eerder" is 20 kalenderdagen. Een dag met 20 of meer
+    candles maar minder dan 20 reeksen met een EMA50 (de eerste 50 candles van nieuwe reeksen) heeft
+    geen breedte en dan is `breedteStijgt` onwaar. Met de optie is `breedteStijgt` ook waar op de eerste
+    20 dagen van de breedtereeksen (20 dagen eerder was er geen data).
+46. De verstoringstoets vergelijkt t/m beslisdag k alles en op beslisdag k + 1 de poort-, dag- en
+    kernhaak: een haak op k + 1 ziet signaaldag k, maar hoe vaak de bedraghaak op k + 1 loopt, hangt af
+    van uitstappen op de open van k + 1.
 
 ## Byte-identiteit van de reparatie met de schakelaar uit
 
@@ -300,7 +387,9 @@ reparatie (basiscommit 20d2792, dezelfde data). Bron: `/home/thom/dev/Kader-loop
 | vergelijk.out | 43ae6c06e486f28110272aa4125399fad8618d5484ac7e272bb63a71072c8a59 |
 | vergelijk.err | 4176aa142287d30f9d6ba05f66df295d77467ec44a61b5db70ec3bd3fdd4d1ae |
 
-Alle 18 gelijk. De commando's: `npx tsx scripts/meting-algoritme.ts <onderdeel>` voor ijk, uitstap,
+Alle 18 gelijk. Na fix 1 (`handel()` weigert ook een `tot` na de einddatum) opnieuw gedraaid naar
+`/home/thom/dev/Kader-loop-bewijs/head3/` en met `cmp` tegen `basis/`: 18 van 18 gelijk, en
+`reparatie.out` gelijk aan `head2/reparatie.out`. De commando's: `npx tsx scripts/meting-algoritme.ts <onderdeel>` voor ijk, uitstap,
 instap, selectie, combinatie, toets, lat en klimaat, en `npx tsx scripts/meting-vergelijk.ts`.
 
 ## Effect van de reparatie
@@ -330,9 +419,8 @@ Het contract is niet gewijzigd; per gat de paragraaf en een voorstel.
 2. **Paragraaf 7, H8**: "op die dag wordt de top gelijkgesteld aan het slotvermogen": het slot van de
    signaaldag of van de dag van de open. Voorstel: het slot van de signaaldag (het slot van de dag van
    de open is op die open nog niet bekend).
-3. **Paragraaf 7, H7**: "de 5 rustigste coins van die signaaldag": uit alle coins met een bar of uit de
-   kandidaten van de instap, en tellen bij d(2) uitgesloten coins mee? Voorstel: de 5 rustigste uit de
-   standaardlijst zonder uitgesloten coins.
+3. **Paragraaf 7, H7**: beslist en gebouwd als lezing 43 (de 5 rustigste van `standaard()`, zonder de
+   uitgesloten coins).
 4. **Paragraaf 5, eis d(2)**: "een positie die na de laatste dag nog in de open posities staat" komt
    met `tot` = de einddatum niet voor. Opgelost met lezing 30 (hetzelfde getal); voorstel: de zin
    vervangen door "elke positie tegen haar uitprijs; een positie die op de laatste dag nog loopt, gaat
@@ -370,4 +458,4 @@ Het contract is niet gewijzigd; per gat de paragraaf en een voorstel.
 - De kluisrun (paragraaf 10) is niet gebouwd.
 - De rekentijd van een hypothese met haken is niet gemeten (er is nog geen hypothese, en een proef op
   echte data mag niet).
-- De gaten 1, 2, 3, 7, 8, 9 en 10 hierboven wachten op een besluit of op een regel in het contract.
+- De gaten 1, 2, 7, 8, 9 en 10 hierboven wachten op een besluit of op een regel in het contract.
