@@ -22,17 +22,17 @@ import { Candle } from '../src/engine/types';
 import { poortOpen, poortBekend, btcBoven200, interval, gem, f, KOSTEN_ETORO, MIN_STOP_BTC } from './meting-kansen';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
-const MAP_57 = join(HIER, '..', '..', 'data', 'historie');
-const MAP_HOLDOUT = join(HIER, '..', '..', 'data', 'holdout');
+export const MAP_57 = join(HIER, '..', '..', 'data', 'historie');
+export const MAP_HOLDOUT = join(HIER, '..', '..', 'data', 'holdout');
 const VENSTER = 200;
-const DAG_MS = 86_400_000;
+export const DAG_MS = 86_400_000;
 
-const datumVan = (t: number | undefined) => new Date(t as number).toISOString().slice(0, 10);
+export const datumVan = (t: number | undefined) => new Date(t as number).toISOString().slice(0, 10);
 
 // --- kenmerken per bar ---------------------------------------------------------------------
 
 // Alles wat een regel op het slot van candle i mag weten. Causaal: alleen candles[0..i].
-interface Bar {
+export interface Bar {
   sym: string; i: number; datum: string; close: number; instap: number;
   atr: number;        // ATR van scoorCandles op het venster van de app: de basis van de beginstop
   score: number;
@@ -41,10 +41,12 @@ interface Bar {
   ret90: number | null; ret30: number | null;
   natr: number;       // atr / slot
   poort: boolean;
+  // Markts eigen niveaus uit scoorCandles (generatie 1, meting R): stop onder de swing low, R/R.
+  stopMarkt: number; rrMarkt: number;
 }
 
 // Per coin: de candles en de reeksen die een lopende trade dagelijks nodig heeft.
-interface Coin {
+export interface Coin {
   sym: string; c: Candle[]; datum: string[];
   atr: number[]; ema50: number[]; low20: number[];
   bars: Bar[];
@@ -52,7 +54,7 @@ interface Coin {
   laatsteDatum: string;
 }
 
-function laadCoin(sym: string, c: Candle[]): Coin {
+export function laadCoin(sym: string, c: Candle[]): Coin {
   const closes = c.map(x => x.close);
   const e50 = ema(closes, 50), e200 = ema(closes, 200);
   const datum = c.map(x => datumVan(x.tijd));
@@ -73,16 +75,18 @@ function laadCoin(sym: string, c: Candle[]): Coin {
       ret90: i >= 90 ? c[i].close / c[i - 90].close - 1 : null,
       ret30: i >= 30 ? c[i].close / c[i - 30].close - 1 : null,
       natr: t.atr / c[i].close, poort: poortOpen(datum[i]),
+      stopMarkt: t.stopLoss, rrMarkt: t.rr,
     });
   }
   return { sym, c, datum, atr: atrReeks(c, 14), ema50: e50, low20, bars, barOp: new Map(bars.map(b => [b.i, b])), laatsteDatum: datum[datum.length - 1] };
 }
 
-function laadSet(map: string, alleen?: string[]): Coin[] {
+// `tot` (meting R): alleen candles t/m die datum, alsof de data toen ophield.
+export function laadSet(map: string, alleen?: string[], tot?: string): Coin[] {
   const bestanden = readdirSync(map).filter(x => x.endsWith('.json') && !x.startsWith('_')).map(x => x.replace('.json', ''));
   const syms = alleen ? alleen.filter(s => bestanden.includes(s)) : bestanden.sort();
   console.error(`Kenmerken berekenen voor ${syms.length} coins uit ${map.split('/').slice(-1)[0]}...`);
-  return syms.flatMap(s => stukken(JSON.parse(readFileSync(join(map, `${s}.json`), 'utf8')))
+  return syms.flatMap(s => stukken((JSON.parse(readFileSync(join(map, `${s}.json`), 'utf8')) as Candle[]).filter(x => !tot || datumVan(x.tijd) <= tot))
     .map((c, k, alle) => laadCoin(alle.length > 1 ? `${s}#${k + 1}` : s, c)));
 }
 
@@ -90,7 +94,7 @@ function laadSet(map: string, alleen?: string[]): Coin[] {
 // ervoor (een redenominatie of een hergebruikte ticker). Elk stuk is een eigen coin; stukken
 // korter dan 400 candles vallen af.
 const MIN_STUK = 400;
-function stukken(c: Candle[]): Candle[][] {
+export function stukken(c: Candle[]): Candle[][] {
   const uit: Candle[][] = [];
   let begin = 0;
   for (let i = 1; i <= c.length; i++) {
@@ -103,8 +107,12 @@ function stukken(c: Candle[]): Candle[][] {
 
 // --- uitstap -------------------------------------------------------------------------------
 
-type UitstapSoort = 'doel' | 'atrMee' | 'ema50' | 'low20' | 'doelDanMee' | 'poort';
-interface Uitstap { naam: string; soort: UitstapSoort; maxDagen: number; doelR?: number }
+export type UitstapSoort = 'doel' | 'atrMee' | 'ema50' | 'low20' | 'doelDanMee' | 'poort';
+export interface Uitstap {
+  naam: string; soort: UitstapSoort; maxDagen: number; doelR?: number;
+  // Eigen stop en doel in plaats van radarNiveaus (meting R, generatie 1). Zonder deze haak blijft alles als hiervoor.
+  niveaus?: (b: Bar, instap: number) => { stop: number; doel: number } | null;
+}
 
 export const UITSTAPPEN: Record<string, Uitstap> = {
   U0: { naam: 'U0 doel 3R, 30d (Nu)', soort: 'doel', doelR: 3, maxDagen: 30 },
@@ -116,27 +124,30 @@ export const UITSTAPPEN: Record<string, Uitstap> = {
   U6: { naam: 'U6 verkopen als de poort dicht is', soort: 'poort', maxDagen: 365 },
 };
 
-interface Trade {
+export interface Trade {
   sym: string; datum: string;            // signaaldag
   inIdx: number; uitIdx: number;         // candle-index van instap en uitstap
   instap: number; uitPrijs: number; uitOpOpen: boolean;
   risico: number; r: number; bruto: number;
   af: boolean;                           // false = liep nog toen de data van ALLE coins ophield
+  // true = uit op het laatste slot van een stuk (knip of delisting) terwijl de andere coins doorliepen (meting R).
+  opKnip?: boolean;
 }
 
 // Eén trade vanaf de open van candle i+1. Gap- en kostenregels als simuleer() in meting-kansen.ts:
 // een gap rekent met de open, raakt een candle stop en doel allebei dan telt de stop. Een
 // meelopende stop en een verkoopregel worden op het slot bepaald en gelden vanaf de volgende dag.
-function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: number, eindDatum: string, crash = false): Trade | null {
+export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: number, eindDatum: string, crash = false): Trade | null {
   const { c } = coin;
   const i = b.i;
-  const nv = radarNiveaus(b.instap, b.atr);
-  if (!nv) return null;
+  const eigen = u.niveaus ? u.niveaus(b, b.instap) : null;
+  const nv = u.niveaus ? null : radarNiveaus(b.instap, b.atr);
+  if (u.niveaus ? !eigen : !nv) return null;
   const instap = b.instap;
-  let stop = Math.min(nv.stopLoss, instap * (1 - minStop));
+  let stop = Math.min(eigen ? eigen.stop : nv!.stopLoss, instap * (1 - minStop));
   const risico = instap - stop;
   if (!(risico > 0)) return null;
-  const doel = u.doelR !== undefined && u.soort === 'doel' ? instap + u.doelR * risico : Infinity;
+  const doel = eigen ? eigen.doel : u.doelR !== undefined && u.soort === 'doel' ? instap + u.doelR * risico : Infinity;
   const meeVanaf = u.soort === 'doelDanMee' ? instap + (u.doelR as number) * risico : -Infinity;
   let hoogsteSlot = -Infinity, meeActief = u.soort === 'atrMee', verkoop = false;
   const laatste = Math.min(i + u.maxDagen, c.length - 1);
@@ -163,12 +174,12 @@ function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: number,
   // Houdtijd om: verkopen op het slot. Hield de data van deze coin op (gedelist), dan is dat slot
   // het laatste dat er te verkopen viel. Hield ALLE data op, dan liep de trade nog.
   const nogBezig = laatste < i + u.maxDagen && coin.laatsteDatum >= eindDatum;
-  return uit(c[laatste].close, laatste, false, !nogBezig);
+  return { ...uit(c[laatste].close, laatste, false, !nogBezig), opKnip: laatste < i + u.maxDagen && !nogBezig };
 }
 
 // --- instap, rangorde, grootte ---------------------------------------------------------------
 
-interface Instap { naam: string; kiest: (b: Bar) => boolean }
+export interface Instap { naam: string; kiest: (b: Bar) => boolean }
 export const INSTAPPEN: Record<string, Instap> = {
   I0: { naam: 'I0 score 55+ (Nu)', kiest: b => b.poort && b.score >= DREMPEL_KOOP },
   I1: { naam: 'I1 elke coin (ijk)', kiest: b => b.poort },
@@ -188,15 +199,18 @@ export const RANGORDES: Record<string, (b: Bar) => number> = {
   willekeur: b => hash(b.sym + b.datum),
 };
 
-interface Strategie {
+export interface Strategie {
   naam: string; instap: Instap; uitstap: Uitstap;
   rang?: keyof typeof RANGORDES; plekken?: number; grootte?: 'gelijk' | 'risico';
   kosten?: number; minStop?: number; crash?: boolean;
+  // Gevoeligheid (meting R): een trade die op een knip of delisting eindigt verkoopt op
+  // (1 - knipVerlies) x de instap in plaats van op het laatste slot. Zonder dit veld verandert niets.
+  knipVerlies?: number;
 }
 
 // --- per coin, als losse trades (zoals meting M en N) ------------------------------------------
 
-function losseTrades(set: Coin[], s: Strategie, eind: string): Trade[] {
+export function losseTrades(set: Coin[], s: Strategie, eind: string): Trade[] {
   const kosten = s.kosten ?? KOSTEN_ETORO, minStop = s.minStop ?? 0;
   const uit: Trade[] = [];
   for (const coin of set) {
@@ -214,13 +228,13 @@ function losseTrades(set: Coin[], s: Strategie, eind: string): Trade[] {
 
 // --- portefeuille --------------------------------------------------------------------------
 
-interface Curve { datums: string[]; vermogen: number[]; belegd: number[]; trades: Trade[] }
+export interface Curve { datums: string[]; vermogen: number[]; belegd: number[]; trades: Trade[] }
 
 // Dag voor dag. Op de open: eerst wat op de open verkocht wordt, dan nieuwe posities uit de
 // signalen van het slot ervoor. Op het slot: wat die dag op stop, doel of houdtijd uitging, en de
 // rest tegen het slot gewaardeerd. Elke trade is vooraf uitgerekend; de portefeuille kiest alleen
 // welke ze neemt.
-function portefeuille(set: Coin[], s: Strategie, datums: string[]): Curve {
+export function portefeuille(set: Coin[], s: Strategie, datums: string[]): Curve {
   const kosten = s.kosten ?? KOSTEN_ETORO, minStop = s.minStop ?? 0;
   const N = s.plekken ?? 10;
   const rang = RANGORDES[s.rang ?? 'score'];
@@ -252,8 +266,12 @@ function portefeuille(set: Coin[], s: Strategie, datums: string[]): Curve {
     if (k > 0) for (const { coin, b } of signalen.get(datums[k - 1]) ?? []) {
       if (open.size >= N) break;
       if (open.has(coin.sym) || b.i <= (vrijNa.get(coin.sym) ?? -1) || coin.datum[b.i + 1] !== d) continue;
-      const t = handel(coin, b, s.uitstap, kosten, minStop, eind, s.crash);
+      let t = handel(coin, b, s.uitstap, kosten, minStop, eind, s.crash);
       if (!t) continue;
+      if (s.knipVerlies !== undefined && t.opKnip) {
+        const prijs = t.instap * (1 - s.knipVerlies);
+        t = { ...t, uitPrijs: prijs, bruto: (prijs - t.instap) / t.risico, r: (prijs - t.instap - kosten * (t.instap + prijs)) / t.risico };
+      }
       let bedrag = vorigVermogen / N;
       if (s.grootte === 'risico') bedrag = Math.min(bedrag, (0.02 * vorigVermogen) / (t.risico / t.instap));
       bedrag = Math.min(bedrag, kas);
@@ -278,7 +296,7 @@ function portefeuille(set: Coin[], s: Strategie, datums: string[]): Curve {
 }
 
 // Eén munt aan of uit op een regel van het slot ervoor, handel op de open. Voor de ijklijnen.
-function eenMunt(coin: Coin, aan: (d: string) => boolean, datums: string[], kosten = KOSTEN_ETORO): Curve {
+export function eenMunt(coin: Coin, aan: (d: string) => boolean, datums: string[], kosten = KOSTEN_ETORO): Curve {
   const per = new Map(coin.datum.map((d, j) => [d, coin.c[j]]));
   let kas = 1, stuks = 0, laatsteSlot = 0;
   const vermogen: number[] = [], belegd: number[] = [];
@@ -298,9 +316,9 @@ function eenMunt(coin: Coin, aan: (d: string) => boolean, datums: string[], kost
 
 // --- statistiek op een curve ----------------------------------------------------------------
 
-interface Uitslag { cagr: number; dd: number; sharpe: number; inMarkt: number; perJaar: Record<string, number>; perMaand: Record<string, number>; tradesPerJaar: number; eind: number }
+export interface Uitslag { cagr: number; dd: number; sharpe: number; inMarkt: number; perJaar: Record<string, number>; perMaand: Record<string, number>; tradesPerJaar: number; eind: number }
 
-function uitslag(cv: Curve): Uitslag {
+export function uitslag(cv: Curve): Uitslag {
   const v = cv.vermogen, d = cv.datums;
   const dagen = (Date.parse(d[d.length - 1]) - Date.parse(d[0])) / DAG_MS;
   let piek = -Infinity, dd = 0;
@@ -337,7 +355,7 @@ function maandVerschil(a: Uitslag, b: Uitslag): [number, number, number] {
 
 // --- uitvoer -------------------------------------------------------------------------------
 
-const pct = (x: number, d = 0) => (isNaN(x) ? '.' : (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%');
+export const pct = (x: number, d = 0) => (isNaN(x) ? '.' : (x >= 0 ? '+' : '') + (x * 100).toFixed(d) + '%');
 
 function kop(jaren: string[]) {
   console.log('  ' + 'strategie'.padEnd(40) + 'CAGR'.padStart(7) + 'maxDD'.padStart(7) + 'Sharpe'.padStart(7) + 'inMkt'.padStart(6) + 'tr/jr'.padStart(6) +
