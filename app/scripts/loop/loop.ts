@@ -12,19 +12,23 @@
 //   npx tsx scripts/loop/loop.ts controleer [--data <map>] [--manifest <bestand>]
 //   npx tsx scripts/loop/loop.ts kopieer-data [--van <map>] [--naar <map>] [--manifest <bestand>]
 //   npx tsx scripts/loop/loop.ts zelftoets
+//   npx tsx scripts/loop/loop.ts bevries [--proef --uit <map>]
+//   npx tsx scripts/loop/loop.ts run <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag]
 //
 // Het harnas (meting-algoritme.ts en meting-kansen.ts) leest bij het importeren al marktdata. Het wordt
 // daarom pas geladen (laadHarnas) nadat de data tegen het manifest is gecontroleerd; de commando's
 // voor het manifest en het kopiëren werken ook zonder data.
 
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KLIMAAT_UNIVERSUM, STANDAARD_UNIVERSUM } from '../../src/engine/analyzer';
 import { ema } from '../../src/engine/indicators';
 import type { Candle } from '../../src/engine/types';
 import type { Bar, Coin, Curve, ReparatieSoort, Strategie, Trade, Uitstap } from '../meting-algoritme';
+import * as B from './beoordeel';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 const DAG_MS = 86_400_000;
@@ -83,11 +87,13 @@ function eindesVan(root: string, m: string, eind: string): Einde[] {
 // De controles op de einddatum (reviewbevinding bij fase 2): de laatste BTC-dag is de einddatum, geen
 // bestand heeft een candle na de einddatum, en de meest voorkomende laatste dag van de holdout is de
 // einddatum. Geeft de regels voor het scherm terug en de fouten.
-function controleerEinde(root: string, eind: string): { regels: string[]; fouten: string[] } {
+export interface EindTelling { op: number; kort: number; weg: number; leeg: number; na: number }
+function controleerEinde(root: string, eind: string): { regels: string[]; fouten: string[]; tellingen: Record<string, EindTelling> } {
   const regels: string[] = [], fouten: string[] = [];
+  const tellingen: Record<string, EindTelling> = {};
   for (const m of SETMAPPEN) {
     const eindes = eindesVan(root, m, eind);
-    const tel = { op: 0, kort: 0, weg: 0, leeg: 0, na: 0 };
+    const tel: EindTelling = (tellingen[m] = { op: 0, kort: 0, weg: 0, leeg: 0, na: 0 });
     for (const e of eindes) {
       if (e.naEinde > 0) { tel.na++; fouten.push(`${e.bestand} heeft ${e.naEinde} candle(s) na de einddatum ${eind}`); }
       if (e.laatste === null) { tel.leeg++; continue; }
@@ -110,8 +116,10 @@ function controleerEinde(root: string, eind: string): { regels: string[]; fouten
       else regels.push(`holdout: meest voorkomende laatste dag ${top[0]} (${top[1]} bestanden)`);
     }
   }
-  return { regels, fouten };
+  return { regels, fouten, tellingen };
 }
+// Het aantal coinbestanden per einddag-categorie, per set (voor het bevriezingsbestand).
+export const eindTellingen = (root = DATA_ROOT) => controleerEinde(root, EINDDATUM).tellingen;
 
 export function maakManifest(root = DATA_ROOT): Manifest {
   const { fouten } = controleerEinde(root, EINDDATUM);
@@ -144,7 +152,7 @@ export function controleerData(root = DATA_ROOT, manifestPad = MANIFEST): string
     if (buf.length !== v.grootte || sha256(buf) !== v.sha256) fouten.push(`${b} wijkt af van het manifest`);
   }
   // De einddatumcontroles alleen op data die met het manifest klopt: anders zeggen ze niets.
-  const einde = fouten.length ? { regels: [], fouten: [] } : controleerEinde(root, EINDDATUM);
+  const einde = fouten.length ? { regels: [], fouten: [], tellingen: {} } : controleerEinde(root, EINDDATUM);
   fouten.push(...einde.fouten);
   if (fouten.length) {
     const toon = fouten.slice(0, 30);
@@ -606,6 +614,39 @@ export function alsCurve(u: SimUitkomst): Curve {
   return { datums: u.datums, vermogen: u.vermogen, belegd: u.belegd, trades: new Array(u.trades) };
 }
 
+// --- de blokbootstrap van eis a (contract paragraaf 5) ------------------------------------------
+
+export const BOOTSTRAP = { blok: 91, trekkingen: 20000, seed: 20261130 } as const;
+
+// De generator van maandVerschil() in meting-algoritme.ts: s = s x 1664525 + 1013904223 mod 2^32, de
+// update vóór het eerste getal, rnd = s / 2^32. De zelftoets legt hem naast de tekst in dat bestand.
+export function generator(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+}
+
+// Het aantal van de 20000 trekkingen met een gemiddeld verschil van nul of lager. Per trekking
+// ceil(n/91) blokken van 91 aaneengesloten dagen, elk met een start floor(rnd() x n) op een kring,
+// afgekapt op n dagen. Elke aanroep begint de generator opnieuw met de vaste seed.
+export function bootstrapAantal(d: readonly number[]): number {
+  const n = d.length;
+  if (n === 0) throw new Error('bootstrapAantal(): geen dagen');
+  const rnd = generator(BOOTSTRAP.seed);
+  const blokken = Math.ceil(n / BOOTSTRAP.blok);
+  let aantal = 0;
+  for (let r = 0; r < BOOTSTRAP.trekkingen; r++) {
+    let som = 0, genomen = 0;
+    for (let b = 0; b < blokken; b++) {
+      const start = Math.floor(rnd() * n);
+      const lengte = Math.min(BOOTSTRAP.blok, n - genomen);
+      for (let j = 0; j < lengte; j++) som += d[(start + j) % n];
+      genomen += lengte;
+    }
+    if (som / n <= 0) aantal++;
+  }
+  return aantal;
+}
+
 // --- het type van een hypothese (voor de baanbestanden) ----------------------------------------
 
 export type Baan = 'poort' | 'uitstap' | 'selectie';
@@ -613,7 +654,8 @@ export type Eis = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i';
 // Een getalsinstelling, of een rijtje dat samen verschuift (één instelling, contract paragraaf 6).
 export type Waarde = number | readonly number[];
 // Een getalsinstelling met haar midden en de twee buren voor eis f, expliciet en al afgerond.
-export interface Instelling { readonly naam: string; readonly midden: Waarde; readonly buren: readonly [Waarde, Waarde] }
+// `procent`: de waarde is een fractie (0,35 = 35%) en eis f rondt af op een heel procent.
+export interface Instelling { readonly naam: string; readonly midden: Waarde; readonly buren: readonly [Waarde, Waarde]; readonly procent?: boolean }
 // De velden van een verwante variant (contract paragraaf 6). De controle bouwt beoordeel.ts.
 export interface VariantDef {
   readonly variantVan: string;                // id van de verworpen hypothese
@@ -664,6 +706,361 @@ export function waardenVan(h: Hypothese, buur?: { naam: string; welke: 0 | 1 }):
     w[buur.naam] = i.buren[buur.welke];
   }
   return w;
+}
+
+// --- de volledige beoordeling van een uitdager -------------------------------------------------
+
+// De reeksen van de kampioen en BTC houden waartegen een uitdager gemeten wordt (uit het
+// bevriezingsbestand bij een run, vers gerekend in de zelftoets).
+export interface KampReeksen { hoofd: readonly number[]; holdout: readonly number[]; delisting: readonly number[]; btcHouden: readonly number[] }
+
+// Hoe een uitdager draait: op de hoofdset of de holdout, met of zonder delisting op -90%, met andere
+// waarden (een buur) of zonder de 3 coins van eis d(2).
+export interface DraaiOpties { waarden?: Readonly<Record<string, Waarde>>; set: 'hoofd' | 'holdout'; delisting?: boolean; uitgesloten?: ReadonlySet<string> }
+export interface Uitdager {
+  naam: string;
+  instellingen: readonly Instelling[];
+  metKern: boolean;                 // een vaste BTC-kern (H1, H1v): BTC valt buiten de keuze van d(2)
+  draai(o: DraaiOpties): SimUitkomst;
+}
+export const DELISTING_VERLIES = 0.9;
+
+const middenVan = (ins: readonly Instelling[]) => Object.fromEntries(ins.map(i => [i.naam, i.midden])) as Record<string, Waarde>;
+const setVan = (sets: Sets, w: 'hoofd' | 'holdout') => (w === 'hoofd' ? sets.set148 : sets.holdout);
+const metDelisting = (s: Strategie, aan?: boolean): Strategie => (aan ? { ...s, delistingVerlies: DELISTING_VERLIES } : s);
+
+// Een hypothese als uitdager: de kampioen met de haken van haar regel. De kern koopt BTC uit de
+// hoofdset, ook op de holdout (gat 1 uit de overdracht); poort en breedte komen altijd van de hoofdset.
+// Alleen H1 en H1v mogen een kern instellen, en alleen op BTC (contract paragraaf 5, "Vaste BTC-kern").
+export function uitdagerVan(h: Hypothese, sets: Sets): Uitdager {
+  const midden = middenVan(h.instellingen);
+  const kern = h.regel(midden).kern;
+  if (kern && !/^H1v?$/.test(h.id)) throw new Error(`Hypothese ${h.id}: alleen H1 en H1v mogen een vaste kern instellen (contract paragraaf 5)`);
+  if (kern && coinVan(kern.sym) !== 'BTC') throw new Error(`Hypothese ${h.id}: de vaste kern is een BTC-kern, niet ${kern.sym}`);
+  return {
+    naam: h.id, instellingen: h.instellingen, metKern: !!kern,
+    draai: o => simuleer(setVan(sets, o.set), metDelisting(kampioen(), o.delisting), sets.datums,
+      { haken: h.regel(o.waarden ?? midden), markt: sets.markt, kernCoins: sets.set148, uitgesloten: o.uitgesloten }),
+  };
+}
+
+// Proefuitdagers die al bekeken zijn (Nu) of kunstmatig zijn (de kampioen met een vaste dagelijkse
+// opslag in log-groei). Alleen voor de zelftoets en voor een proefrun tegen een proefbevriezing.
+export const OPSLAG = 0.0001;
+export type ProefSoort = 'nu' | 'opslag';
+export function proefUitdager(soort: ProefSoort, sets: Sets): Uitdager {
+  if (soort === 'nu') return { naam: 'Nu (proef)', instellingen: [], metKern: false,
+    draai: o => simuleer(setVan(sets, o.set), metDelisting(nu(), o.delisting), sets.datums, { markt: sets.markt, uitgesloten: o.uitgesloten }) };
+  return { naam: `kampioen plus ${OPSLAG} per dag (proef)`, instellingen: [], metKern: false,
+    draai: o => {
+      const u = simuleer(setVan(sets, o.set), metDelisting(kampioen(), o.delisting), sets.datums, { markt: sets.markt, uitgesloten: o.uitgesloten });
+      return { ...u, vermogen: u.vermogen.map((v, t) => v * Math.exp(OPSLAG * t)) };
+    } };
+}
+
+// Alle runs van één beoordeling en daarna eis a tot en met i. `voortgang` krijgt alleen woorden, geen
+// getallen uit de uitslag.
+export function beoordeelUitdager(u: Uitdager, kamp: KampReeksen, sets: Sets, K: number, controle: { vraag: string } | undefined, voortgang: (s: string) => void): { beoordeling: B.Beoordeling; drie: [string, number][] } {
+  const { mk } = H();
+  B.controleerK(K);
+  voortgang('hoofdset, het midden');
+  const hoofd = u.draai({ set: 'hoofd' });
+  const buren: B.Buur[] = [];
+  for (const i of u.instellingen) for (const welke of [0, 1] as const) {
+    voortgang(`buur van ${i.naam}`);
+    const waarden = { ...middenVan(u.instellingen), [i.naam]: i.buren[welke] };
+    buren.push({ naam: i.naam, welke, waarde: i.buren[welke], vermogen: u.draai({ set: 'hoofd', waarden }).vermogen });
+  }
+  voortgang('holdout');
+  const holdout = u.draai({ set: 'holdout' });
+  voortgang('delisting op -90%');
+  const delisting = u.draai({ set: 'hoofd', delisting: true });
+  voortgang('eis d(2): uitdager en kampioen opnieuw zonder de 3 coins');
+  const keuze = B.kiesDrie(hoofd.posities, KOSTEN, u.metKern);
+  const uitgesloten = new Set(keuze.coins);
+  const d2u = u.draai({ set: 'hoofd', uitgesloten });
+  const d2k = simuleer(sets.set148, kampioen(), sets.datums, { markt: sets.markt, uitgesloten });
+  voortgang('eisen a tot en met i');
+  const bull = sets.datums.slice(0, -1).map(d => mk.btcBoven200(d));
+  const beoordeling = B.beoordeel({
+    datums: sets.datums, bull, uitdager: hoofd.vermogen, kampioen: kamp.hoofd, btcHouden: kamp.btcHouden, trades: hoofd.trades,
+    d2: { coins: keuze.coins, uitdager: d2u.vermogen, kampioen: d2k.vermogen }, instellingen: u.instellingen, buren,
+    holdout: { uitdager: holdout.vermogen, kampioen: kamp.holdout }, delisting: { uitdager: delisting.vermogen, kampioen: kamp.delisting }, K, controle,
+  });
+  return { beoordeling, drie: keuze.bijdragen };
+}
+
+// --- bevriezen (contract paragraaf 3, punt 1 en 2) ---------------------------------------------
+
+const REPO = join(HIER, '..', '..', '..');
+export const BEVROREN = join(HIER, 'bevroren.json');
+export const UITSLAG = join(HIER, 'uitslag');
+export const CONTRACT = join(REPO, 'docs', 'algoritme-loop-plan.md');
+// De bevroren paden (paragraaf 3 punt 1): de tree van de engine en de blobs van de rest, plus het datamanifest.
+export const BEVROREN_PADEN = ['app/src/engine', 'app/package-lock.json', 'app/scripts/meting-algoritme.ts', 'app/scripts/meting-kansen.ts',
+  'docs/algoritme-loop-plan.md', 'app/scripts/loop/beoordeel.ts', 'app/scripts/loop/loop.ts', 'app/scripts/loop/data-manifest.json'] as const;
+
+const git = (args: string[]) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8' }).trim();
+export const werkmapStatus = () => git(['status', '--porcelain']);
+export function gitHashes(): Record<string, string> {
+  return Object.fromEntries(BEVROREN_PADEN.map(p => [p, git(['rev-parse', `HEAD:${p}`])]));
+}
+
+// SHA-256 over de exacte doubles (8 bytes little-endian per dag).
+export function reeksSha(v: readonly number[]): string {
+  const buf = Buffer.alloc(8 * v.length);
+  v.forEach((x, k) => buf.writeDoubleLE(x, 8 * k));
+  return sha256(buf);
+}
+
+export type ReeksNaam = 'kampioenHoofd' | 'kampioenHoldout' | 'kampioenHoofdDelisting' | 'kampioenHoldoutDelisting' | 'btcHouden' | 'btcBoven200' | 'nuHoofd';
+export interface Bevroren {
+  versie: 1; proef: boolean; gemaakt: string; commit: string; werkmapSchoon: boolean;
+  hashes: Record<string, string>; manifestSha256: string; einddatum: string; eindTellingen: Record<string, EindTelling>;
+  datums: string[];
+  reeksen: Record<ReeksNaam, { vermogen: number[]; sha256: string }>;
+}
+
+export function berekenReeksen(sets: Sets): Record<ReeksNaam, number[]> {
+  const o = { markt: sets.markt };
+  const ij = ijklijnen(sets);
+  return {
+    kampioenHoofd: simuleer(sets.set148, kampioen(), sets.datums, o).vermogen,
+    kampioenHoldout: simuleer(sets.holdout, kampioen(), sets.datums, o).vermogen,
+    kampioenHoofdDelisting: simuleer(sets.set148, metDelisting(kampioen(), true), sets.datums, o).vermogen,
+    kampioenHoldoutDelisting: simuleer(sets.holdout, metDelisting(kampioen(), true), sets.datums, o).vermogen,
+    btcHouden: ij.btcHouden.vermogen, btcBoven200: ij.btcBoven200.vermogen,
+    nuHoofd: simuleer(sets.set148, nu(), sets.datums, o).vermogen,
+  };
+}
+
+// De reproductiecontrole (paragraaf 3, slot): de simulator met de hypothese uitgeschakeld geeft elke
+// bevroren reeks bit voor bit terug, en elke bevroren reeks heeft nog zijn eigen SHA-256.
+export function controleerReproductie(bev: Bevroren, sets: Sets): { ok: boolean; regels: string[] } {
+  const regels: string[] = [];
+  let ok = true;
+  if (bev.datums.length !== sets.datums.length || bev.datums.some((d, k) => d !== sets.datums[k])) { ok = false; regels.push('nee  de datums wijken af van de bevroren datums'); }
+  const nu = berekenReeksen(sets);
+  for (const naam of Object.keys(nu) as ReeksNaam[]) {
+    const b = bev.reeksen[naam];
+    if (!b) { ok = false; regels.push(`nee  ${naam}: ontbreekt in het bevriezingsbestand`); continue; }
+    const shaOk = reeksSha(b.vermogen) === b.sha256;
+    const r = reeksGelijk(nu[naam], b.vermogen);
+    const gelijk = r.gelijk === r.dagen && nu[naam].length === b.vermogen.length;
+    if (!shaOk || !gelijk) ok = false;
+    regels.push(`${shaOk && gelijk ? 'ja ' : 'nee'}  ${naam}: ${r.gelijk} van ${r.dagen} dagen bit voor bit gelijk, eigen SHA-256 ${shaOk ? 'klopt' : 'klopt niet'}`);
+  }
+  return { ok, regels };
+}
+
+// Paragraaf 10a en 14 van het contract moeten ingevuld zijn vóór een echte bevriezing.
+export function contractOpen(tekst: string): string[] {
+  const deel = (van: RegExp, tot: RegExp) => {
+    const a = tekst.search(van);
+    if (a < 0) return null;
+    const regelEinde = tekst.indexOf('\n', a);
+    const kop = tekst.slice(a, regelEinde < 0 ? tekst.length : regelEinde);
+    const rest = regelEinde < 0 ? '' : tekst.slice(regelEinde + 1), b = rest.search(tot);
+    return kop + '\n' + (b < 0 ? rest : rest.slice(0, b));
+  };
+  const uit: string[] = [];
+  const p10a = deel(/^### 10a\./m, /^## /m), p14 = deel(/^## 14\./m, /^(## |---)/m);
+  if (p10a === null) uit.push('paragraaf 10a niet gevonden');
+  else if (p10a.includes('OPEN') || p10a.includes('Nog niet ingevuld')) uit.push('paragraaf 10a bevat nog "OPEN" of "Nog niet ingevuld"');
+  if (p14 === null) uit.push('paragraaf 14 niet gevonden');
+  else if (p14.includes('(OPEN')) uit.push('paragraaf 14 bevat nog "(OPEN"');
+  return uit;
+}
+
+export function leesBevroren(pad: string): Bevroren {
+  if (!existsSync(pad)) throw new DataFout(`Geen bevriezingsbestand op ${pad}`);
+  return JSON.parse(readFileSync(pad, 'utf8')) as Bevroren;
+}
+
+export async function bevries(pad: string, proef: boolean, print = console.log): Promise<void> {
+  const redenen: string[] = [];
+  if (existsSync(pad)) redenen.push(`${pad} bestaat al; een bevriezing wordt niet overschreven`);
+  const status = werkmapStatus();
+  if (!proef) {
+    if (status) redenen.push('de werkmap is niet schoon (git status --porcelain is niet leeg)');
+    redenen.push(...contractOpen(readFileSync(CONTRACT, 'utf8')).map(r => `het contract: ${r}`));
+  }
+  if (redenen.length) throw new DataFout(`Bevriezing geweigerd:\n  ${redenen.join('\n  ')}`);
+  if (proef) print(`PROEFBEVRIEZING naar ${pad}. Niet voor een echte run.${status ? ' Let op: de werkmap is niet schoon, de hashes zijn die van HEAD.' : ''}`);
+  const commit = git(['rev-parse', 'HEAD']);
+  await laadHarnas(print);   // data tegen het manifest, en de laatste BTC-dag is de einddatum
+  const sets = laadSets();
+  const reeksen = berekenReeksen(sets);
+  const bev: Bevroren = {
+    versie: 1, proef, gemaakt: new Date().toISOString(), commit, werkmapSchoon: !status,
+    hashes: gitHashes(), manifestSha256: sha256(readFileSync(MANIFEST)), einddatum: EINDDATUM, eindTellingen: eindTellingen(),
+    datums: sets.datums,
+    reeksen: Object.fromEntries(Object.entries(reeksen).map(([n, v]) => [n, { vermogen: v, sha256: reeksSha(v) }])) as Bevroren['reeksen'],
+  };
+  mkdirSync(dirname(pad), { recursive: true });
+  writeFileSync(pad, JSON.stringify(bev) + '\n', { flag: 'wx' });
+  print(`Bevriezingsbestand geschreven: ${pad} (sha256 ${sha256(readFileSync(pad))})`);
+  print(`  commit ${commit}, einddatum ${EINDDATUM}, ${sets.datums.length} dagen`);
+  for (const [p, h] of Object.entries(bev.hashes)) print(`  ${h}  ${p}`);
+  print(`  data-manifest.json sha256 ${bev.manifestSha256}`);
+  for (const [n, r] of Object.entries(bev.reeksen)) print(`  reeks ${n}: sha256 ${r.sha256}`);
+}
+
+// --- het runprotocol (contract paragraaf 3 en 6) -----------------------------------------------
+
+const BANEN: readonly Baan[] = ['poort', 'uitstap', 'selectie'];
+
+// De afscherming van een baanbestand: een regel mag alleen via de Blik bij data komen. Toegestaan zijn
+// `import type` en `export type` uit './loop' en de waarden in TOEGESTAAN_UIT_LOOP (puur, zonder data).
+// Al het andere (een andere module, een dynamische import, require, process, globalThis, eval, Function)
+// wordt geweigerd. De integrator loopt het baanbestand ook met de hand na in de commit vóór de run.
+export const TOEGESTAAN_UIT_LOOP = ['coinVan'] as const;
+export function controleerBaanBron(bron: string): string[] {
+  const fouten: string[] = [];
+  const zonderCommentaar = bron.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const stmts = zonderCommentaar.match(/^\s*(import|export)\b[^;]*?\bfrom\s*['"][^'"]+['"]|^\s*import\s*['"][^'"]+['"]/gm) ?? [];
+  for (const st of stmts) {
+    const s = st.trim().replace(/\s+/g, ' ');
+    const m = /^(import|export) (type )?(\{[^}]*\}|\*[^'"]*) from ['"]([^'"]+)['"]$/.exec(s);
+    if (!m) { fouten.push(`niet toegestaan: ${s}`); continue; }
+    const [, , type, namen, bronMod] = m;
+    if (bronMod !== './loop') { fouten.push(`import uit ${bronMod}: alleen './loop' is toegestaan`); continue; }
+    if (namen.startsWith('*')) { fouten.push(`niet toegestaan: ${s}`); continue; }
+    if (type) continue;
+    for (const n of namen.slice(1, -1).split(',').map(x => x.trim()).filter(Boolean)) {
+      const naam = n.replace(/^type /, '').split(' as ')[0].trim();
+      if (!n.startsWith('type ') && !(TOEGESTAAN_UIT_LOOP as readonly string[]).includes(naam)) fouten.push(`${naam} uit './loop' is geen toegestane waarde (toegestaan: ${TOEGESTAAN_UIT_LOOP.join(', ')}, en elk type)`);
+    }
+  }
+  for (const [re, w] of [[/\bimport\s*\(/, 'dynamische import'], [/\brequire\s*\(/, 'require'], [/\bprocess\b/, 'process'], [/\bglobalThis\b/, 'globalThis'],
+    [/\beval\s*\(/, 'eval'], [/\bFunction\s*\(/, 'Function'], [/\b__dirname\b|\bimport\.meta\b/, 'pad van het bestand']] as [RegExp, string][])
+    if (re.test(zonderCommentaar)) fouten.push(`niet toegestaan: ${w}`);
+  return fouten;
+}
+async function laadBanen(): Promise<Record<Baan, readonly Hypothese[]>> {
+  return {
+    poort: (await import('./baan-poort')).HYPOTHESES,
+    uitstap: (await import('./baan-uitstap')).HYPOTHESES,
+    selectie: (await import('./baan-selectie')).HYPOTHESES,
+  };
+}
+
+// Alles wat de run schrijft gaat ook naar <id>.uitvoer.txt (toevoegen). In de stille stand (vanaf het
+// rekenen tot het uitslagbestand geschreven is) wordt elk cijfer een '#', op het scherm en in het
+// bestand, ook in een foutmelding: zo kan er vóór het uitslagbestand geen uitslaggetal uitlekken.
+function startUitvoer(pad: string): { stil: (aan: boolean) => void } {
+  let stil = false;
+  const haak = (stroom: NodeJS.WriteStream) => {
+    const orig = stroom.write.bind(stroom) as (s: string) => boolean;
+    stroom.write = ((chunk: string | Uint8Array) => {
+      let s = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+      if (stil) s = s.replace(/[0-9]/g, '#');
+      appendFileSync(pad, s);
+      return orig(s);
+    }) as typeof stroom.write;
+  };
+  mkdirSync(dirname(pad), { recursive: true });
+  haak(process.stdout); haak(process.stderr);
+  return { stil: aan => { stil = aan; } };
+}
+
+export async function run(baan: string, id: string, opties: { bevroren: string; proef?: ProefSoort }): Promise<void> {
+  const t0 = Date.now();
+  // 1. Schone werkmap, en geen bestaand uitslagbestand.
+  if (!BANEN.includes(baan as Baan)) throw new DataFout(`Onbekende baan ${baan}; kies uit ${BANEN.join(', ')}`);
+  if (!/^[A-Za-z0-9]+$/.test(id)) throw new DataFout(`Ongeldig id ${id}`);
+  const status = werkmapStatus();
+  if (status) throw new DataFout(`De werkmap is niet schoon; commit eerst (git status --porcelain):\n${status}`);
+  const uitslagPad = join(UITSLAG, `${id}.json`), uitvoerPad = join(UITSLAG, `${id}.uitvoer.txt`);
+  if (existsSync(uitslagPad)) throw new DataFout(`${uitslagPad} bestaat al: deze run is gedaan en definitief`);
+  const bev = leesBevroren(opties.bevroren);
+  if (opties.proef && !bev.proef) throw new DataFout('Een proefuitdager draait alleen tegen een proefbevriezing');
+  if (!opties.proef && bev.proef) throw new DataFout('Dit is een proefbevriezing; een echte hypothese draait alleen tegen de echte bevriezing');
+  const uitvoer = startUitvoer(uitvoerPad);
+  const print = (s: string) => console.log(s);
+  const head = git(['rev-parse', 'HEAD']);
+  print(`=== run ${id}, baan ${baan}, ${new Date().toISOString()} ===`);
+  print(`HEAD ${head}`);
+  // 2. De hashes van paragraaf 3 punt 1, tegen het bevriezingsbestand.
+  const hashes = gitHashes();
+  const afwijkend: string[] = [];
+  for (const [p, h] of Object.entries(hashes)) {
+    const ok = bev.hashes[p] === h;
+    if (!ok) afwijkend.push(p);
+    print(`${ok ? 'ja ' : 'nee'}  ${h}  ${p}`);
+  }
+  const manifestSha = sha256(readFileSync(MANIFEST));
+  print(`${manifestSha === bev.manifestSha256 ? 'ja ' : 'nee'}  data-manifest.json sha256 ${manifestSha}`);
+  if (manifestSha !== bev.manifestSha256) afwijkend.push('data-manifest.json (sha256)');
+  const baanPad = `app/scripts/loop/baan-${baan}.ts`, baanHash = git(['rev-parse', `HEAD:${baanPad}`]);
+  print(`     ${baanHash}  ${baanPad} (baanbestand, niet bevroren)`);
+  print(`Bevriezingsbestand: ${opties.bevroren}, sha256 ${sha256(readFileSync(opties.bevroren))}${bev.proef ? ' (PROEF)' : ''}`);
+  if (afwijkend.length) throw new DataFout(`Run ongeldig: hash wijkt af van de bevriezing: ${afwijkend.join(', ')}`);
+
+  // De afscherming van de baanbestanden, vóór ze geladen worden.
+  for (const b of BANEN) {
+    const f = controleerBaanBron(readFileSync(join(HIER, `baan-${b}.ts`), 'utf8'));
+    if (f.length) throw new DataFout(`Baanbestand baan-${b}.ts geweigerd:\n  ${f.join('\n  ')}`);
+  }
+  print('Baanbestanden: imports en verboden namen gecontroleerd, ja');
+  // De hypothese en haar controles (K, walk-forward, variant).
+  const banen = await laadBanen();
+  const alle = BANEN.flatMap(b => banen[b]);
+  let h: Hypothese | undefined, u: Uitdager | undefined;
+  const waarschuwingen: string[] = [];
+  if (opties.proef) {
+    if (alle.some(x => x.id === id)) throw new DataFout(`Een proefrun gebruikt een id dat in geen baanbestand staat; ${id} staat er wel`);
+    print(`Proefuitdager: ${opties.proef}`);
+  } else {
+    const treffers = alle.filter(x => x.id === id);
+    if (treffers.length !== 1) throw new DataFout(`Hypothese ${id} staat ${treffers.length} keer in de baanbestanden`);
+    h = treffers[0];
+    if (h.baan !== baan || !banen[baan as Baan].includes(h)) throw new DataFout(`Hypothese ${id} hoort niet bij baan ${baan}`);
+    controleerHypothese(h);
+    B.controleerK(h.K);
+    if (h.variant) {
+      const ouder = alle.find(x => x.id === h!.variant!.variantVan);
+      const oPad = join(UITSLAG, `${h.variant.variantVan}.json`);
+      const ouderUitslag = existsSync(oPad) ? (JSON.parse(readFileSync(oPad, 'utf8')) as B.UitslagBestand) : undefined;
+      B.controleerVariant(h, ouder, ouderUitslag);
+      print(`Variantcontrole: ja (schakelaar vast getal: ${B.VAST_GETAL_IN_VARIANT})`);
+    }
+    waarschuwingen.push(...B.burenWaarschuwingen(h));
+    for (const w of waarschuwingen) print(`WAARSCHUWING: ${w}`);
+    print(`Hypothese ${h.id}: ${h.zin}`);
+    print(`K = ${h.K}`);
+  }
+  // 3. De data tegen het manifest, de einddatum tegen de bevriezing.
+  await laadHarnas(print);
+  if (bev.einddatum !== EINDDATUM) throw new DataFout(`Run ongeldig: einddatum ${EINDDATUM}, bevroren ${bev.einddatum}`);
+  if (JSON.stringify(eindTellingen()) !== JSON.stringify(bev.eindTellingen)) throw new DataFout('Run ongeldig: de bestanden per einddag wijken af van de bevriezing');
+  const sets = laadSets();
+  if (h) u = uitdagerVan(h, sets); else u = proefUitdager(opties.proef!, sets);
+  // 4. De bevroren reeksen bit voor bit reproduceren.
+  print('Reproductie van de bevroren reeksen met de hypothese uitgeschakeld:');
+  const rep = controleerReproductie(bev, sets);
+  for (const r of rep.regels) print(`  ${r}`);
+  if (!rep.ok) throw new DataFout('Run ongeldig: de bevroren reeksen worden niet bit voor bit gereproduceerd');
+  // 5. Rekenen, stil.
+  uitvoer.stil(true);
+  print('Rekenen (vanaf hier tot het uitslagbestand staat elk cijfer als #):');
+  const kamp: KampReeksen = { hoofd: bev.reeksen.kampioenHoofd.vermogen, holdout: bev.reeksen.kampioenHoldout.vermogen, delisting: bev.reeksen.kampioenHoofdDelisting.vermogen, btcHouden: bev.reeksen.btcHouden.vermogen };
+  const t1 = Date.now();
+  const K = h ? h.K : 41;
+  const { beoordeling, drie } = beoordeelUitdager(u, kamp, sets, K, h?.controle, s => print(`  ${s}`));
+  const rekentijd = (Date.now() - t1) / 1000;
+  // 6. Eén schrijfactie.
+  const bestand: B.UitslagBestand = {
+    id, baan, zin: h ? h.zin : `proefuitdager ${opties.proef}`, K, variantVan: h?.variant?.variantVan, variant: h?.variant, instellingen: u.instellingen, controle: h?.controle,
+    proefUitdager: opties.proef, commit: head, hashes, baanbestand: { pad: baanPad, hash: baanHash }, manifestSha256: manifestSha, einddatum: EINDDATUM,
+    bevroren: { pad: opties.bevroren, sha256: sha256(readFileSync(opties.bevroren)), proef: bev.proef }, schakelaarVastGetal: B.VAST_GETAL_IN_VARIANT,
+    waarschuwingen, d2Bijdragen: drie, rekentijdSeconden: rekentijd, geschreven: new Date().toISOString(), beoordeling,
+  };
+  writeFileSync(uitslagPad, JSON.stringify(bestand, null, 2) + '\n', { flag: 'wx' });
+  uitvoer.stil(false);
+  print(`Uitslagbestand geschreven: ${uitslagPad}`);
+  for (const r of B.beschrijf(beoordeling)) print(`  ${r}`);
+  print(`Rekentijd ${rekentijd.toFixed(1)} s, totaal ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
 }
 
 // --- zelftoets --------------------------------------------------------------------------------
@@ -984,6 +1381,330 @@ function synthetischeToetsen(): Controle[] {
   return uit;
 }
 
+// De toetsen van de bootstrap, eis a tot en met i, de uitkomst, de variantcontrole en de
+// contractcontrole, op zelfgemaakte reeksen en posities met een met de hand uitgerekende uitkomst.
+function beoordeelToetsen(): Controle[] {
+  const uit: Controle[] = [];
+  const t = (naam: string, f: () => [boolean, unknown?]) => {
+    try { const [ok, extra] = f(); uit.push({ naam, ok, extra: ok ? undefined : JSON.stringify(extra) }); }
+    catch (e) { uit.push({ naam, ok: false, extra: `onverwachte fout: ${e instanceof Error ? e.message : String(e)}` }); }
+  };
+  const gooit = (f: () => unknown, deel: string) => { try { f(); return false; } catch (e) { return e instanceof Error && e.message.includes(deel); } };
+  const LN2 = Math.log(2);
+
+  // --- de generator en de bootstrap ---
+  // De generator naast de tekst van maandVerschil() in meting-algoritme.ts: de uitdrukking wordt uit dat
+  // bestand gelezen en met dezelfde seed uitgevoerd. Plus het eerste getal met BigInt uitgerekend:
+  // (20261130 x 1664525 + 1013904223) mod 2^32, gedeeld door 2^32.
+  t('generator: gelijk aan maandVerschil() in meting-algoritme.ts (eerste 1000 getallen, seed 20261130 en 12345) en het eerste getal met de hand', () => {
+    const bron = readFileSync(join(HIER, '..', 'meting-algoritme.ts'), 'utf8');
+    const mv = bron.slice(bron.indexOf('function maandVerschil('));
+    const m = /const rnd = \(\) => (.+);\n/.exec(mv);
+    if (!m) return [false, 'rnd niet gevonden in maandVerschil'];
+    const harnasRij = (seed: number) => new Function('seed', `let s = seed >>> 0; const rnd = () => ${m[1]}; return Array.from({ length: 1000 }, rnd);`)(seed) as number[];
+    const eigen = (seed: number) => { const r = generator(seed); return Array.from({ length: 1000 }, r); };
+    const hand = Number((20261130n * 1664525n + 1013904223n) % 4294967296n) / 4294967296;
+    const a = harnasRij(20261130), b = eigen(20261130), c = harnasRij(12345), d = eigen(12345);
+    return [a.every((x, k) => Object.is(x, b[k])) && c.every((x, k) => Object.is(x, d[k])) && Object.is(b[0], hand), { expr: m[1], b0: b[0], hand }];
+  });
+  // n = 3: één blok, afgekapt op 3 dagen, dus elke trekking is de hele reeks: som 0,5 -> 0; som -0,5 -> 20000.
+  t('bootstrap: n = 3 (één blok, de hele reeks): som > 0 geeft 0, som < 0 geeft 20000, alles 0 geeft 20000', () => {
+    const a = bootstrapAantal([1, -1, 0.5]), b = bootstrapAantal([1, -1, -0.5]), c = bootstrapAantal([0, 0, 0]);
+    return [a === 0 && b === 20000 && c === 20000, { a, b, c }];
+  });
+  // n = 92: twee blokken (91 dagen vanaf s1, 1 dag op s2). d[0] = -5, de rest 0,01 (totaal -4,09). Het
+  // eerste blok mist alleen dag (s1 - 1) mod 92, dus mist dag 0 alleen bij s1 = 1: dan is de som 0,91 +
+  // d[s2], positief tenzij s2 = 0. Verwacht: 20000 min het aantal trekkingen met s1 = 1 en s2 != 0.
+  t('bootstrap: n = 92, twee blokken op een kring, met de hand geteld', () => {
+    const d = Array.from({ length: 92 }, (_, k) => (k === 0 ? -5 : 0.01));
+    const r = generator(BOOTSTRAP.seed);
+    let positief = 0;
+    for (let k = 0; k < 20000; k++) { const s1 = Math.floor(r() * 92), s2 = Math.floor(r() * 92); if (s1 === 1 && s2 !== 0) positief++; }
+    const a = bootstrapAantal(d);
+    return [a === 20000 - positief && positief > 0, { a, positief }];
+  });
+  // Tegen een aparte, letterlijke uitwerking: per trekking de dagindexen opbouwen tot n.
+  t('bootstrap: gelijk aan een letterlijke uitwerking op 500 dagen (6 blokken, het laatste afgekapt)', () => {
+    const d = Array.from({ length: 500 }, (_, k) => Math.sin(k * 0.37) * 0.01 + 0.0004);
+    const r = generator(BOOTSTRAP.seed);
+    let ref = 0;
+    for (let k = 0; k < 20000; k++) {
+      const idx: number[] = [];
+      while (idx.length < 500) { const s = Math.floor(r() * 500); for (let j = 0; j < 91 && idx.length < 500; j++) idx.push((s + j) % 500); }
+      if (idx.reduce((x, i) => x + d[i], 0) / 500 <= 0) ref++;
+    }
+    const a = bootstrapAantal(d);
+    return [a === ref && a > 0 && a < 20000, { a, ref }];
+  });
+  t('eis a: grenzen met gehele getallen (48 x 41 = 1968 ja, 49 x 41 = 2009 nee; 999 ja, 1000 nee), p 0 als tekst, K moet geheel en >= 41', () => [
+    B.aK(48, 41) && !B.aK(49, 41) && B.aK(44, 45) && !B.aK(45, 45) && B.aK(33, 60) && !B.aK(34, 60) && B.a005(999) && !B.a005(1000) &&
+    B.pTekst(0) === 'kleiner dan 1/20000' && B.pTekst(10) === '0.0005' &&
+    gooit(() => B.controleerK(40), 'minstens 41') && gooit(() => B.controleerK(41.5), 'geheel') && !gooit(() => B.controleerK(41), 'K')]);
+
+  // --- de eisen op gemaakte reeksen ---
+  const vanG = (g: number[]) => { const v = [1]; for (const x of g) v.push(v[v.length - 1] * Math.exp(x)); return v; };
+  const een = (n: number) => Array.from({ length: n }, () => 1);
+  const dag = (k: number) => dD(k);
+  // Een invoer waarin alles behalve wat de toets zet "ja" geeft: uitdager een tikje boven de kampioen.
+  const invoer = (o: Partial<B.BeoordeelInvoer> & { datums: string[] }): B.BeoordeelInvoer => {
+    const n = o.datums.length;
+    const kamp = o.kampioen ?? een(n), u = o.uitdager ?? kamp.map((v, k) => v * Math.exp(0.001 * k));
+    return { bull: Array.from({ length: n - 1 }, () => true), uitdager: u, kampioen: kamp, btcHouden: kamp, trades: 100,
+      d2: { coins: [], uitdager: u, kampioen: kamp }, instellingen: [], buren: [], holdout: { uitdager: u, kampioen: kamp }, delisting: { uitdager: u, kampioen: kamp }, K: 41, ...o };
+  };
+  const ds = (n: number) => Array.from({ length: n }, (_, k) => dag(k));
+
+  // b: bull = dag 1, 2; bear = dag 3, 4. Kampioen g 0,01 0,01 -0,02 -0,02 (bull 0,02, bear -0,04).
+  // Uitdager 0,0095 0,0095 -0,02 -0,01: bull 0,019 >= 0,018, bear -0,03 >= -0,04: ja. Bull 0,008 0,008
+  // (0,016 < 0,018): nee. Bear -0,03 -0,02 (-0,05 < -0,04): nee.
+  t('eis b: bear-som >= kampioen en bull-som >= 0,9 x kampioen', () => {
+    const bull = [true, true, false, false], kamp = vanG([0.01, 0.01, -0.02, -0.02]);
+    const r = (g: number[]) => B.beoordeel(invoer({ datums: ds(5), bull, kampioen: kamp, uitdager: vanG(g) })).eisen.b.ja;
+    const a = r([0.0095, 0.0095, -0.02, -0.01]), b = r([0.008, 0.008, -0.02, -0.01]), c = r([0.0095, 0.0095, -0.03, -0.02]);
+    return [a && !b && !c, { a, b, c }];
+  });
+  // b met een bull-som van de kampioen <= 0: kampioen bull -0,01 -0,01 (-0,02). Uitdager -0,015 -0,004
+  // (-0,019): met de 0,9-regel zou de grens -0,018 zijn (nee); de regel "uitdager >= kampioen" geeft ja.
+  // Uitdager -0,015 -0,006 (-0,021 < -0,02): nee.
+  t('eis b: bull-som van de kampioen <= 0, dan uitdager >= kampioen', () => {
+    const bull = [true, true, false, false], kamp = vanG([-0.01, -0.01, 0, 0]);
+    const r = (g: number[]) => B.beoordeel(invoer({ datums: ds(5), bull, kampioen: kamp, uitdager: vanG(g) })).eisen.b.ja;
+    const a = r([-0.015, -0.004, 0, 0]), b = r([-0.015, -0.006, 0, 0]);
+    return [a && !b, { a, b }];
+  });
+  // c: datums 30 dec 2022 t/m 2 jan 2023; g-dagen 31 dec, 1 jan, 2 jan. Kampioen 0 0 0,02. Uitdager
+  // 0 0,02 0,0005: met 1 jan erbij 0,0205 > 0,02 (ja); de grote 31 dec telt niet: 0,5 0 0,0005 -> nee.
+  t('eis c: som van g van 1 jan 2023 t/m de einddatum, 1 jan zelf telt mee', () => {
+    const d = ['2022-12-30', '2022-12-31', '2023-01-01', '2023-01-02'], kamp = vanG([0, 0, 0.02]);
+    const r = (g: number[]) => B.beoordeel(invoer({ datums: d, kampioen: kamp, uitdager: vanG(g) })).eisen.c.ja;
+    const a = r([0, 0.02, 0.0005]), b = r([0.5, 0, 0.0005]);
+    return [a && !b, { a, b }];
+  });
+  // d(1): datums 31 dec 2019, 1 en 2 jan 2020, 1 en 2 jan 2021; kampioen vlak. Uitdager 1, 2, 2, 8, 4:
+  // d = ln2, 0, ln4, ln0,5; jaarsom 2020 ln2, 2021 ln2 (gelijk): het vroegste (2020) valt weg, over
+  // de rest (ln4 + ln0,5) / 2 = ln2 / 2 > 0. Uitdager 1, 2, 2, 2, 1: 2020 ln2, 2021 -ln2: 2020 valt
+  // weg, rest (0 - ln2) / 2 < 0: nee.
+  t('eis d(1): het jaar met de grootste som valt weg, bij gelijkspel het vroegste', () => {
+    const d = ['2019-12-31', '2020-01-01', '2020-01-02', '2021-01-01', '2021-01-02'];
+    const a = B.beoordeel(invoer({ datums: d, uitdager: [1, 2, 2, 8, 4] })).eisen.d;
+    const b = B.beoordeel(invoer({ datums: d, uitdager: [1, 2, 2, 2, 1] })).eisen.d;
+    return [a.besteJaar === '2020' && bijna(a.d1 as number, LN2 / 2) && a.ja && b.besteJaar === '2020' && bijna(b.d1 as number, -LN2 / 2) && !b.ja, { a, b }];
+  });
+  // Het deeljaar 2019 telt als jaar: uitdager 1, 4, 4, 2, 2 op 30 dec 2019 t/m 3 jan 2020: 2019 heeft
+  // ln4, 2020 ln0,5: 2019 valt weg, rest (0 - ln2 + 0) / 3 < 0.
+  t('eis d(1): het deeljaar 2019 is een kalenderjaar', () => {
+    const d = ['2019-12-30', '2019-12-31', '2020-01-01', '2020-01-02', '2020-01-03'];
+    const a = B.beoordeel(invoer({ datums: d, uitdager: [1, 4, 4, 2, 2] })).eisen.d;
+    return [a.besteJaar === '2019' && bijna(a.d1 as number, -LN2 / 3) && !a.ja, a];
+  });
+  t('eis d(2): het hoofdgetal van de herrun zonder de 3 coins moet > 0 zijn', () => {
+    // Twee kalenderjaren, zodat d(1) (uitdager 0,001 per dag boven de kampioen) ja is.
+    const d = ['2019-12-31', '2020-01-01', '2021-01-01'];
+    const a = B.beoordeel(invoer({ datums: d, d2: { coins: ['X'], uitdager: [1, 2, 2], kampioen: [1, 1, 1] } })).eisen.d;
+    const b = B.beoordeel(invoer({ datums: d, d2: { coins: ['X'], uitdager: [1, 1, 1], kampioen: [1, 1, 1] } })).eisen.d;
+    return [a.ja && (a.d1 as number) > 0 && bijna(a.d2 as number, LN2 / 2) && !b.ja && b.d2 === 0 && (b.d1 as number) > 0, { a, b }];
+  });
+
+  // d(2): de keuze van de 3 coins. Kosten 0,015. Elke positie: stuks x prijs x 0,985 - bedrag.
+  const pos = (coin: string, stuks: number, uitPrijs: number, bedrag: number, o: Partial<PositieUit> = {}): PositieUit => ({ id: 1, coin, herkomst: 'mandje', deel: 1, delen: 1, bedrag, stuks,
+    signaalDatum: dag(0), inDatum: dag(1), instap: 1, uitDatum: dag(2), uitPrijs, uitReden: 'uitstap', af: true, delisting: false, open: false, laatste: uitPrijs, ...o });
+  // A: 1 x 100 x 0,985 - 90 = 8,5. Z en a en B: 1 x 10 x 0,985 - 6,85 = 3 (gelijk). Tekencode: 'B' < 'Z'
+  // < 'a', dus A, B, Z. X#1 en X#2 samen: 2 x (1 x 10 x 0,985 - 7,85) = 4: X komt vóór B.
+  t('eis d(2): rangschikking op bijdrage in geld, gelijkspel op tekencode, SYM#k samen', () => {
+    const ps = [pos('A', 1, 100, 90), pos('Z', 1, 10, 6.85), pos('a', 1, 10, 6.85), pos('B', 1, 10, 6.85)];
+    const k1 = B.kiesDrie(ps, KOSTEN, false).coins;
+    const k2 = B.kiesDrie([...ps, pos('X#1', 1, 10, 7.85), pos('X#2', 1, 10, 7.85)], KOSTEN, false).coins;
+    const bij = B.bijdragePerCoin(ps, KOSTEN);
+    return [k1.join() === 'A,B,Z' && k2.join() === 'A,X,B' && bijna(bij.get('A')!, 8.5) && bijna(bij.get('Z')!, 3), { k1, k2, bij: [...bij] }];
+  });
+  // Een positie die op de laatste dag nog liep (af false) telt tegen haar uitprijs, het slot van die dag:
+  // Q op 2 -> 1 x 2 x 0,985 - 1 = 0,97. Deelposities: R in twee delen van elk bedrag 0,5 en 0,5 stuks
+  // op 3: 2 x (0,5 x 3 x 0,985 - 0,5) = 1,955. T: 1 x 0,5 x 0,985 - 1 = -0,5075 (negatief telt ook).
+  t('eis d(2): een lopende positie telt tegen het slot van de laatste dag, deelposities tellen op, ook negatieve coins tellen', () => {
+    const ps = [pos('Q', 1, 2, 1, { af: false, laatste: 2 }), pos('R', 0.5, 3, 0.5, { deel: 1, delen: 2 }), pos('R', 0.5, 3, 0.5, { deel: 2, delen: 2 }),
+      pos('T', 1, 0.5, 1)];
+    const k = B.kiesDrie(ps, KOSTEN, false), bij = B.bijdragePerCoin(ps, KOSTEN);
+    return [k.coins.join() === 'R,Q,T' && bijna(bij.get('Q')!, 0.97) && bijna(bij.get('R')!, 1.955) && bijna(bij.get('T')!, -0.5075), { k, bij: [...bij] }];
+  });
+  t('eis d(2): minder dan 3 coins betekent al die coins', () => {
+    const k = B.kiesDrie([pos('A', 1, 2, 1), pos('B', 1, 3, 1)], KOSTEN, false).coins;
+    const l = B.kiesDrie([], KOSTEN, false).coins;
+    return [k.join() === 'B,A' && l.length === 0, { k, l }];
+  });
+  // Met een vaste kern: BTC (de grootste) valt buiten de keuze, ook BTC van het mandje; zonder kern niet.
+  t('eis d(2): met een vaste BTC-kern blijft BTC buiten de keuze (kern en mandje), zonder kern niet', () => {
+    const ps = [pos('BTC', 1, 100, 1, { herkomst: 'kern' }), pos('BTC', 1, 50, 1), pos('C', 1, 3, 1), pos('D', 1, 2, 1)];
+    const met = B.kiesDrie(ps, KOSTEN, true).coins, zonder = B.kiesDrie(ps, KOSTEN, false).coins;
+    return [met.join() === 'C,D' && zonder.join() === 'BTC,C,D', { met, zonder }];
+  });
+  // De herrun van d(2) in de simulator. BTC en Q vlak op 100, kern op BTC (0,5), 2 plekken. Met kern zijn
+  // de 3 coins gekozen zonder BTC (hier Q): kern en mandje kopen BTC, Q niet. Zonder kern zit BTC bij de
+  // 3: geen BTC-positie meer, wel... niets anders dan Q, dat ook uit is: geen enkele positie.
+  t('eis d(2) herrun: met een kern blijft BTC staan (kern en mandje kopen BTC), zonder kern wordt BTC uitgesloten', () => {
+    const basis: Strategie = { naam: 'toets', instap: { naam: 'poort', kiest: b => b.poort }, uitstap: { naam: 'vast', soort: 'doel', doelR: 1000, maxDagen: 365 }, plekken: 2, rang: 'rustig', kosten: 0, reparatie: true };
+    const cs = [synth('BTC', vlak(4), { atr: 1 }), synth('Q', vlak(4), { atr: 2 })];
+    const ps = [pos('BTC', 1, 100, 1, { herkomst: 'kern' }), pos('Q', 1, 3, 1)];
+    const met = new Set(B.kiesDrie(ps, KOSTEN, true).coins), zonder = new Set(B.kiesDrie(ps, KOSTEN, false).coins);
+    const kern = { kern: { sym: 'BTC', deel: 0.5, aan: () => true } };
+    const a = simuleer(cs, basis, ds(4), { haken: kern, uitgesloten: met }), b = simuleer(cs, basis, ds(4), { haken: kern, uitgesloten: zonder });
+    const ok = !met.has('BTC') && met.has('Q') && zonder.has('BTC') && a.posities.some(p => p.coin === 'BTC' && p.herkomst === 'kern') && a.posities.some(p => p.coin === 'BTC' && p.herkomst === 'mandje') &&
+      !a.posities.some(p => p.coin === 'Q') && b.posities.length === 0;
+    return [ok, { met: [...met], zonder: [...zonder], a: a.posities, b: b.posities }];
+  });
+  // e: kampioen 1, 0,5, 1 (-50%), BTC 1, 0,4, 0,4 (-60%): grens max(-55%, -60%) = -55%. Uitdager -54%
+  // ja, -56% nee. Kampioen -70%, BTC -60%: grens -60%; uitdager -65% nee (ook al is hij binnen 5
+  // procentpunt van de kampioen).
+  t('eis e: terugval >= max(kampioen - 5 procentpunt, BTC houden)', () => {
+    const r = (u: number[], k: number[], b: number[]) => B.beoordeel(invoer({ datums: ds(3), uitdager: u, kampioen: k, btcHouden: b })).eisen.e;
+    const a = r([1, 0.46, 1.2], [1, 0.5, 1], [1, 0.4, 0.4]), b = r([1, 0.44, 1.2], [1, 0.5, 1], [1, 0.4, 0.4]), c = r([1, 0.35, 1.2], [1, 0.3, 1], [1, 0.4, 0.4]);
+    return [a.ja && !b.ja && !c.ja && bijna(a.grens as number, -0.55) && bijna(c.grens as number, -0.6) && bijna(B.terugval([2, 1, 3, 1.5]), -0.5), { a, b, c }];
+  });
+  // f: één instelling x (10, buren 7 en 14). Kampioen vlak, dus hoofdgetal = gemiddelde g = ln r bij
+  // een vermogen 1, r, r^2. Midden r 1,02 (0,0198); buren 1,015 en 1,011 (laagste 0,01094 >= 0,0099):
+  // ja. Een buur 1,009 (0,00896 < 0,0099): nee. Een buur 0,999 (< 0): nee. Geen instellingen: ja.
+  t('eis f: elke buur > 0 en de laagste minstens de helft van het midden; zonder instellingen waar', () => {
+    const geo = (r: number) => [1, r, r * r];
+    const ins: Instelling[] = [{ naam: 'x', midden: 10, buren: [7, 14] }];
+    const r = (b0: number, b1: number) => B.beoordeel(invoer({ datums: ds(3), uitdager: geo(1.02), instellingen: ins,
+      buren: [{ naam: 'x', welke: 0, waarde: 7, vermogen: geo(b0) }, { naam: 'x', welke: 1, waarde: 14, vermogen: geo(b1) }] })).eisen.f;
+    const a = r(1.015, 1.011), b = r(1.015, 1.009), c = r(0.999, 1.03), d = B.beoordeel(invoer({ datums: ds(3) })).eisen.f;
+    return [a.ja && !b.ja && !c.ja && d.ja && d.geenInstellingen === true && bijna(a.getal, Math.log(1.011)), { a, b, c, d }];
+  });
+  t('eis g: minstens 100 trades', () => {
+    const r = (n: number) => B.beoordeel(invoer({ datums: ds(3), trades: n })).eisen.g.ja;
+    return [!r(99) && r(100)];
+  });
+  t('eis h en i: alleen het teken (0 is nee)', () => {
+    const k = [1, 1, 1], u = [1, 1.01, 1.02];
+    const a = B.beoordeel(invoer({ datums: ds(3), holdout: { uitdager: k, kampioen: k }, delisting: { uitdager: u, kampioen: k } }));
+    const b = B.beoordeel(invoer({ datums: ds(3), holdout: { uitdager: u, kampioen: k }, delisting: { uitdager: [1, 0.99, 0.99], kampioen: k } }));
+    return [!a.eisen.h.ja && a.eisen.i.ja && b.eisen.h.ja && !b.eisen.i.ja, { a: a.eisen, b: b.eisen }];
+  });
+  // Het hoofdgetal over 1 jan 2020 t/m de einddatum: uitdager 1, 2, 2 op 30 en 31 dec 2019 en 1 jan
+  // 2020: d = ln2, 0. Hoofdgetal ln2 / 2, vanaf 2020 alleen de 0.
+  t('hoofdgetal over 1 jan 2020 t/m de einddatum', () => {
+    const a = B.beoordeel(invoer({ datums: ['2019-12-30', '2019-12-31', '2020-01-01'], uitdager: [1, 2, 2] }));
+    return [bijna(a.hoofdgetal, LN2 / 2) && a.hoofdgetal2020 === 0, a];
+  });
+  t('uitkomst: verworpen, kandidaat, bewezen en gemeten zoals de tabel in paragraaf 5', () => {
+    const ja = { ja: true, getal: 0 }, nee = { ja: false, getal: 0 };
+    const alle = (x: Partial<Record<Eis, B.EisUitslag>> = {}) => ({ a: ja, b: ja, c: ja, d: ja, e: ja, f: ja, g: ja, h: ja, i: ja, ...x }) as Record<Eis, B.EisUitslag>;
+    const u = [B.uitkomstVan(alle(), 1e-4, 48, 41).uitkomst, B.uitkomstVan(alle(), 1e-4, 49, 41).uitkomst, B.uitkomstVan(alle(), 1e-4, 1000, 41).uitkomst,
+      B.uitkomstVan(alle(), 0, 0, 41).uitkomst, B.uitkomstVan(alle({ h: nee }), 1e-4, 0, 41).uitkomst];
+    const c1 = B.uitkomstVan(alle(), 0, 0, 41, { vraag: 'q' }), c2 = B.uitkomstVan(alle(), -1e-4, 20000, 41, { vraag: 'q' }), c3 = B.uitkomstVan(alle(), 1e-4, 0, 41, { vraag: 'q' });
+    return [u.join() === 'bewezen,kandidaat,verworpen,verworpen,verworpen' && c1.uitkomst === 'gemeten' && c1.controleAntwoord === 'ja, rustig is gewoon groot' &&
+      c2.controleAntwoord === 'nee' && c3.uitkomst === 'gemeten', { u, c1, c2, c3 }];
+  });
+  t('afronding van eis f: halven omhoog, percentages op een heel procent; buren van paragraaf 7 kloppen', () => {
+    const ins: Instelling[] = [{ naam: 'deel', midden: 0.6, buren: [0.42, 0.84], procent: true }, { naam: 'marge', midden: 3, buren: [2, 4] },
+      { naam: 'gem', midden: [50, 100, 200], buren: [[35, 70, 140], [70, 140, 280]] }, { naam: 'tm', midden: 2, buren: [1, 3] }, { naam: 'band', midden: 0.4, buren: [0.28, 0.56], procent: true },
+      { naam: 'n', midden: 5, buren: [4, 7] }, { naam: 'grens', midden: 0.35, buren: [0.25, 0.49], procent: true }, { naam: 'rem', midden: 0.25, buren: [0.18, 0.35], procent: true },
+      { naam: 'dagen', midden: [20, 50, 100], buren: [[14, 35, 70], [28, 70, 140]] }, { naam: 'omzet', midden: 90, buren: [63, 126] }];
+    const h: Hypothese = { id: 'H97', baan: 'selectie', zin: 'toets', instellingen: ins, regel: () => ({}), K: 41 };
+    const w = B.burenWaarschuwingen(h), fout = B.burenWaarschuwingen({ ...h, instellingen: [{ naam: 'x', midden: 3, buren: [2, 5] }] });
+    return [B.rondAf(2.5) === 3 && B.rondAf(3.5) === 4 && B.rondAf(2.4999) === 2 && B.rondAf(0.245, true) === 0.25 && B.rondAf(0.7 * 0.35, true) === 0.25 && w.length === 0 && fout.length === 1, { w, fout }];
+  });
+
+  // --- de variantcontrole ---
+  const insOuder: Instelling[] = [{ naam: 'marge', midden: 3, buren: [2, 4] }, { naam: 'gemiddelden', midden: [50, 100, 200], buren: [[35, 70, 140], [70, 140, 280]] }, { naam: 'tenminste', midden: 2, buren: [1, 3] }];
+  const ouder: Hypothese = { id: 'H2', baan: 'poort', zin: 'ouder', instellingen: insOuder, regel: () => ({}), K: 42 };
+  const eisJa = { ja: true, getal: 0 };
+  const ouderUitslag = (o: Partial<B.Beoordeling> = {}): B.UitslagBestand => ({ id: 'H2', baan: 'poort', zin: 'ouder', K: 42, instellingen: insOuder,
+    beoordeling: { hoofdgetal: -1e-4, hoofdgetal2020: -1e-4, K: 42, uitkomst: 'verworpen', eisen: { a: eisJa, b: { ja: false, getal: -1 }, c: eisJa, d: eisJa, e: eisJa, f: eisJa, g: eisJa, h: eisJa, i: eisJa }, ...o } });
+  const vervang = (naam: string, i: Instelling) => insOuder.map(x => (x.naam === naam ? i : x));
+  const goed: Hypothese = { id: 'H2v', baan: 'poort', zin: 'variant', regel: () => ({}), K: 43,
+    instellingen: vervang('gemiddelden', { naam: 'gemiddelden', midden: [60, 120, 240], buren: [[42, 84, 168], [84, 168, 336]] }),
+    variant: { variantVan: 'H2', wijziging: { soort: 'instelling', onderdeel: 'gemiddelden', was: [50, 100, 200], wordt: [60, 120, 240] }, faaleis: 'b', faalzin: 'de bear-som moet omhoog',
+      aftekening: { voorwaarde1: true, voorwaarde2: true, voorwaarde3: true } } };
+  const metVariant = (h: Hypothese, v: Partial<VariantDef>): Hypothese => ({ ...h, variant: { ...h.variant!, ...v } });
+  // null = "bestaat niet" (undefined zou de standaardwaarde nemen).
+  const vc = (h: Hypothese, o: Hypothese | null = ouder, ou: B.UitslagBestand | null = ouderUitslag(), stand?: B.VastGetalStand) => () => B.controleerVariant(h, o ?? undefined, ou ?? undefined, stand);
+  t('variantcontrole: een geldige variant (rijtje tussen gemeten waarden) gaat door; de schakelaar staat standaard op met-buren', () => [!gooit(vc(goed), '') && B.VAST_GETAL_IN_VARIANT === 'met-buren']);
+  const weiger: [string, () => unknown, string][] = [
+    ['de ouder staat in geen baanbestand', vc(goed, null), 'in geen baanbestand'],
+    ['de ouder heeft geen uitslagbestand', vc(goed, ouder, null), 'geen uitslagbestand'],
+    ['de ouder is niet verworpen (kandidaat)', vc(goed, ouder, ouderUitslag({ uitkomst: 'kandidaat' })), 'niet verworpen'],
+    ['de ouder is een controle (gemeten)', vc(goed, ouder, ouderUitslag({ uitkomst: 'gemeten' })), 'niet verworpen'],
+    ['de genoemde faaleis staat bij de ouder als ja', vc(metVariant(goed, { faaleis: 'c' })), 'als ja'],
+    ['geen zin over het gemeten getal', vc(metVariant(goed, { faalzin: ' ' })), 'zin over'],
+    ['een nieuwe instelling', vc({ ...goed, instellingen: [...goed.instellingen, { naam: 'extra', midden: 5, buren: [4, 7] }] }), 'nieuwe instelling'],
+    ['een instelling van de ouder ontbreekt', vc({ ...goed, instellingen: goed.instellingen.filter(i => i.naam !== 'tenminste') }), 'ontbreekt'],
+    ['twee instellingen gewijzigd', vc({ ...goed, instellingen: goed.instellingen.map(i => (i.naam === 'marge' ? { ...i, midden: 5, buren: [4, 7] as [Waarde, Waarde] } : i)) }), 'wijkt af'],
+    ['nieuw midden na afronding gelijk aan een gemeten buur (3,6 -> 4)', vc({ ...goed, instellingen: vervang('marge', { naam: 'marge', midden: 3.6, buren: [3, 5] }),
+      variant: { ...goed.variant!, wijziging: { soort: 'instelling', onderdeel: 'marge', was: 3, wordt: 3.6 } } }), 'al gemeten'],
+    ['nieuw midden na afronding gelijk aan het gemeten midden (2,5 -> 3)', vc({ ...goed, instellingen: vervang('marge', { naam: 'marge', midden: 2.5, buren: [2, 4] }),
+      variant: { ...goed.variant!, wijziging: { soort: 'instelling', onderdeel: 'marge', was: 3, wordt: 2.5 } } }), 'al gemeten'],
+    ['rijtje element voor element gelijk aan een gemeten buur na afronding (35,4 70 140)', vc({ ...goed, instellingen: vervang('gemiddelden', { naam: 'gemiddelden', midden: [35.4, 70, 140], buren: [[25, 49, 98], [50, 98, 196]] }),
+      variant: { ...goed.variant!, wijziging: { soort: 'instelling', onderdeel: 'gemiddelden', was: [50, 100, 200], wordt: [35.4, 70, 140] } } }), 'al gemeten'],
+    ['"was" is niet het midden van de ouder', vc(metVariant(goed, { wijziging: { soort: 'instelling', onderdeel: 'gemiddelden', was: [50, 100, 201], wordt: [60, 120, 240] } })), '"was"'],
+    ['niet alle drie de voorwaarden afgetekend', vc(metVariant(goed, { aftekening: { voorwaarde1: true, voorwaarde2: false, voorwaarde3: true } })), 'afgetekend'],
+    ['een variant van een variant', vc({ ...goed, id: 'H2vv', variant: { ...goed.variant!, variantVan: 'H2v' } }, { ...goed }, ouderUitslag()), 'zelf een variant'],
+    ['het id is niet het id van de ouder met een v', vc({ ...goed, id: 'H3v' }), "met een 'v'"],
+    ['de ouder hoort bij een andere baan', vc({ ...goed, baan: 'uitstap' }), 'baan'],
+    ['een regelonderdeel met een gewijzigde instelling', vc({ ...goed, variant: { ...goed.variant!, wijziging: { soort: 'regelonderdeel', onderdeel: 'BTC-voorwaarde', was: 'EMA50', wordt: 'EMA100' } } }), 'wijkt af'],
+    ['een vast getal bij de stand verboden', vc({ ...goed, instellingen: insOuder, variant: { ...goed.variant!, wijziging: { soort: 'vast getal', onderdeel: 'ema200', was: 200, wordt: 150 } } }, ouder, ouderUitslag(), 'verboden'), 'verboden'],
+    ['een vast getal zonder buren bij de stand met-buren', vc({ ...goed, instellingen: insOuder, variant: { ...goed.variant!, wijziging: { soort: 'vast getal', onderdeel: 'ema200', was: 200, wordt: 150 } } }), 'met-buren'],
+    ['een vast getal met verkeerde buren bij de stand met-buren', vc({ ...goed, instellingen: [...insOuder, { naam: 'ema200', midden: 150, buren: [100, 200] }], variant: { ...goed.variant!, wijziging: { soort: 'vast getal', onderdeel: 'ema200', was: 200, wordt: 150 } } }), 'eis f rekent'],
+    ['een vast getal met buren bij de stand zonder-buren', vc({ ...goed, instellingen: [...insOuder, { naam: 'ema200', midden: 150, buren: [105, 210] }], variant: { ...goed.variant!, wijziging: { soort: 'vast getal', onderdeel: 'ema200', was: 200, wordt: 150 } } }, ouder, ouderUitslag(), 'zonder-buren'), 'geen buren'],
+  ];
+  for (const [naam, f, deel] of weiger) t(`variantcontrole weigert: ${naam}`, () => [gooit(f, deel), (() => { try { f(); return 'geen fout'; } catch (e) { return e instanceof Error ? e.message : e; } })()]);
+  t('variantcontrole laat door: rijtje 36 70 140, regelonderdeel, vast getal met buren (met-buren) en zonder buren (zonder-buren)', () => {
+    const vast = { ...goed.variant!, wijziging: { soort: 'vast getal' as const, onderdeel: 'ema200', was: 200, wordt: 150 } };
+    const a = gooit(vc({ ...goed, instellingen: vervang('gemiddelden', { naam: 'gemiddelden', midden: [36, 70, 140], buren: [[25, 49, 98], [50, 98, 196]] }),
+      variant: { ...goed.variant!, wijziging: { soort: 'instelling', onderdeel: 'gemiddelden', was: [50, 100, 200], wordt: [36, 70, 140] } } }), '');
+    const b = gooit(vc({ ...goed, instellingen: insOuder, variant: { ...goed.variant!, wijziging: { soort: 'regelonderdeel', onderdeel: 'BTC-voorwaarde', was: 'EMA50', wordt: 'EMA100' } } }), '');
+    const c = gooit(vc({ ...goed, instellingen: [...insOuder, { naam: 'ema200', midden: 150, buren: [105, 210] }], variant: vast }), '');
+    const d = gooit(vc({ ...goed, instellingen: insOuder, variant: vast }, ouder, ouderUitslag(), 'zonder-buren'), '');
+    return [!a && !b && !c && !d, { a, b, c, d }];
+  });
+
+    // regel(w) wordt voor elke simulatie opnieuw aangeroepen: een proefregel met eigen toestand in de
+  // bedraghaak (een teller die alleen bij de eerste aanroep van een run het volle bedrag geeft) geeft dan
+  // in elke run dezelfde uitkomst; liep de toestand over, dan zou de tweede run anders zijn.
+  t('regel(w) wordt per simulatie opnieuw aangeroepen: toestand loopt niet over naar de volgende run', () => {
+    let aanroepen = 0;
+    const h: Hypothese = { id: 'H96', baan: 'selectie', zin: 'toets', instellingen: [], K: 41,
+      regel: () => { aanroepen++; let n = 0; return { bedrag: bl => (n++ === 0 ? bl.vermogen()[bl.dag - 1] / 2 : 0) }; } };
+    const cs = [synth('A', vlak(4), { atr: 1 }), synth('B', vlak(4), { atr: 2 })];
+    const nep = { set57: cs, set148: cs, holdout: cs, btc: cs[0], datums: ds(4), markt: { btc: cs[0], btc50: () => true, breedteStijgt: () => true } } as Sets;
+    const u = uitdagerVan(h, nep);
+    const voor = aanroepen;
+    const a = u.draai({ set: 'hoofd' }), b = u.draai({ set: 'hoofd' }), c = u.draai({ set: 'holdout', uitgesloten: new Set(['Z']) });
+    const zelfde = (x: SimUitkomst) => x.trades === 1 && x.posities[0].coin === 'A' && bijna(x.posities[0].bedrag, 0.5);
+    return [zelfde(a) && zelfde(b) && zelfde(c) && aanroepen - voor === 3, { aanroepen, a: a.posities, b: b.posities }];
+  });
+
+  // --- de afscherming van baanbestanden ---
+  t('baanbestanden: de drie echte baanbestanden gaan door de importcontrole', () => {
+    const fouten = BANEN.flatMap(b => controleerBaanBron(readFileSync(join(HIER, `baan-${b}.ts`), 'utf8')).map(f => `${b}: ${f}`));
+    return [fouten.length === 0, fouten];
+  });
+  const bronnen: [string, string, boolean][] = [
+    ['import type uit ./loop', "import type { Hypothese, Haken } from './loop';\nexport type { Hypothese } from './loop';", true],
+    ['toegestane hulpfunctie coinVan uit ./loop', "import { coinVan } from './loop';", true],
+    ['laadHarnas uit ./loop', "import { laadHarnas } from './loop';", false],
+    ['meting-kansen', "import { btcBoven200 } from '../meting-kansen';", false],
+    ['node:fs', "import { readFileSync } from 'node:fs';", false],
+    ['een ander baanbestand', "import type { Hypothese } from './baan-poort';", false],
+    ['dynamische import', "const x = await import('../meting-algoritme');", false],
+    ['require', "const fs = require('fs');", false],
+    ['import zonder from', "import './loop';", false],
+    ['export * uit ./loop', "export * from './loop';", false],
+    ['process', 'const e = process.env;', false],
+    ['globalThis', 'const g = globalThis;', false],
+  ];
+  for (const [naam, bron, mag] of bronnen) t(`baanbestanden: ${naam} ${mag ? 'mag' : 'wordt geweigerd'}`, () => { const f = controleerBaanBron(bron); return [mag ? f.length === 0 : f.length > 0, f]; });
+
+  // --- de contractcontrole van bevries ---
+  t('bevries weigert bij het huidige contract (10a en 14 nog open) en niet bij een ingevulde versie', () => {
+    const tekst = readFileSync(CONTRACT, 'utf8');
+    const nu = contractOpen(tekst);
+    const ingevuld = contractOpen(tekst.replace(/\(OPEN[^)]*\)/g, '(BESLOTEN)').replace(/OPEN/g, 'INGEVULD').replace(/Nog niet ingevuld/g, 'Ingevuld'));
+    return [nu.length === 2 && ingevuld.length === 0, { nu, ingevuld }];
+  });
+  return uit;
+}
+
 // De controles op echte data: alleen de kampioen, Nu en de ijklijnen (die zijn al bekeken).
 function echteToetsen(print: (s: string) => void): Controle[] {
   const { ma, mk } = H();
@@ -1044,6 +1765,47 @@ function echteToetsen(print: (s: string) => void): Controle[] {
   }
   print('\nEindcijfers (1,5% per kant, reparatie aan; al bekeken, geen hypothese):');
   for (const r of regels) print(`  ${r}`);
+
+  // De zelfcontroles van de beoordelaar (a tot en met d). Alleen de kampioen, Nu en kunstmatige reeksen.
+  const reeksen = berekenReeksen(sets);
+  const kamp: KampReeksen = { hoofd: reeksen.kampioenHoofd, holdout: reeksen.kampioenHoldout, delisting: reeksen.kampioenHoofdDelisting, btcHouden: reeksen.btcHouden };
+  {
+    const pf = ma.portefeuille(sets.set148, kampioen(), sets.datums), u = ma.uitslag(pf);
+    const kp = simuleer(sets.set148, kampioen(), sets.datums, { markt: sets.markt }).posities, np = simuleer(sets.set148, nu(), sets.datums, { markt: sets.markt }).posities;
+    const lopend = [...kp, ...np].filter(p => !p.af && p.uitDatum === EINDDATUM);
+    uit.push({ naam: `terugval in beoordeel.ts gelijk aan uitslag() (Object.is), en geen positie staat na de laatste dag nog open (${kp.length + np.length} posities van kampioen en Nu, ${lopend.length} lopend tegen het slot van de einddatum)`,
+      ok: Object.is(B.terugval(kamp.hoofd), u.dd) && [...kp, ...np].every(p => !p.open) && lopend.every(p => Object.is(p.uitPrijs, p.laatste)) });
+  }
+  // (a) De kampioen tegen zichzelf.
+  {
+    const d = B.verschil(kamp.hoofd, kamp.hoofd), hg = B.hoofdgetal(kamp.hoofd, kamp.hoofd), aantal = bootstrapAantal(d);
+    print(`\n(a) kampioen tegen zichzelf: hoofdgetal ${hg}, aantal ${aantal} van 20000, a-K (K = 41) ${hg > 0 && B.aK(aantal, 41) ? 'ja' : 'nee'}, a-0,05 ${hg > 0 && B.a005(aantal) ? 'ja' : 'nee'}`);
+    uit.push({ naam: `(a) de kampioen tegen zichzelf: hoofdgetal precies 0 (${hg}) en eis a valt af (aantal ${aantal})`, ok: hg === 0 && Object.is(hg, 0) && !(hg > 0 && B.aK(aantal, 41)) && aantal === 20000 });
+  }
+  // (b) Nu als uitdager, volledige beoordeling a tot en met i.
+  {
+    const t0 = Date.now();
+    const { beoordeling: b, drie } = beoordeelUitdager(proefUitdager('nu', sets), kamp, sets, 41, undefined, () => undefined);
+    const sec = (Date.now() - t0) / 1000;
+    print(`\n(b) Nu als uitdager tegen de kampioen, K = 41 (volledige beoordeling in ${sec.toFixed(1)} s; Nu heeft geen getalsinstellingen, dus geen buren):`);
+    for (const r of B.beschrijf(b)) print(`  ${r}`);
+    print(`  d(2): de 3 coins met de grootste bijdrage van Nu: ${drie.map(([c, v]) => `${c} ${v.toFixed(3)}`).join(', ')}`);
+    uit.push({ naam: `(b) Nu als uitdager, volledige beoordeling a tot en met i: uitkomst ${b.uitkomst}`, ok: b.uitkomst === 'verworpen' });
+  }
+  // (c) De kampioen plus een vaste dagelijkse opslag haalt eis a, ook a-K bij K = 41.
+  {
+    const op = kamp.hoofd.map((v, t) => v * Math.exp(OPSLAG * t));
+    const hg = B.hoofdgetal(op, kamp.hoofd), aantal = bootstrapAantal(B.verschil(op, kamp.hoofd));
+    print(`\n(c) kampioen plus ${OPSLAG} per dag: hoofdgetal ${hg}, aantal ${aantal}, p ${B.pTekst(aantal)}`);
+    uit.push({ naam: `(c) kampioen plus ${OPSLAG} per dag haalt eis a: hoofdgetal > 0, a-K bij K = 41 en a-0,05 (aantal ${aantal})`, ok: hg > 0 && B.aK(aantal, 41) && B.a005(aantal) });
+  }
+  // (d) De blokbootstrap twee keer op dezelfde reeks.
+  {
+    const d = B.verschil(reeksen.nuHoofd, kamp.hoofd);
+    const a1 = bootstrapAantal(d), a2 = bootstrapAantal(d);
+    print(`\n(d) blokbootstrap twee keer op het verschil Nu min kampioen: ${a1} en ${a2}`);
+    uit.push({ naam: `(d) de blokbootstrap geeft twee keer exact hetzelfde aantal (${a1} en ${a2})`, ok: a1 === a2 });
+  }
   return uit;
 }
 
@@ -1060,6 +1822,7 @@ export async function zelftoets(print = console.log): Promise<boolean> {
   alle.push({ naam: 'zelftoets van meting-algoritme.ts bij het importeren (stil, exitcode niet 1)', ok: process.exitCode !== 1 });
   print('');
   alle.push(...synthetischeToetsen());
+  alle.push(...beoordeelToetsen());
   alle.push(...echteToetsen(print));
   print('');
   for (const c of alle) print(`${c.ok ? 'ja ' : 'nee'}  ${c.naam}${c.extra ? `\n       ${c.extra}` : ''}`);
@@ -1098,6 +1861,24 @@ export const COMMANDOS: Record<string, (args: string[]) => Promise<number>> = {
   },
   async zelftoets() {
     return (await zelftoets()) ? 0 : 1;
+  },
+  // bevries [--proef --uit <map>]: een proefbevriezing slaat de weigering bij een niet-schone werkmap en
+  // een open contract over en moet naar een eigen map.
+  async bevries(args) {
+    const proef = args.includes('--proef'), map = optie(args, '--uit');
+    if (proef && !map) throw new DataFout('Een proefbevriezing vraagt --uit <map> (buiten de repo)');
+    await bevries(map ? join(map, 'bevroren.json') : BEVROREN, proef);
+    return 0;
+  },
+  // run <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag]
+  async run(args) {
+    const [baan, id] = args;
+    if (!baan || !id || baan.startsWith('--') || id.startsWith('--')) throw new DataFout('Gebruik: run <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag]');
+    const k = args.indexOf('--proef-uitdager');
+    const proef = k >= 0 ? args[k + 1] : undefined;
+    if (k >= 0 && proef !== 'nu' && proef !== 'opslag') throw new DataFout('--proef-uitdager is nu of opslag');
+    await run(baan, id, { bevroren: optie(args, '--bevroren') ?? BEVROREN, proef: proef as ProefSoort | undefined });
+    return 0;
   },
 };
 
