@@ -174,6 +174,9 @@ export function handel(coin: Coin, b: Bar, u: Uitstap, kosten: number, minStop: 
     throw new Error(`handel(): reparatie aan, maar ${coin.sym} heeft geen ruw bestand of geen geldige ruwStart (laad via laadSet of coinsUitRuw)`);
   if (opties.reparatie && coin.tot !== undefined && coin.tot < eindDatum)
     throw new Error(`handel(): reparatie aan, maar ${coin.sym} is geladen t/m ${coin.tot}, vóór de einddatum ${eindDatum}`);
+  // Na de einddatum geladen zou een trade over candles na de einddatum laten lopen: `tot` moet de einddatum zijn.
+  if (opties.reparatie && coin.tot !== undefined && coin.tot > eindDatum)
+    throw new Error(`handel(): reparatie aan, maar ${coin.sym} is geladen t/m ${coin.tot}, na de einddatum ${eindDatum}`);
   const { c } = coin;
   const i = b.i;
   const eigen = u.niveaus ? u.niveaus(b, b.instap) : null;
