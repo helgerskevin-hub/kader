@@ -1,6 +1,6 @@
 # Overdracht: de kluis met schone toetsdata
 
-Stand: gestopt op 30 nov 2026 omdat de pc uitgaat. **De ophaalrun is niet afgemaakt**, er is geen `_manifest.json` en `data/kluis/` is niet bruikbaar. Het script (`scripts/haal-kluis.mjs`) staat in deze branch, de data moet op de nieuwe machine opnieuw opgehaald worden.
+Stand: 30 nov 2026, ai-workstation. **De kluis is opgehaald, gecontroleerd en vastgezet** (run 2, manifest `e45cf8d2...`, kopie in `/home/thom/dev/Kader-kluis-data/`). `docs/kluis-data.md` is af. Open: een aparte review en verifier, en de besluiten (c), (d) en (e) voor Thom.
 
 ## De harde regel
 
@@ -53,89 +53,66 @@ De orchestrator vroeg ook om te melden of een bron weigert of te traag is, en om
 
 Voor de overdracht (de orchestrator citeert Thom): "Doe een volledige handover naar een Fable 5.2 sessie op ai-workstation zodat deze pc gewoon uit kan. Was eigenlijk de bedoeling dat het daar op draaide. Dus stop hier. En ga verder op ai-workstation op dezelfde manier". Daarom is "niet pushen" uit de brief vervangen door "wip-commit en push van de branch". Een PR blijft verboden. Dat het ophalen op ai-workstation opnieuw moet gebeuren is een gevolg: `data/` zit in `.gitignore`.
 
-Om (1) en (2) te kunnen leveren staat in het script al een telmodus (alleen tellen, geen prijzen): `node scripts/haal-kluis.mjs --tel` na een volledige run. Die staat nog niet in `docs/kluis-data.md` omdat er nog geen volledige run is.
+Om (1) en (2) te kunnen leveren heeft het script een telmodus (alleen tellen, geen prijzen): `node scripts/haal-kluis.mjs --tel`.
 
 ## Wat er in deze branch staat
 
-- `scripts/haal-kluis.mjs` (versie 2, na de eerste review). Draait beide delen tegelijk, schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json` met een sha256 per bestand. Opties: `--einddatum=JJJJ-MM-DD`, `--uit=<map>`, `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer` (alleen hashes toetsen), `--tel` (alleen tellen).
-- `docs/kluis-data.md`: **concept**, zonder tellingen, zie het document zelf.
+- `scripts/haal-kluis.mjs` versie 4: na de rename-controle en de tweede review (zie hieronder). Schrijft `data/kluis/tijd/<bron>/<COIN>__<paar>.json`, `data/kluis/coin/<bron>/<COIN>__<paar>.json` en `_manifest.json`. Opties: `--einddatum=`, `--uit=` (relatief aan de werkmap), `--holdout=` (pad naar het holdout-verslag), `--overschrijf` (zet een bestaande map opzij, wist niets), `--controleer`, `--tel`.
+- `docs/kluis-data.md`: af, met de tellingen van run 2, de manifest-hash, de coinlijsten, de bijlage met alle bestandshashes en de open besluiten (c), (d) en (e).
 - Dit document.
 
-## Het commando en de duur
+## Stand op 30 nov 2026 (ai-workstation)
 
-```powershell
-node scripts/haal-kluis.mjs --einddatum=2026-11-29
-```
+De kluis is opgehaald, gecontroleerd en vastgezet. Alleen run 2 telt.
 
-Die einddatum moet mee blijven gaan, anders is de kluis niet dezelfde. De einddatum moet een afgesloten dag zijn (vóór vandaag, UTC). De map `data/kluis/` mag niet bestaan of moet leeg zijn (of gebruik `--overschrijf`).
+- Run 2: `node scripts/haal-kluis.mjs --einddatum=2026-11-29 --overschrijf --holdout=/home/thom/dev/Kader-harnas/data/holdout/_verslag.json`, 26,7 minuten, exit 0, 75 bestanden.
+- SHA-256 van `_manifest.json`: `e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01`.
+- Vaste kopie: `/home/thom/dev/Kader-kluis-data/`, byte voor byte gelijk, `--controleer --uit=/home/thom/dev/Kader-kluis-data` geeft "Kluis ongewijzigd: 75 bestanden".
+- Logbestanden in `/home/thom/dev/Kader-kluis-log/`: `run-1.log`, `run-2.log`, `controleer-run-2.txt`, `tel-run-2.txt`, `controleer-kopie.txt`, `kopie-sha256.txt`, `manifest-sha256.txt`, `audit-run-1.txt`, `audit-run-2.txt` en `audit-manifest.mjs` (leest alleen het manifest).
+- Tijdkluis: 24 coins, 48 reeksen, 3011 dagen (2011-08-18 t/m 2019-11-14), 0 dagen met 20 coins (maximaal 13), BTC op 2191 dagen (tot 2017-08-16).
+- Coinkluis: 23 coins, 27 reeksen, 2890 dagen (2019-01-01 t/m 2026-11-29), 722 dagen met 20 coins (vanaf 2024-12-08), geen BTC.
+- Gaten van meer dan 3 dagen 23 en 3, sprongen 41 en 0, mislukte verzoeken 4 (Poloniex, lege antwoorden op nooit gehandelde markten, geen storing).
+- Run 1 (scriptversie 3, manifest `da4ff125...`) staat opzij in `data/kluis.oud-2026-11-30T19-21-29-253Z` in de worktree `/home/thom/dev/Kader-kluis`. Niet gebruiken.
 
-Duur: de afgebroken run haalde het coin-deel tot 1250 van 1451 paren in ruim een half uur (de logregel van 1250 stond om 16:37, de run begon rond 16:07). Hoe lang het tijd-deel nodig heeft is niet tot het einde gemeten: Bitfinex mag maar 30 verzoeken per minuut (2,3 s pauze per paar), de rest is sneller. Reken op 45 tot 60 minuten voor alles. Draai het in de achtergrond en lees het logbestand.
+## Rename-controle van `BINANCE_NAMEN` (vóór run 1)
 
-Daarna: `node scripts/haal-kluis.mjs --controleer` en `node scripts/haal-kluis.mjs --tel`, en leg de sha256 van `_manifest.json` (die het script aan het eind print) vast in `docs/kluis-data.md`.
+Bron: de klines-endpoint van `data-api.binance.vision`, die ook gedelistte paren levert. Per kandidaat-naam is één verzoek gedaan (`symbol=<naam>USDT`, `interval=1d`, `startTime` 2017-01-01, `limit=1`). Toegevoegd, met de eerste USDT-candle: NPXS 2019-08-13 / PUNDIX, ERD 2019-07-04 / EGLD, STORM 2019-08-27 / STMX, GXS 2020-05-13 / GXC, TOMO 2019-08-24 / VIC, KEEP 2021-06-17 en NU 2021-06-04 / T, EOS 2018-05-28 / A, KLAY 2021-06-24 / KAIA, GAL 2022-05-05 / G, MFT 2019-08-27 / HIFI, EPS 2021-04-02 / EPX, POLY 2021-09-09 / POLYX, STRAT 2020-02-19 / STRAX, DAR 2021-11-04 / D, MC 2021-12-02 / BEAMX, WAXP 2021-08-23 (WAX zelf: nooit), plus GNT/GLM, BQX/VGX en CGLD/CELO als bekende oude namen. Officiële aankondigingen van Binance zijn niet gelezen; de endpoint is de bron.
 
-## Tellingen die er al zijn
+## Reviewbevindingen
 
-Alles hieronder komt van een **afgebroken run** (versie 2 van het script, einddatum 2026-11-29), niet van een volledige. Gebruik het alleen als richting.
+**Eerste review (versie 1 naar 2)**: zie de git-historie van dit document; alles verwerkt in versie 2.
 
-- Coinkluis, instrumentenlijsten: 3302 USDT-paren op OKX, KuCoin en Gate samen. Daarvan 1038 al op Binance volgens exchangeInfo, 2 extra gevonden met de klines-controle (gedelist maar nog wel candles), 0 met onbekende Binance-status, 316 weggefilterd (stablecoin, wrapped, hefboom, bekende ticker), 495 te jong volgens listtijd. Over bleven 1451 paren om te halen.
-- Coinkluis, opgehaald: 1250 van 1451 paren bekeken, **25 voldeden** aan minstens 400 dagcandles en 1 miljoen USDT mediane dagomzet. Het filter is dus streng; reken op een coinkluis van enkele tientallen reeksen (en minder unieke coins, dezelfde coin kan op twee beurzen staan).
-- Tijdkluis: 69 ruwe reeksen van 33 coins verzameld voor de Binance-snede (Poloniex 30 markten met data voor 15 nov 2019, Bitfinex, Bitstamp, Coinbase). Er zijn 51 reeksbestanden geschreven voordat de run stopte. Aantallen per jaar, gaten en sprongen: **niet bekend**, het manifest ontbreekt.
-- Gemeten bij de eerste proef (korte tests, niet de run): Poloniex LTC/BTC begint op 2014-01-18; Poloniex BTC/USDT op 2015-02-19; Bitfinex LTC/USD op 2013-05-19; Bitstamp BTC/USD op 2011-08-18; Coinbase ETH-USD op 2016-05-18. Binance eerste USDT-candle: BCH 2017-11-11 (via de oude naam BCC), BSV 2018-11-16 (BCHSV), LTC 2017-12-13, XMR 2019-03-15, DASH 2019-03-28, IOTA 2018-05-31, XEM 2020-11-24, SC 2020-07-06.
+**Tweede review (versie 2, een aparte code-reviewer, verwerkt in versie 4 vóór run 2)**:
+- H1 A/EOS: verwerkt. `A: ['EOS'], EOS: ['A']` in `BINANCE_NAMEN`, EOS in `ZELFDE_COIN`, `EOS: 'A'` in `TIJD_ALIAS`. A valt in de tijdkluis af (Binance 2018-05-28, minder dan 60 schone dagen).
+- H2 harde toets tegen de gemeten lijsten: verwerkt. Het script leest `STANDAARD_UNIVERSUM` en `KLIMAAT_UNIVERSUM` uit `analyzer.ts`, de paren van `BINANCE_ALIAS` uit `marketData.ts` en de holdout uit `--holdout=`; pad en sha256 staan in `gemetenLijsten` in het manifest. De coinkluis stopt bij een treffer, de tijdkluis zet `in148`, `in57`, `inHoldout` per coin en stopt als zo'n coin "nooit op Binance" zou zijn.
+- M1: verwerkt. `BCHSV: 'BSV'` in `TIJD_ALIAS`; de aliassen worden geprint en staan in `tijd.aliassen`.
+- M2: verwerkt. `ontbrekendeDagenTotaal` en `gatenVan2Tot3Dagen` per reeks. Op de tijdstempels van run 1 gezocht naar een vast patroon op de paginanaad: geen (Coinbase heeft één gat van 2 dagen aan het begin van ETH-USD, Bitfinex de handelsstop van augustus 2016). Geen paginatie aangepast.
+- M3: verwerkt. Elke mislukking is een object met bron, reden en URL, niet ontdubbeld, met een telling per bron. OKX `limit`: de officiële docs zeggen "The maximum is 300. The default is 100", dus 300 blijft; OKX leverde in run 2 9 reeksen.
+- M4: verwerkt. `eersteVensterMislukt` per bron. De 4 mislukkingen van run 1 waren geen storingen: Poloniex gaf HTTP 200 met 0 bytes voor `COOL_USDT`, `TRUMPWIF_USDT`, `TUCKER_USDT` en `GASSOL_USDT` (markten op `PAUSE`, listing in 2099); `res.json()` gooide en de herhaallus noemde het "geen antwoord". Nu meldt het script "leeg antwoord (HTTP 200, 0 bytes)" zonder herhaling.
+- M5: verwerkt. Stablecoin- en wrapped-lijsten aangevuld met alle genoemde namen en nog een aantal; de coinlijst van de coinkluis staat naam voor naam in `docs/kluis-data.md` en is nagelopen.
+- M6: verwerkt. BCHN, BAB, EOS (en de oude namen uit de rename-controle) in `ZELFDE_COIN`.
+- M7: verwerkt. `dagenWeggevallenZonderBtcUsd` per reeks; in run 2 overal 0, want Bitstamp heeft ook op 5 tot 9 januari 2015 een candle. Als gebrek beschreven, geen terugvalbron.
+- L1: verwerkt. `bestanden` en `mislukteVerzoeken` gesorteerd, geen `gemaaktOp` in het manifest (het tijdstip staat in het log).
+- L2: verwerkt. `dubbeleTijdenMetAndereWaarden` (in run 2: 0).
+- L3: verwerkt. `--controleer=false` en dergelijke geven een fout.
+- L4: verwerkt. `--uit` wordt tegen de werkmap opgelost en het absolute pad geprint.
+- L5: verwerkt. Alle bestanden worden eerst verzameld en op botsingen getoetst (ook alleen in hoofdletters verschillend), en pas geschreven als beide delen klaar zijn.
+- L6: verwerkt. De ruwe Bitstamp BTC/USD-lijst houdt zijn vlag; `tijd.btcUsdReferentie` in het manifest.
+- L7: verwerkt. `--tel` geeft een lege telling bij een lege deellijst.
+- L8: verwerkt. De fout uit `catch` komt in de melding, de User-Agent is `Mozilla/5.0 (compatible)` zonder projectnaam, en bij sprongen staat alleen de datum.
 
-Wat dit al zegt: de tijdkluis haalt de 25 coins in 2014 vrijwel zeker niet. Poloniex geeft via de huidige API alleen markten die nu nog bestaan (de oude altcoins van 2014 zoals NXT of MAID ontbreken), en Bitfinex begint in 2013 alleen met BTC en LTC; de andere coins volgen in 2016 of 2017. Hoeveel het er in 2014 echt zijn, moet de volledige run laten zien. Zeg dat eerlijk in `docs/kluis-data.md`.
-
-## Bronnen: gekozen en geschrapt
-
-Tijdkluis, gekozen:
-- **Poloniex** (api-docs.poloniex.com/spot/api/public/market-data): `GET /markets/{symbol}/candles`, `interval=DAY_1`, max 500. Gemeten: met alleen `endTime` komen de laatste 500 candles tot dat moment terug, dus achteruit pagineren. Het eigen BTC-paren-bestand (BTC-genoteerd) is vanaf 2014 de langste bron; BTC-paren worden omgerekend naar USD met **Bitstamp BTC/USD** (Poloniex had pas vanaf feb 2015 een USDT-markt). Dat wijkt af van "dezelfde bron" en moet in het document staan. High en low zijn dan een benadering (zie manifest `afgeleidMethode`).
-- **Bitfinex** (docs.bitfinex.com/reference/rest-public-candles): `/v2/candles/trade:1D:t{PAIR}/hist`, max 10000, 30 verzoeken per minuut. Kolomvolgorde `[MTS, OPEN, CLOSE, HIGH, LOW, VOLUME]`.
-- **Bitstamp** (www.bitstamp.net/api/): `/api/v2/ohlc/{market_symbol}/`, `step=86400`. Gemeten: met `end` komt het laatste blok `limit` terug en doet `start` niets, dus achteruit pagineren. BTC/USD begint 2011-08-18. De lijst bevat ook perpetuals (`btcusd-perp`); die zijn net uitgesloten in het script.
-- **Coinbase Exchange** (docs.cdp.coinbase.com/exchange/reference/exchangerestapi_getproductcandles): `granularity=86400`, max 300, kolommen `[time, low, high, open, close, volume]`.
-
-Tijdkluis en coinkluis, geschrapt:
-- **Kraken**: de docs zeggen dat `OHLC` maximaal de laatste 720 candles geeft en dat oudere data niet op te halen is.
-- **CryptoCompare**: antwoord 401, sleutel verplicht (gemeten). Niet gebruikt.
-- **CoinGecko**: HTTP 401, publieke gebruikers mogen maar 365 dagen terug (gemeten). **CoinPaprika**: HTTP 402, historie vóór het laatste etmaal niet in het gratis plan (gemeten). **Yahoo Finance**: geen officiële documentatie en gaf 400 op 2014. **Gemini**: de gratis candle-endpoint gaf alleen recente data.
-
-Coinkluis, gekozen:
-- **OKX** (okx.com/docs-v5/en, `GET /api/v5/market/history-candles`): `bar=1Dutc` (de gewone `1D` opent op UTC+8, gelezen in de docs), `limit` max 300, `after` pagineert terug, 9 kolommen `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, quotevolume = index 7. Instrumenten via `/api/v5/public/instruments?instType=SPOT`.
-- **KuCoin** (kucoin.com/docs-new, market/get-klines): `type=1day`, max 1500, `startAt`/`endAt` in seconden, kolommen `[time, open, close, high, low, volume, turnover]` (volgorde afgeleid uit het voorbeeld en een live test, niet als tekst in de docs gevonden).
-- **Gate** (gate.com/docs/developers/apiv4 en gateapi-go `SpotApi.md`): `GET /spot/candlesticks`, `interval=1d`, max 1000 punten, `from`/`to` in seconden (niet samen met `limit`), kolommen `[t, quote-volume, close, high, low, open, base-volume, closed]` (volgorde gecontroleerd met een live test).
-- **Bybit** is niet gekozen: drie beurzen volstonden voor de opdracht. Niet gemeten of Bybit extra coins zou geven.
-
-## Reviewbevindingen (eerste review, `oh-my-claudecode:code-reviewer`)
-
-Verwerkt in versie 2 van het script (niet opnieuw gereviewd):
-- Coinkluis keek alleen naar de huidige Binance-lijst; nu krijgt elke kandidaat een klines-controle (die levert ook gedelistte paren) en telt "onbekend" als afwijzing.
-- Een mislukte Binance-controle gold als "nooit gehad"; nu alleen HTTP 400 met code -1121 (symbool bestaat niet) telt als nooit.
-- Hernoemde coins lekten (BCH was ook BCC en BCHABC, BSV was BCHSV): `BINANCE_NAMEN` in het script, vroegste candle onder alle namen.
-- Prefix-tickers als `1000SATS`/`1MBABYDOGE` op Binance tegen `SATS`/`BABYDOGE` bij bronnen: `metVoorvoegsel`.
-- Stille afkapping van de paginatie: foutcodes van OKX en KuCoin worden gecontroleerd, elk mislukt verzoek komt met status en volledige URL in `mislukteVerzoeken`, en een mislukt venster midden in een reeks zet `onvolledigeHistorie` op die reeks.
-- Bestandsnaam-botsing na aliassen: de paarnaam zit nu in de bestandsnaam en `schrijf` stopt bij een dubbele naam.
-- Overschrijfbeveiliging: weigert in elke niet-lege map, `--overschrijf` zet de map opzij in plaats van te wissen, `--deel` is weg.
-- Verworpen rijen, onbevestigde candles en door de Binance-snede weggelaten candles worden geteld; de manifest-hash wordt geprint; argumenten worden strikt gecontroleerd; de einddatum moet een afgesloten dag zijn.
-
-Nog open (niet gedaan):
-- High en low van de BTC-afgeleide reeksen zijn een benadering. De reviewer wilde ze liefst leeg laten; ik heb ze laten staan met een duidelijke vermelding in het manifest (`afgeleidMethode`). Beslis dit voor de eindtoets.
-- De primaire reeks per coin is de vroegste start; een afgeleide reeks kan dus primair zijn boven een echte USD-reeks. Staat in het manifest per coin met de andere reeksen als controle.
-- Overlevingsbias: alle lijsten zijn de huidige lijsten van de beurzen. Het omzetfilter van de coinkluis kijkt over de hele periode, dus ook naar de toekomst van elke reeks.
-- `BINANCE_NAMEN` is met de hand gemaakt en kan onvolledig zijn. Controleer hem tegen de rename-historie van Binance.
-- Ticker-hergebruik: bij Poloniex staat een `A_USDT`-reeks (de huidige ticker `A` is een andere coin dan wat die ticker vroeger was, en in de 148 staat `A` ook). De sprongcontrole vangt alleen prijssprongen. Controleer alle coins in de tijdkluis op hergebruikte of hernoemde tickers voordat iemand de data gebruikt.
-- Een tweede review na de fixes en de verifier-controle (draait het script, controleert het manifest en dat er nergens een rendement berekend wordt) zijn **niet** gedaan.
+**Eigen toevoeging**: RRT (Recovery Right Token van Bitfinex) staat in `TIJD_UITSLUITEN`: geen marktmunt.
 
 ## Wat nog moet gebeuren
 
-1. Volledige run op ai-workstation (commando hierboven), logbestand bewaren.
-2. `--controleer` en `--tel`; de tellingen invullen in `docs/kluis-data.md` (coins per jaar per deel, lengte per deel in dagen, dagen met 20+ coins, dagen waarop BTC data heeft, gaten, sprongen, dubbelingen) en de manifest-hash vastleggen.
-3. In `docs/kluis-data.md` eerlijk opschrijven wat de tijdkluis haalt: de vraag was minstens 25 coins en 2014.
-4. Tweede review (`oh-my-claudecode:code-reviewer`) en een verifier (`oh-my-claudecode:verifier`) apart laten draaien; bevindingen laten verwerken en opnieuw laten toetsen.
-5. Het concept in `docs/kluis-data.md` afmaken (haal het woord "CONCEPT" weg), committen, geen PR zonder opdracht.
+1. Een aparte code-reviewer op de diff van deze branch en een verifier (draait `--controleer` op de vaste kopie, controleert het manifest en dat er nergens een rendement berekend wordt).
+2. Thom beslist de open besluiten (c), (d) en (e) in `docs/kluis-data.md` en paragraaf 14 punt 1 van het contract; daarna kan paragraaf 10a van `docs/algoritme-loop-plan.md` worden ingevuld (dat document is hier niet aangeraakt).
+3. Pushen en een PR alleen op opdracht.
 
 ## Wat niet geverifieerd is
 
-- Er is geen enkele volledige run geweest en dus geen manifest, geen verifier-controle en geen tweede review.
-- De Bitstamp-volume-eenheid (basis of quote) staat niet in de docs die ik las; in de proef was het basisvolume. De kwaliteitscontrole gebruikt het volume alleen om nulvolume-dagen te tellen.
-- De Coinbase-limiet voor publieke verzoeken stond niet in de docs die ik las; de pauze van 250 ms is voorzichtig gekozen. Voor Poloniex en Kraken stond de limiet ook niet in de docs. Er zijn geen 429-fouten gezien.
-- De OKX- en Gate-documentatie is niet via de reguliere pagina-lezer gelezen maar uit de gedownloade pagina's (OKX) en het gateapi-go-bestand (Gate); de Coinbase-`/products`-pagina is alleen op titel gecontroleerd, de velden zijn live gezien.
-- Dat `data/kluis/` bij dezelfde einddatum byte-voor-byte dezelfde bestanden geeft is niet getest. Bronnen kunnen achteraf waarden corrigeren; de hash in het manifest legt de run vast, niet de bron.
-- De klimaatpoort, de bull- en bearfases en de "wat bewijst het"-uitleg staan alleen in concept in `docs/kluis-data.md`.
+- Dat een nieuwe run met dezelfde einddatum byte voor byte dezelfde bestanden geeft. Bronnen kunnen achteraf waarden corrigeren; de vaste kopie en de hash leggen de kluis vast, niet de bron.
+- Of de candles van Bitstamp op 5 tot 9 januari 2015 echte handel bevatten.
+- De Bitstamp-volume-eenheid (basis of quote) en de rate limits van Coinbase en Poloniex staan niet in de docs die gelezen zijn; er is geen 429 gezien.
+- `BINANCE_NAMEN` is getoetst tegen de Binance-endpoint, niet tegen een volledige officiële lijst van hernoemingen. Een ontbrekende naam van een coin buiten de 148, de 57 en de holdout wordt niet automatisch gevangen. Voor de 24 tijdkluis- en 23 coinkluis-coins is de naam met de hand nagelopen.
+- Overlevingsbias en het vooruitkijkende omzetfilter zijn beschreven, niet opgelost.

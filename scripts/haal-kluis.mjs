@@ -25,22 +25,26 @@
 //   node scripts/haal-kluis.mjs --uit=andere/map      schrijft ergens anders heen
 //   node scripts/haal-kluis.mjs --overschrijf         zet een bestaande map eerst opzij (map.oud-<tijdstip>), nooit wissen
 //   node scripts/haal-kluis.mjs --controleer          controleert alleen de hashes tegen _manifest.json
+//   node scripts/haal-kluis.mjs --tel                 telt alleen dagen en coins per deel (geen prijzen)
+//   node scripts/haal-kluis.mjs --holdout=pad/_verslag.json   holdout-verslag (standaard data/holdout/_verslag.json)
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, renameSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
-const TOEGESTAAN = { uit: true, einddatum: true, overschrijf: false, controleer: false, tel: false };   // naam -> heeft een waarde nodig
+const TOEGESTAAN = { uit: true, einddatum: true, holdout: true, overschrijf: false, controleer: false, tel: false };   // naam -> heeft een waarde nodig
 const args = {};
 for (const a of process.argv.slice(2)) {
   const m = a.match(/^--([^=]+)(?:=(.*))?$/);
   if (!m || !(m[1] in TOEGESTAAN)) throw new Error(`Onbekend argument: ${a}. Toegestaan: ${Object.keys(TOEGESTAAN).map(k => '--' + k + (TOEGESTAAN[k] ? '=...' : '')).join(' ')}`);
   if (TOEGESTAAN[m[1]] && !m[2]) throw new Error(`--${m[1]} heeft een waarde nodig, schrijf --${m[1]}=waarde`);
+  if (!TOEGESTAAN[m[1]] && m[2] !== undefined) throw new Error(`--${m[1]} is een vlag en neemt geen waarde, schrijf alleen --${m[1]}`);
   args[m[1]] = m[2] ?? true;
 }
-const UIT = args.uit ? args.uit : join(HIER, '..', 'data', 'kluis');
+// Relatieve paden gelden vanaf de werkmap (waar je het commando typt), niet vanaf scripts/.
+const UIT = resolve(args.uit ? args.uit : join(HIER, '..', 'data', 'kluis'));
 const EINDDATUM = args.einddatum ?? '2026-11-29';
 const eindDatumGeldig = /^\d{4}-\d{2}-\d{2}$/.test(EINDDATUM) && new Date(`${EINDDATUM}T00:00:00Z`).toISOString().slice(0, 10) === EINDDATUM;
 if (!eindDatumGeldig) throw new Error(`Ongeldige einddatum: ${EINDDATUM}`);
@@ -58,7 +62,7 @@ const MIN_CANDLES = 400;
 const MIN_MEDIANE_OMZET = 1_000_000;
 const MIN_TIJD_CANDLES = 60;                                    // schoon stuk korter dan dit wordt niet bewaard
 
-const UA = { 'User-Agent': 'kader-kluis/1.0' };
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible)' };   // neutraal, zonder projectnaam
 const dag = ms => new Date(ms).toISOString().slice(0, 10);
 const jaar = ms => new Date(ms).getUTCFullYear();
 const slaap = ms => new Promise(r => setTimeout(r, ms));
@@ -110,6 +114,7 @@ if (args.tel) {
       if (c.coin === 'BTC') btcDagen = tijden.length;
     }
     const dagenLijst = [...teller.entries()].sort((a, b) => a[0] - b[0]);
+    if (dagenLijst.length === 0) { uit[deelNaam] = { coins: 0, dagenMetMinstensEenCoin: 0 }; continue; }
     const perJaar20 = {};
     for (const [t, n] of dagenLijst) if (n >= 20) perJaar20[jaar(t)] = (perJaar20[jaar(t)] ?? 0) + 1;
     uit[deelNaam] = {
@@ -126,6 +131,44 @@ if (args.tel) {
   process.exit(0);
 }
 
+// ---------- de lijsten die al gemeten zijn (vóór elk netwerkverzoek, zodat een ontbrekend bestand meteen stopt) ----------
+
+// Zoals extractArray in scripts/haal-holdout.mjs: de tickers tussen de haken van een geëxporteerde lijst.
+function leesLijst(src, naam) {
+  const m = src.match(new RegExp(`${naam}[\\s\\S]*?\\[([\\s\\S]*?)\\]\\s*\\)?;`));
+  if (!m) throw new Error(`Kon ${naam} niet vinden`);
+  return [...m[1].matchAll(/'([A-Z0-9]+)'/g)].map(x => x[1]);
+}
+const ANALYZER_PAD = join(HIER, '..', 'app', 'src', 'engine', 'analyzer.ts');
+const MARKETDATA_PAD = join(HIER, '..', 'app', 'src', 'engine', 'marketData.ts');
+const HOLDOUT_PAD = resolve(args.holdout ?? join(HIER, '..', 'data', 'holdout', '_verslag.json'));
+if (!existsSync(HOLDOUT_PAD)) throw new Error(`Holdout-verslag niet gevonden: ${HOLDOUT_PAD}. Geef het pad met --holdout=.../_verslag.json`);
+const analyzerTekst = readFileSync(ANALYZER_PAD, 'utf8');
+const marketDataTekst = readFileSync(MARKETDATA_PAD, 'utf8');
+const holdoutTekst = readFileSync(HOLDOUT_PAD);
+const STANDAARD = new Set(leesLijst(analyzerTekst, 'STANDAARD_UNIVERSUM'));
+const KLIMAAT = new Set(leesLijst(analyzerTekst, 'KLIMAAT_UNIVERSUM'));
+const aliasBlok = marketDataTekst.match(/BINANCE_ALIAS[^=]*=\s*\{([\s\S]*?)\}/);
+if (!aliasBlok) throw new Error('Kon BINANCE_ALIAS niet vinden in marketData.ts');
+const BINANCE_ALIAS_APP = [...aliasBlok[1].matchAll(/([A-Z0-9]+)\s*:\s*'([A-Z0-9]+)'/g)].map(x => [x[1], x[2]]);
+// Doelen én oude namen van BINANCE_ALIAS horen bij de 148: de app haalt MATIC als POL op.
+const IN148 = new Set([...STANDAARD, ...BINANCE_ALIAS_APP.flat()]);
+const holdoutJson = JSON.parse(holdoutTekst);
+if (!Array.isArray(holdoutJson.bewaard)) throw new Error(`Holdout-verslag zonder lijst "bewaard": ${HOLDOUT_PAD}`);
+const HOLDOUT = new Set(holdoutJson.bewaard.map(x => x.coin));
+// Alles wat de holdout ooit bekeek (ook te kort, te dun of leeg): allemaal Binance-USDT-paren.
+const HOLDOUT_ALLES = new Set([...HOLDOUT, ...['teKort', 'teDun', 'leeg'].flatMap(k => holdoutJson[k] ?? [])]);
+const zonderVoorvoegsel = c => c.replace(/^(1000000|1000|1M)(?=[A-Z])/, '');
+const inSet = (set, c) => set.has(c) || [...set].some(x => zonderVoorvoegsel(x) === c);
+const gemetenLijsten = {
+  standaardUniversum: { bron: 'app/src/engine/analyzer.ts', sha256: sha(Buffer.from(analyzerTekst)), aantal: STANDAARD.size },
+  klimaatUniversum: { bron: 'app/src/engine/analyzer.ts', aantal: KLIMAAT.size },
+  binanceAliasApp: { bron: 'app/src/engine/marketData.ts', sha256: sha(Buffer.from(marketDataTekst)), paren: BINANCE_ALIAS_APP.map(([a, b]) => `${a}->${b}`) },
+  holdout: { pad: HOLDOUT_PAD, sha256: sha(holdoutTekst), bewaard: HOLDOUT.size, allesBekeken: HOLDOUT_ALLES.size },
+};
+console.log(`Gemeten lijsten: 148 (${STANDAARD.size}), 57 (${KLIMAAT.size}), BINANCE_ALIAS (${BINANCE_ALIAS_APP.length}), holdout ${HOLDOUT.size} bewaard en ${HOLDOUT_ALLES.size} bekeken uit ${HOLDOUT_PAD}`);
+if (STANDAARD.size !== 148 || KLIMAAT.size !== 57) throw new Error(`Verwacht 148 en 57 coins, gevonden ${STANDAARD.size} en ${KLIMAAT.size}`);
+
 if (existsSync(UIT) && readdirSync(UIT).length > 0) {
   if (!args.overschrijf) {
     console.error(`${UIT} bevat al bestanden. Gebruik --controleer om een kluis te toetsen, of --overschrijf om de map eerst opzij te zetten.`);
@@ -139,8 +182,10 @@ if (existsSync(UIT) && readdirSync(UIT).length > 0) {
 // ---------- netwerk ----------
 
 const volgende = {};      // host -> vroegste tijdstip van de volgende aanroep
-const mislukt = [];       // alles wat niet lukte (status + volledige url), zodat het in het manifest staat
+const mislukt = [];       // alles wat niet lukte: { bron, reden, url }, niet ontdubbeld, zodat het in het manifest staat
+const meldMislukt = (bron, reden, url) => mislukt.push({ bron, reden, url });
 async function haalJson(url, host, pauze, pogingen = 5, ruw = false) {
+  let laatsteFout = '';
   for (let i = 0; i < pogingen; i++) {
     const nu = Date.now();
     const vrij = volgende[host] ?? 0;
@@ -148,24 +193,33 @@ async function haalJson(url, host, pauze, pogingen = 5, ruw = false) {
     if (vrij > nu) await slaap(vrij - nu);
     try {
       const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) });
-      if (res.status === 429 || res.status >= 500) { await slaap(3000 * (i + 1)); continue; }
+      if (res.status === 429 || res.status >= 500) { laatsteFout = `HTTP ${res.status}`; await slaap(3000 * (i + 1)); continue; }
+      const tekst = await res.text();
       if (!res.ok) {
-        if (ruw) return { status: res.status, body: await res.json().catch(() => null) };
-        mislukt.push(`HTTP ${res.status} ${url}`);
+        if (ruw) { let body = null; try { body = JSON.parse(tekst); } catch { /* geen json */ } return { status: res.status, body }; }
+        meldMislukt(host, `HTTP ${res.status}`, url);
         return null;
       }
-      const body = await res.json();
+      // Een leeg antwoord met HTTP 200 is een gewoon antwoord van de bron (Poloniex doet dit voor gepauzeerde markten
+      // die nog nooit gehandeld zijn), geen storing: niet opnieuw proberen, wel melden.
+      if (tekst.trim() === '') {
+        if (ruw) return { status: res.status, body: null };
+        meldMislukt(host, 'leeg antwoord (HTTP 200, 0 bytes)', url);
+        return null;
+      }
+      const body = JSON.parse(tekst);
       return ruw ? { status: res.status, body } : body;
-    } catch {
+    } catch (e) {
+      laatsteFout = `${e?.name ?? 'fout'}: ${e?.message ?? e}`;
       await slaap(1500 * (i + 1));
     }
   }
-  if (!ruw) mislukt.push(`geen antwoord na ${pogingen} pogingen ${url}`);
+  if (!ruw) meldMislukt(host, `geen bruikbaar antwoord na ${pogingen} pogingen (laatste fout: ${laatsteFout})`, url);
   return ruw ? { status: 0, body: null } : null;
 }
 // Antwoorden die met HTTP 200 komen maar een foutcode in de body hebben (OKX, KuCoin).
-const metCode = (res, goed) => {
-  if (res && String(res.code) !== goed) { mislukt.push(`foutcode ${res.code} ${res.msg ?? ''}`); return null; }
+const metCode = (res, goed, bron, url) => {
+  if (res && String(res.code) !== goed) { meldMislukt(bron, `foutcode ${res.code} ${res.msg ?? ''}`.trim(), url); return null; }
   return res;
 };
 const HOST = {
@@ -178,7 +232,15 @@ const HOST = {
   kucoin: { basis: 'https://api.kucoin.com', pauze: 200 },
   gate: { basis: 'https://api.gateio.ws', pauze: 150 },
 };
-const api = (bron, pad) => haalJson(HOST[bron].basis + pad, bron, HOST[bron].pauze);
+// goedeCode: voor bronnen die een foutcode in de body sturen (OKX '0', KuCoin '200000').
+const api = async (bron, pad, goedeCode) => {
+  const url = HOST[bron].basis + pad;
+  const res = await haalJson(url, bron, HOST[bron].pauze);
+  return goedeCode === undefined ? res : metCode(res, goedeCode, bron, url);
+};
+// Mislukt het allereerste venster van een reeks, dan lijkt de reeks leeg. Dat wordt apart geteld per bron.
+const eersteVensterMislukt = [];
+const markeerMislukt = (alle, k, bron, id) => { if (k > 0) alle.onvolledig = true; else eersteVensterMislukt.push({ bron, paar: id }); };
 const num = x => Number(x);
 
 // ---------- filters (docs/algoritme-plan.md paragraaf 2) ----------
@@ -191,6 +253,8 @@ const STABIEL_OF_FIAT = new Set([
   'USDJ', 'USDK', 'EURS', 'EURC', 'EURR', 'USDG', 'USDQ', 'USDX', 'USDM', 'USDL', 'USDR', 'UXD', 'MIM',
   'PAXG', 'XAUT', 'XAUT0', 'KAU', 'KAG', 'DGX', 'XAU', 'XAG', 'GOLD', 'CUSD', 'ALUSD', 'OUSD', 'DOLA',
   'USDN', 'USDV', 'USDY', 'USYC', 'BUIDL', 'USDB', 'USDA', 'USDC.E', 'WUSDC',
+  'USD0', 'AUSD', 'USDTB', 'SUSDE', 'DEUSD', 'USDO', 'FRXUSD', 'USR', 'VAI', 'XSGD', 'TRYB', 'CEUR', 'GYEN',
+  'ZUSD', 'MUSD', 'LISUSD', 'USDF', 'USDH', 'USDZ', 'USDT0', 'USDAI', 'SRUSD', 'EURQ', 'EURCV', 'BRZ', 'XCHF',
 ]);
 // Wrapped, gestakete en overgebrugde afgeleiden. Expliciet, want een ticker-regel vangt te veel of te weinig.
 const WRAPPED = new Set([
@@ -199,6 +263,8 @@ const WRAPPED = new Set([
   'WBNB', 'WAVAX', 'WSOL', 'WMATIC', 'WTRX', 'WXRP', 'WFTM', 'WMNT', 'WAXL', 'WNXM', 'STSOL', 'STMATIC',
   'ANKRETH', 'SWETH', 'OSETH', 'LSETH', 'SFRXETH', 'FRXETH', 'WRBTC', 'XBTC', 'IBTC', 'PBTC', 'OBTC', 'SBTC',
   'WETH.E', 'WBTC.E', 'BTC.B', 'AVAX.B', 'STX.B',
+  'FBTC', 'UNIBTC', 'PUMPBTC', 'ENZOBTC', 'SAVAX', 'KBTC', 'SOLVBTCBBN', 'XSOLVBTC', 'MBTC', 'STBTC', 'CLBTC',
+  'BBTC', 'OBTC', 'WEMIX.E', 'JUPSOL', 'INF', 'HSOL', 'DSOL', 'STKSOL', 'BBSOL', 'SSOL', 'WHYPE', 'STHYPE', 'KHYPE',
 ]);
 const HEFBOOM = /^(.+?)(UP|DOWN|BULL|BEAR|\d+[LS])$/;
 // Oude en nieuwe tickers van coins die al bekend zijn (de 148 of Binance). Uitgebreider dan holdout.
@@ -206,10 +272,17 @@ const ZELFDE_COIN = new Set([
   'POL', 'S', 'SKY', 'RENDER', 'BCC', 'BCHABC', 'BCHA', 'VEN', 'LEND', 'BTCB', 'BNSOL', 'RNDR', 'XBT', 'MIOTA',
   'ASI', 'AGIX', 'OCEAN', 'LUNC', 'LUNA2', 'LUNA', 'BTTC', 'BTT', 'CGLD', 'MATICX', 'FTMX', 'STR', 'DSH',
   'IOT', 'QTM', 'NANO', 'XNO', 'REPV2', 'REPV1', 'EOSC', 'ETHW', 'ETHF', 'NEO3', 'HNT2', 'MOB2', 'GRT2',
+  'BCHN', 'BAB', 'EOS', 'BCHSV', 'BEAM', 'RONIN', 'NPXS', 'ERD', 'STORM', 'GXS', 'TOMO', 'KLAY', 'GAL', 'MFT',
+  'EPS', 'POLY', 'GNT', 'STRAT', 'BQX', 'DAR', 'WAX', 'MC', 'KEEP', 'NU', 'XZC', 'YOYO', 'LOOMOLD',
 ]);
 
 // Oude namen die in de tijdkluis naar de huidige ticker worden vertaald, zodat de Binance-controle de juiste coin vindt.
-const TIJD_ALIAS = { STR: 'XLM', BCC: 'BCH', BCHABC: 'BCH', BCHN: 'BCH', BAB: 'BCH', XBT: 'BTC', MIOTA: 'IOTA', IOT: 'IOTA', DSH: 'DASH', QTM: 'QTUM' };
+// EOS heet sinds mei 2025 A (Vaulta); op Binance staat A in de 148 en EOSUSDT liep vanaf mei 2018.
+// Coins die in de tijdkluis niet als marktmunt horen, met reden. Wordt in het manifest onder tijd.uitgesloten gezet.
+const TIJD_UITSLUITEN = {
+  RRT: 'Recovery Right Token van Bitfinex: een vordering uit de hack van augustus 2016, terug te kopen door Bitfinex, geen marktmunt',
+};
+const TIJD_ALIAS = { STR: 'XLM', BCC: 'BCH', BCHABC: 'BCH', BCHN: 'BCH', BAB: 'BCH', BCHSV: 'BSV', XBT: 'BTC', MIOTA: 'IOTA', IOT: 'IOTA', DSH: 'DASH', QTM: 'QTUM', EOS: 'A' };
 
 // metZelfde: in de coinkluis vallen oude en nieuwe tickers van bekende coins af. In de tijdkluis niet: daar
 // bepaalt de Binance-controle per coin wat schoon is.
@@ -230,23 +303,30 @@ function basisKomtInAanmerking(b, wissel, metZelfde = true) {
 function normaliseer(rijen) {
   const gezien = new Set();
   const uit = [];
-  let dubbel = 0, verworpen = 0;
+  let dubbel = 0, dubbelAnders = 0, verworpen = 0;
+  const gezienMap = new Map();
   for (const c of rijen) {
     if (!Number.isFinite(c.tijd) || !Number.isFinite(c.open) || !Number.isFinite(c.close)) { verworpen++; continue; }
-    if (gezien.has(c.tijd)) { dubbel++; continue; }
+    if (gezien.has(c.tijd)) {
+      dubbel++;
+      const eerste = gezienMap.get(c.tijd);
+      if (['open', 'high', 'low', 'close', 'volume'].some(k => !Object.is(eerste[k], c[k]))) dubbelAnders++;
+      continue;
+    }
     gezien.add(c.tijd);
+    gezienMap.set(c.tijd, c);
     uit.push(c);
   }
   uit.sort((a, b) => a.tijd - b.tijd);
-  return { candles: uit, extra: { dubbeleTijden: dubbel, verworpenNietNumeriek: verworpen, onbevestigdeCandlesWeggelaten: rijen.onbevestigd ?? 0, onvolledigeHistorie: rijen.onvolledig === true } };
+  return { candles: uit, extra: { dubbeleTijden: dubbel, dubbeleTijdenMetAndereWaarden: dubbelAnders, verworpenNietNumeriek: verworpen, onbevestigdeCandlesWeggelaten: rijen.onbevestigd ?? 0, onvolledigeHistorie: rijen.onvolledig === true, dagenWeggevallenZonderBtcUsd: rijen.zonderBtcUsd ?? 0 } };
 }
 const nieuweLijst = () => Object.assign([], { onvolledig: false, onbevestigd: 0 });
 
 // De knipregel uit docs/algoritme-plan.md paragraaf 6a: knippen bij een gat van meer dan 3 dagen of een
 // open buiten 0,2 tot 5 keer het vorige slot.
 function kwaliteit(candles, extra = {}) {
-  const gaten = [], sprongen = [], stukken = [];
-  let nulVolume = 0, ongeldig = 0, nietUtc = 0;
+  const gaten = [], korteGaten = [], sprongen = [], stukken = [];
+  let nulVolume = 0, ongeldig = 0, nietUtc = 0, ontbrekend = 0;
   let stukStart = 0;
   for (let i = 0; i < candles.length; i++) {
     const c = candles[i];
@@ -257,9 +337,12 @@ function kwaliteit(candles, extra = {}) {
     const vorige = candles[i - 1];
     const verschil = c.tijd - vorige.tijd;
     let knip = false;
+    if (verschil > DAG_MS) ontbrekend += Math.round(verschil / DAG_MS) - 1;
     if (verschil > 3 * DAG_MS) { gaten.push({ na: dag(vorige.tijd), tot: dag(c.tijd), dagen: Math.round(verschil / DAG_MS) }); knip = true; }
+    else if (verschil > DAG_MS) korteGaten.push({ na: dag(vorige.tijd), tot: dag(c.tijd), dagen: Math.round(verschil / DAG_MS) });   // telt, knipt niet
+    // Alleen de datum van een sprong wordt vastgelegd, niet de verhouding: die is een prijsbeweging.
     const verhouding = c.open / vorige.close;
-    if (!(verhouding >= 0.2 && verhouding <= 5)) { sprongen.push({ datum: dag(c.tijd), openGedeeldDoorVorigSlot: Number.isFinite(verhouding) ? Number(verhouding.toPrecision(4)) : 'oneindig of ongeldig' }); knip = true; }
+    if (!(verhouding >= 0.2 && verhouding <= 5)) { sprongen.push({ datum: dag(c.tijd) }); knip = true; }
     if (knip) { stukken.push({ van: dag(candles[stukStart].tijd), tot: dag(vorige.tijd), n: i - stukStart }); stukStart = i; }
   }
   if (candles.length) stukken.push({ van: dag(candles[stukStart].tijd), tot: dag(candles.at(-1).tijd), n: candles.length - stukStart });
@@ -268,6 +351,7 @@ function kwaliteit(candles, extra = {}) {
     van: candles.length ? dag(candles[0].tijd) : null,
     tot: candles.length ? dag(candles.at(-1).tijd) : null,
     ...extra, nulVolume, ongeldig, nietUtcMiddernacht: nietUtc,
+    ontbrekendeDagenTotaal: ontbrekend, gatenVan2Tot3Dagen: korteGaten,
     gaten, sprongen, stukken,
     stukkenVanMinstens400: stukken.filter(s => s.n >= 400).length,
   };
@@ -300,7 +384,7 @@ async function poloniexCandles(symbool, totMs) {
   let eind = totMs + DAG_MS - 1;
   for (let k = 0; k < 40; k++) {
     const rijen = await api('poloniex', `/markets/${symbool}/candles?interval=DAY_1&limit=500&endTime=${eind}`);
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'poloniex', symbool); break; }
     if (rijen.length === 0) break;
     // volgorde: low, high, open, close, amount (quote), quantity (base), ..., startTime op index 12
     for (const r of rijen) alle.push(candle(num(r[12]), r[2], r[1], r[0], r[3], r[5], r[4]));
@@ -316,7 +400,7 @@ async function poloniexCandles(symbool, totMs) {
 async function bitfinexCandles(paar, totMs) {
   const alle = nieuweLijst();
   const rijen = await api('bitfinex', `/v2/candles/trade:1D:t${paar}/hist?sort=1&start=0&end=${totMs + DAG_MS - 1}&limit=10000`);
-  if (!Array.isArray(rijen)) return alle;
+  if (!Array.isArray(rijen)) { markeerMislukt(alle, 0, 'bitfinex', paar); return alle; }
   for (const r of rijen) alle.push(candle(num(r[0]), r[1], r[3], r[4], r[2], r[5], null));
   if (rijen.length >= 10000) alle.onvolledig = true;   // meer dan 10000 dagen kan niet, maar dan zou de reeks te laat beginnen
   return alle;
@@ -330,7 +414,7 @@ async function bitstampCandles(markt, totMs) {
   for (let k = 0; k < 30; k++) {
     const res = await api('bitstamp', `/api/v2/ohlc/${markt}/?step=${DAG_S}&limit=1000&end=${eindS}`);
     const rijen = res?.data?.ohlc;
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'bitstamp', markt); break; }
     if (rijen.length === 0) break;
     for (const r of rijen) alle.push(candle(num(r.timestamp) * 1000, r.open, r.high, r.low, r.close, r.volume, null));
     const oudste = Math.min(...rijen.map(r => num(r.timestamp)));
@@ -341,14 +425,14 @@ async function bitstampCandles(markt, totMs) {
 }
 
 // Coinbase Exchange (docs.cdp.coinbase.com/exchange/reference/exchangerestapi_getproductcandles): granularity 86400,
-// max 300 per verzoek, start en end samen, rijen [time, low, high, open, close, volume], nieuwste eerst.
+// max 300 per verzoek, start en end samen (geen vast gat per 300 dagen gemeten in run 1, dus geen off-by-one), rijen [time, low, high, open, close, volume], nieuwste eerst.
 async function coinbaseCandles(product, totMs) {
   const alle = nieuweLijst();
   let eind = totMs + DAG_MS;
   for (let k = 0; k < 40; k++) {
     const start = eind - 299 * DAG_MS;
     const rijen = await api('coinbase', `/products/${product}/candles?granularity=${DAG_S}&start=${new Date(start).toISOString()}&end=${new Date(eind).toISOString()}`);
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'coinbase', product); break; }
     if (rijen.length === 0) break;
     for (const r of rijen) alle.push(candle(num(r[0]) * 1000, r[3], r[2], r[1], r[4], r[5], null));
     eind = start - DAG_MS;
@@ -356,15 +440,15 @@ async function coinbaseCandles(product, totMs) {
   return Object.assign(alle.filter(c => c.tijd <= totMs), { onvolledig: alle.onvolledig, onbevestigd: 0 });
 }
 
-// OKX (okx.com/docs-v5/en, market/history-candles): bar=1Dutc geeft UTC-dagen (1D is UTC+8), limit max 300,
+// OKX (okx.com/docs-v5/en, market/history-candles): bar=1Dutc geeft UTC-dagen (1D is UTC+8), limit max 300 (docs, 30 nov 2026 nagelezen: "The maximum is 300"),
 // after = records ouder dan die tijd, kolommen [ts,o,h,l,c,vol (base),volCcy,volCcyQuote,confirm].
 async function okxCandles(instId, vanMs, totMs) {
   const alle = nieuweLijst();
   let na = totMs + DAG_MS;
   for (let k = 0; k < 60; k++) {
-    const res = metCode(await api('okx', `/api/v5/market/history-candles?instId=${instId}&bar=1Dutc&limit=300&after=${na}`), '0');
+    const res = await api('okx', `/api/v5/market/history-candles?instId=${instId}&bar=1Dutc&limit=300&after=${na}`, '0');
     const rijen = res?.data;
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'okx', instId); break; }
     if (rijen.length === 0) break;
     for (const r of rijen) { if (r[8] === '1') alle.push(candle(num(r[0]), r[1], r[2], r[3], r[4], r[5], r[7])); else alle.onbevestigd++; }
     const oudste = num(rijen.at(-1)[0]);
@@ -382,9 +466,9 @@ async function kucoinCandles(symbool, vanMs, totMs) {
   const vanS = Math.floor(vanMs / 1000);
   for (let k = 0; k < 10; k++) {
     const startS = Math.max(vanS, eindS - 1499 * DAG_S);
-    const res = metCode(await api('kucoin', `/api/v1/market/candles?symbol=${symbool}&type=1day&startAt=${startS}&endAt=${eindS}`), '200000');
+    const res = await api('kucoin', `/api/v1/market/candles?symbol=${symbool}&type=1day&startAt=${startS}&endAt=${eindS}`, '200000');
     const rijen = res?.data;
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'kucoin', symbool); break; }
     for (const r of rijen) alle.push(candle(num(r[0]) * 1000, r[1], r[3], r[4], r[2], r[5], r[6]));
     if (startS <= vanS) break;
     eindS = startS - 1;
@@ -401,7 +485,7 @@ async function gateCandles(paar, vanMs, totMs) {
   for (let k = 0; k < 10; k++) {
     const startS = Math.max(vanS, totS - 999 * DAG_S);
     const rijen = await api('gate', `/api/v4/spot/candlesticks?currency_pair=${paar}&interval=1d&from=${startS}&to=${totS}`);
-    if (!Array.isArray(rijen)) { if (k > 0) alle.onvolledig = true; break; }
+    if (!Array.isArray(rijen)) { markeerMislukt(alle, k, 'gate', paar); break; }
     for (const r of rijen) { if (r[7] === 'true' || r[7] === true) alle.push(candle(num(r[0]) * 1000, r[5], r[3], r[4], r[2], r[6], r[1])); else alle.onbevestigd++; }
     if (startS <= vanS) break;
     totS = startS - 1;
@@ -425,6 +509,14 @@ const BINANCE_NAMEN = {
   AAVE: ['LEND'], POL: ['MATIC'], MATIC: ['POL'], S: ['FTM'], FTM: ['S'], RENDER: ['RNDR'], RNDR: ['RENDER'],
   SKY: ['MKR'], MKR: ['SKY'], LUNC: ['LUNA'], LUNA: ['LUNC'], BTT: ['BTTC'], BTTC: ['BTT'], XEC: ['BCHA', 'ABC'], BCHA: ['XEC'],
   ASI: ['FET', 'AGIX', 'OCEAN'], GAS: ['NEOGAS'], REP: ['REPV2'], ETC: [], XLM: [], DASH: [],
+  // Aangevuld op 30 nov 2026, gecontroleerd met de klines-endpoint van data-api.binance.vision (die ook gedelistte
+  // paren levert): elke naam hieronder gaf een eerste USDT-candle, behalve GNT, BQX en WAX (HTTP 400, -1121); die
+  // staan er als bekende oude of andere naam toch in, een extra naam maakt het schone bereik alleen korter.
+  PUNDIX: ['NPXS'], NPXS: ['PUNDIX'], EGLD: ['ERD'], ERD: ['EGLD'], STMX: ['STORM'], STORM: ['STMX'], GXC: ['GXS'],
+  VIC: ['TOMO'], TOMO: ['VIC'], T: ['KEEP', 'NU'], KEEP: ['T'], NU: ['T'], A: ['EOS'], EOS: ['A'],
+  KAIA: ['KLAY'], KLAY: ['KAIA'], G: ['GAL'], GAL: ['G'], HIFI: ['MFT'], MFT: ['HIFI'], EPX: ['EPS'], EPS: ['EPX'],
+  POLYX: ['POLY'], POLY: ['POLYX'], GLM: ['GNT'], GNT: ['GLM'], STRAX: ['STRAT'], STRAT: ['STRAX'], VGX: ['BQX'], BQX: ['VGX'],
+  D: ['DAR'], DAR: ['D'], WAX: ['WAXP'], WAXP: ['WAX'], BEAMX: ['MC'], MC: ['BEAMX'], CGLD: ['CELO'], CELO: ['CGLD'],
 };
 
 // Eerste Binance-USDT-candle (ms) van één symboolnaam. null alleen als Binance zelf zegt dat het symbool niet bestaat
@@ -459,15 +551,25 @@ const metVoorvoegsel = b => [`1000${b}`, `1000000${b}`, `1M${b}`].some(x => bina
 // ---------- uitvoer ----------
 
 const bestanden = {};   // relatief pad -> { sha256, bytes, n }
+const teSchrijven = new Map();   // relatief pad -> buffer; pas geschreven als alles zonder botsing is verzameld
+const kleinGeschreven = new Set();
 // Bestandsnaam uit een paarnaam: Bitfinex gebruikt dubbele punten ("AAVE:USD"), die op Windows niet mogen.
 const bestandsnaam = paar => String(paar).replace(/[^A-Za-z0-9_-]/g, '_');
 function schrijf(relPad, candles) {
-  if (relPad in bestanden) throw new Error(`Bestandsnaam botst, dit zou stilzwijgend een reeks overschrijven: ${relPad}`);
+  const pad = relPad.replaceAll('\\', '/');
+  // Ook een botsing die alleen in hoofdletters verschilt telt: op Windows en macOS is dat hetzelfde bestand.
+  if (teSchrijven.has(pad) || kleinGeschreven.has(pad.toLowerCase())) throw new Error(`Bestandsnaam botst, dit zou stilzwijgend een reeks overschrijven: ${pad}`);
   const buf = Buffer.from(JSON.stringify(candles));
-  const vol = join(UIT, relPad);
-  mkdirSync(dirname(vol), { recursive: true });
-  writeFileSync(vol, buf);
-  bestanden[relPad.replaceAll('\\', '/')] = { sha256: sha(buf), bytes: buf.length, n: candles.length };
+  teSchrijven.set(pad, buf);
+  kleinGeschreven.add(pad.toLowerCase());
+  bestanden[pad] = { sha256: sha(buf), bytes: buf.length, n: candles.length };
+}
+function schrijfAlles() {
+  for (const [pad, buf] of teSchrijven) {
+    const vol = join(UIT, pad);
+    mkdirSync(dirname(vol), { recursive: true });
+    writeFileSync(vol, buf);
+  }
 }
 
 function perJaarTabel(primaireReeksen) {
@@ -510,9 +612,15 @@ async function tijdkluis() {
   const log = { bronnen: {}, afgewezenBases: [] };
 
   // BTC/USD-referentie voor de BTC-genoteerde Poloniex-paren: Bitstamp BTC/USD.
-  const btcUsdRaw = normaliseer(await bitstampCandles('btcusd', TIJD_CAP_MS)).candles;
+  // De ruwe lijst blijft bewaard (met zijn vlag onvolledig), want hij is ook de Bitstamp-reeks van BTC zelf.
+  const btcUsdRuw = await bitstampCandles('btcusd', TIJD_CAP_MS);
+  const btcUsdRaw = normaliseer(btcUsdRuw).candles;
   const btcUsd = new Map(btcUsdRaw.map(c => [c.tijd, c]));
-  console.log(`[tijd] Bitstamp BTC/USD: ${btcUsdRaw.length} candles`);
+  console.log(`[tijd] Bitstamp BTC/USD: ${btcUsdRaw.length} candles${btcUsdRuw.onvolledig ? ' (ONVOLLEDIG opgehaald)' : ''}`);
+  log.btcUsdReferentie = { bron: 'bitstamp', paar: 'btcusd', candles: btcUsdRaw.length, onvolledigeHistorie: btcUsdRuw.onvolledig === true };
+  // Welke ruwe namen via een alias of een naamkaart van de bron onder een andere coin terechtkwamen.
+  const alias = (bron, ruw, base) => { if (ruw !== base) log.aliassen.add(`${bron}:${ruw}->${base}`); };
+  log.aliassen = new Set();
 
   const naarUsd = (c, u) => {
     const mid = (u.open + u.close) / 2;
@@ -534,14 +642,17 @@ async function tijdkluis() {
       if (quote !== 'USDT' && quote !== 'BTC') continue;
       const base = TIJD_ALIAS[ruweBase] ?? ruweBase;
       if (!basisKomtInAanmerking(base, polBases, false)) { log.afgewezenBases.push(`poloniex:${base}`); continue; }
+      alias('poloniex', ruweBase, base);
       probeer++;
       let rijen = await poloniexCandles(m.symbol, TIJD_CAP_MS);
       if (rijen.length === 0) continue;
       let afgeleid = false;
       if (quote === 'BTC') {
         const omgerekend = [];
-        for (const c of rijen) { const u = btcUsd.get(c.tijd); if (u) omgerekend.push(naarUsd(c, u)); else zonderBtcUsd++; }
-        rijen = Object.assign(omgerekend, { onvolledig: rijen.onvolledig, onbevestigd: 0 }); afgeleid = true;
+        let weg = 0;
+        for (const c of rijen) { const u = btcUsd.get(c.tijd); if (u) omgerekend.push(naarUsd(c, u)); else weg++; }
+        zonderBtcUsd += weg;
+        rijen = Object.assign(omgerekend, { onvolledig: rijen.onvolledig, onbevestigd: 0, zonderBtcUsd: weg }); afgeleid = true;
       }
       metData++;
       reeksen.push({ coin: base, bron: 'poloniex', paar: m.symbol, noteringsmunt: quote, afgeleid, ruw: rijen });
@@ -563,6 +674,7 @@ async function tijdkluis() {
       const gemapt = kaart.get(ruweBase) ?? ruweBase;
       const base = TIJD_ALIAS[gemapt] ?? gemapt;
       if (!basisKomtInAanmerking(base, bases, false)) { log.afgewezenBases.push(`bitfinex:${base}`); continue; }
+      alias('bitfinex', ruweBase, base);
       const rijen = await bitfinexCandles(p, TIJD_CAP_MS);
       if (rijen.length === 0) continue;
       metData++;
@@ -580,9 +692,11 @@ async function tijdkluis() {
     const bases = new Set(usd.map(m => m.base_currency));
     let metData = 0;
     for (const m of usd) {
-      const base = String(m.base_currency).toUpperCase();
+      const ruweBase = String(m.base_currency).toUpperCase();
+      const base = TIJD_ALIAS[ruweBase] ?? ruweBase;
       if (!basisKomtInAanmerking(base, bases, false)) { log.afgewezenBases.push(`bitstamp:${base}`); continue; }
-      const rijen = base === 'BTC' ? btcUsdRaw : await bitstampCandles(m.market_symbol, TIJD_CAP_MS);
+      alias('bitstamp', ruweBase, base);
+      const rijen = base === 'BTC' ? btcUsdRuw : await bitstampCandles(m.market_symbol, TIJD_CAP_MS);
       if (rijen.length === 0) continue;
       metData++;
       reeksen.push({ coin: base, bron: 'bitstamp', paar: m.market_symbol, noteringsmunt: 'USD', afgeleid: false, ruw: rijen });
@@ -597,8 +711,10 @@ async function tijdkluis() {
     const bases = new Set(usd.map(p => p.base_currency));
     let metData = 0;
     for (const p of usd) {
-      const base = String(p.base_currency).toUpperCase();
+      const ruweBase = String(p.base_currency).toUpperCase();
+      const base = TIJD_ALIAS[ruweBase] ?? ruweBase;
       if (!basisKomtInAanmerking(base, bases, false)) { log.afgewezenBases.push(`coinbase:${base}`); continue; }
+      alias('coinbase', ruweBase, base);
       const rijen = await coinbaseCandles(p.id, TIJD_CAP_MS);
       if (rijen.length === 0) continue;
       metData++;
@@ -608,6 +724,7 @@ async function tijdkluis() {
   }
 
   console.log(`[tijd] ${reeksen.length} ruwe reeksen van ${new Set(reeksen.map(r => r.coin)).size} coins. Binance-controle...`);
+  console.log(`[tijd] via een alias samengevoegd: ${[...log.aliassen].sort().join(', ') || 'geen'}`);
 
   // Per coin: wat is er schoon?
   const perCoin = new Map();
@@ -615,8 +732,10 @@ async function tijdkluis() {
   const coins = [];
   const uitgesloten = [];
   const primaireReeksen = [];
+  const tegenspraak = [];
 
   for (const [coin, lijst] of [...perCoin.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (TIJD_UITSLUITEN[coin]) { uitgesloten.push({ coin, reden: TIJD_UITSLUITEN[coin], reeksen: lijst.map(r => ({ bron: r.bron, paar: r.paar })) }); continue; }
     const eerste = await binanceEersteCandle(coin);
     if (eerste === 'onbekend') { uitgesloten.push({ coin, reden: 'Binance-controle gaf geen eenduidig antwoord (netwerkfout, lege candles of tegenspraak met exchangeInfo); schoon bereik niet vast te stellen' }); continue; }
     const schoonTot = eerste === null ? TIJD_CAP_MS : Math.min(TIJD_CAP_MS, eerste - DAG_MS);
@@ -644,8 +763,13 @@ async function tijdkluis() {
     const primair = bewaard[0];
     const vergelijking = bewaard.slice(1).map(x => ({ bron: x.bron, paar: x.paar, metPrimair: vergelijkBronnen(primair._candles, x._candles) }));
     primaireReeksen.push({ coin, candles: primair._candles });
+    const lid = { in148: inSet(IN148, coin), in57: inSet(KLIMAAT, coin), inHoldout: inSet(HOLDOUT, coin) };
+    // Een coin uit een gemeten lijst heeft per definitie een Binance-USDT-paar. Zegt de controle "nooit", dan
+    // ontbreekt er een naam in BINANCE_NAMEN en zou de coin onterecht tot 2019 schoon heten.
+    if (eerste === null && (lid.in148 || lid.in57 || inSet(HOLDOUT_ALLES, coin))) tegenspraak.push(coin);
     coins.push({
       coin,
+      ...lid,
       binanceEersteUsdtCandle: eerste === null ? null : dag(eerste),
       schoonBereik: { van: dag(primair._candles[0].tijd), tot: dag(primair._candles.at(-1).tijd) },
       reden: eerste === null ? 'nooit een Binance-USDT-paar: tot de tijdkluis-grens schoon' : 'afgekapt op de dag voor de eerste Binance-USDT-candle (of de tijdkluis-grens als die eerder ligt)',
@@ -655,6 +779,7 @@ async function tijdkluis() {
     });
   }
 
+  if (tegenspraak.length) throw new Error(`Tijdkluis: deze coins staan in een gemeten lijst maar hebben volgens de Binance-controle nooit een USDT-paar gehad: ${tegenspraak.join(', ')}. Vul BINANCE_NAMEN aan.`);
   const tabel = perJaarTabel(primaireReeksen);
   const som = {
     reeksenBewaard: coins.reduce((s, c) => s + c.reeksen.filter(x => x.bewaard).length, 0),
@@ -662,7 +787,7 @@ async function tijdkluis() {
     gatenTotaal: coins.reduce((s, c) => s + c.reeksen.filter(x => x.bewaard).reduce((t, x) => t + x.kwaliteit.gaten.length, 0), 0),
     sprongenTotaal: coins.reduce((s, c) => s + c.reeksen.filter(x => x.bewaard).reduce((t, x) => t + x.kwaliteit.sprongen.length, 0), 0),
   };
-  return { gedaan: true, ...som, bronnenLog: log.bronnen, afgewezenBasesOpFilter: [...new Set(log.afgewezenBases)].sort(), uitgesloten, ...tabel, coins };
+  return { gedaan: true, ...som, btcUsdReferentie: log.btcUsdReferentie, bronnenLog: log.bronnen, aliassen: [...log.aliassen].sort(), afgewezenBasesOpFilter: [...new Set(log.afgewezenBases)].sort(), uitgesloten, ...tabel, coins };
 }
 
 // ---------- DEEL 2: coinkluis ----------
@@ -707,6 +832,10 @@ async function coinkluis() {
     if (eerste !== null) { afgewezen.binanceProbe.push(`${k.bron}:${b}`); continue; }
     teHalen.push({ ...k, coin: b });
   }
+  // Harde controle tegen de lijsten die echt gemeten zijn: zo'n coin hoort hier nooit te komen. Gebeurt het toch,
+  // dan mist de Binance-controle iets en is de coinkluis niet schoon.
+  const fout = teHalen.filter(k => inSet(IN148, k.coin) || inSet(KLIMAAT, k.coin) || inSet(HOLDOUT_ALLES, k.coin)).map(k => `${k.bron}:${k.coin}`);
+  if (fout.length) throw new Error(`Coinkluis: deze kandidaten staan in de 148, de 57 of de holdout: ${fout.join(', ')}`);
   console.log(`[coin] ${kandidaten.length} USDT-paren, ${teHalen.length} te ophalen (Binance nu: ${afgewezen.binance.length}, Binance ooit: ${afgewezen.binanceProbe.length}, Binance onbekend: ${afgewezen.binanceOnbekend.length}, filter: ${afgewezen.filter.length}, te jong: ${afgewezen.teJong.length})`);
 
   const gehaald = [];               // { coin, bron, paar, candles, dubbel }
@@ -774,26 +903,36 @@ async function coinkluis() {
 
 // ---------- hoofdprogramma ----------
 
-mkdirSync(UIT, { recursive: true });
 const start = Date.now();
 const [tijd, coin] = await Promise.all([tijdkluis(), coinkluis()]);
+// Pas schrijven als beide delen klaar zijn en er geen padbotsing was.
+mkdirSync(UIT, { recursive: true });
+schrijfAlles();
 
+const perBron = lijst => lijst.reduce((o, x) => { o[x.bron] = (o[x.bron] ?? 0) + 1; return o; }, {});
+const opVolgorde = (a, b) => `${a.bron} ${a.url ?? a.paar} ${a.reden ?? ''}`.localeCompare(`${b.bron} ${b.url ?? b.paar} ${b.reden ?? ''}`);
+// Geen tijdstip in het manifest: dan geeft dezelfde inhoud dezelfde hash. Het tijdstip staat in het log.
+console.log(`Gemaakt op ${new Date().toISOString()}`);
 const manifest = {
   omschrijving: 'Kluis met dagcandles die nog nooit in een Kader-meting zaten. Rekenen op deze data is verboden tot de eindtoets, zie docs/kluis-data.md.',
-  gemaaktOp: new Date().toISOString(),
   einddatum: EINDDATUM,
   tijdkluisGrens: dag(TIJD_CAP_MS),
-  scriptVersie: 2,
+  scriptVersie: 4,
   afgeleidMethode: 'Series met afgeleidViaBtcUsd=true zijn BTC-genoteerde Poloniex-paren omgerekend met Bitstamp BTC/USD van dezelfde dag: open en slot met het BTC/USD-open en -slot; high en low met het gemiddelde van BTC/USD-open en -slot (begrensd zodat high niet onder open/slot en low niet erboven ligt); omzet in USD met dat gemiddelde. High en low zijn dus een benadering, geen echte dagrange in USD.',
   methodeBeperkingen: [
     'Alle lijsten van paren (Poloniex, Bitfinex, Bitstamp, Coinbase, OKX, KuCoin, Gate) zijn de huidige lijsten. Coins die van een beurs verdwenen zijn staan er niet in: overlevingsbias in beide delen.',
     'Het omzetfilter van de coinkluis (mediaan over de hele periode) kijkt ook naar de toekomst van elke reeks, zoals bij de holdout.',
-    'De Binance-controle gebruikt BINANCE_NAMEN in het script; een coin die onder een naam stond die daar ontbreekt kan onterecht schoon lijken.',
+    'De Binance-controle gebruikt BINANCE_NAMEN in het script; een coin die onder een naam stond die daar ontbreekt kan onterecht schoon lijken. Daarom stopt de run als een coin uit de 148, de 57 of de holdout als nooit-Binance uitkomt.',
+    'Poloniex-paren tegen BTC vallen weg op dagen zonder Bitstamp BTC/USD-candle (per reeks: kwaliteit.dagenWeggevallenZonderBtcUsd); er is geen terugvalbron.',
   ],
   filters: { minimaalCandlesCoinkluis: MIN_CANDLES, minimaleMedianeDagomzetUsd: MIN_MEDIANE_OMZET, minimaalSchoonDeelTijdkluis: MIN_TIJD_CANDLES, knipregel: 'gat van meer dan 3 dagen, of open buiten 0,2 tot 5 keer het vorige slot (docs/algoritme-plan.md 6a); er is niets gerepareerd of geknipt in de bestanden, alleen geteld' },
-  mislukteVerzoeken: [...new Set(mislukt)],
+  gemetenLijsten,
+  mislukteVerzoekenPerBron: perBron(mislukt),
+  mislukteVerzoeken: [...mislukt].sort(opVolgorde),
+  eersteVensterMisluktPerBron: perBron(eersteVensterMislukt),
+  eersteVensterMislukt: [...eersteVensterMislukt].sort(opVolgorde),
   tijd, coin,
-  bestanden,
+  bestanden: Object.fromEntries(Object.entries(bestanden).sort((a, b) => a[0].localeCompare(b[0]))),
 };
 const manifestTekst = JSON.stringify(manifest, null, 1);
 writeFileSync(MANIFEST, manifestTekst);
@@ -803,4 +942,4 @@ console.log(`\nKlaar in ${minuten} min. ${Object.keys(bestanden).length} bestand
 console.log(`sha256 van _manifest.json: ${sha(Buffer.from(manifestTekst))} (leg dit buiten data/ vast, zie docs/kluis-data.md)`);
 console.log(`Tijdkluis: ${tijd.coinsBewaard} coins, ${tijd.reeksenBewaard} reeksen, ${tijd.gatenTotaal} gaten, ${tijd.sprongenTotaal} sprongen. Eerste dag met 20+ coins: ${tijd.eersteDagMetMinstens20Coins}.`);
 console.log(`Coinkluis: ${coin.coinsBewaard} coins, ${coin.reeksenBewaard} reeksen, ${coin.gatenTotaal} gaten, ${coin.sprongenTotaal} sprongen. Eerste dag met 20+ coins: ${coin.eersteDagMetMinstens20Coins}.`);
-if (manifest.mislukteVerzoeken.length) console.log(`Let op: ${manifest.mislukteVerzoeken.length} verzoeken mislukten na alle pogingen (zie manifest).`);
+if (manifest.mislukteVerzoeken.length) console.log(`Let op: ${manifest.mislukteVerzoeken.length} verzoeken mislukten (per bron ${JSON.stringify(manifest.mislukteVerzoekenPerBron)}), eerste venster mislukt per bron ${JSON.stringify(manifest.eersteVensterMisluktPerBron)} (zie manifest).`);
