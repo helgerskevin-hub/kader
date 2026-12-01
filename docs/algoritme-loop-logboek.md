@@ -385,3 +385,12 @@ GEEN-VARIANT id=H3
 - Bron van de getallen: app/scripts/loop/uitslag/H4.poging-1.uitvoer.txt (het hoofdgetal en eis f).
 
 GEEN-VARIANT id=H4
+
+### Variantronde, geen variant voor H5
+
+- Id: H5 (baan selectie), omzetvloer; uitkomst verworpen, K 45.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H5 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: met N van 13 of meer kan een variant hoogstens kandidaat zonder kluistoets worden (contract paragraaf 9) en dus nooit finalist; het hoofdgetal op de holdout is -3.7530e-4 (eis h).
+- Bron van het getal: app/scripts/loop/uitslag/H5.poging-1.uitvoer.txt (eis h).
+
+GEEN-VARIANT id=H5
