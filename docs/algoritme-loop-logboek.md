@@ -122,3 +122,16 @@ VOOR-RUN id=H6 K=46 baan=selectie baanhash=c02ba6ca662bf14aad8d422c29b6873b126d4
 - K: 47
 
 VOOR-RUN id=H7 K=47 baan=selectie baanhash=a00db1fef9c2f79591435abe8ddca437d971e842
+
+### H8 (baan poort), commit vóór de run
+
+- Id: H8, noodrem op de portefeuille (contract paragraaf 7).
+- Hypothese in één zin: een noodrem op de portefeuille: zakt het slotvermogen 25% of meer onder de top, dan gaan alle posities op de volgende open uit en komt er niets bij tot de poort van dicht naar open springt.
+- Mechanisme: U4 laat elke positie los lopen en de bear van 2022 kostte de kampioen -43%. Een rem op de hele portefeuille kan de diepste terugval afkappen.
+- Verwachting (richting en grootte): de terugval wordt kleiner dan bij de kampioen (ruwweg 5 tot 15 procentpunt), het hoofdgetal licht negatief of nul. Kans dat de rem door ruis verkeerd afgaat en een herstel mist (meting Q: een rem op -40% was onbruikbaar).
+- Instellingen met buren: rem 25% (buren 18% en 35%).
+- Lezing: de blokkade eindigt op de eerste signaaldag na de remdag waarop de poort van dicht naar open springt; blijft de poort open, dan blijft het mandje leeg. Op die dag wordt de top het slotvermogen van die signaaldag (contract lezing 11).
+- Bij de buur 0,18 is `1 - rem` in drijvende komma 0,8200000000000001; dat verschil is verwaarloosbaar.
+- K: 48
+
+VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96

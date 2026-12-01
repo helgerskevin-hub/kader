@@ -30,6 +30,7 @@
 
 import type { Hypothese } from './loop';
 import type { Blik, Haken, Waarde } from './loop';
+import type { DagBesluit } from './loop';
 
 export type { Hypothese } from './loop';
 
@@ -112,6 +113,67 @@ function h2Regel(w: Readonly<Record<string, Waarde>>): Haken {
   return { poort: h2Poort(w) };
 }
 
+// --- H8. Noodrem op de portefeuille (contract paragraaf 7) ---------------------------------------
+//
+// Regel-alinea, zin voor zin, met de plek hieronder die hem uitvoert:
+//   (1) "de top is het hoogste slotvermogen sinds de start van de periode": `topVermogen`, bijgewerkt
+//       met elk nieuw slotvermogen uit bl.vermogen() (dag 0 inbegrepen);
+//   (2) "zakt het slotvermogen 25% of meer onder de top (vermogen <= 0,75 x top), dan worden alle
+//       posities op de open van de volgende dag verkocht en worden er geen nieuwe genomen": de toets
+//       `nu <= (1 - rem) * topVermogen` op het slotvermogen van de signaaldag; het besluit op de open van
+//       de dag erna verkoopt alle open posities en geeft een lege kandidatenlijst. Een coin zonder candle
+//       op die open gaat uit op zijn eerste open daarna, of volgens zijn eigen uitstap (contract lezing
+//       12; dat doet de simulator);
+//   (3) "dat duurt tot de poort opnieuw opengaat, dat wil zeggen tot de eerste dag na de rem waarop de
+//       poort van gesloten naar open springt": `geremd` blijft waar (lege kandidatenlijst) tot een
+//       signaaldag na de remdag waarop de poort open is en op de signaaldag ervoor dicht was (`sprong`),
+//       ook als de poort de hele tijd open bleef (contract paragraaf 14, kleinere keuzes);
+//   (4) "op die dag wordt de top gelijkgesteld aan het slotvermogen en begint alles opnieuw": op die
+//       signaaldag wordt `topVermogen` het slotvermogen van die signaaldag (contract lezing 11), de rem
+//       is los, er mag op de open erna weer gekocht worden, en de rem van zin (2) geldt weer.
+// De instelling `rem` (de 25%) stuurt de toets; er staat geen vast getal in haar plaats.
+//
+// Gekozen lezing (H8-a): tijdens de blokkade loopt de top niet mee (er wordt niet op gerekend); bij het
+// einde van de blokkade wordt hij toch gelijkgesteld aan het slotvermogen van die dag, dus dat verandert
+// niets aan de uitkomst.
+
+// De daghaak van H8: een fabriek die per simulatie een verse toestand maakt; op elke dag k >= 1 één
+// keer aangeroepen, in volgorde. Hij leest alleen via de Blik (t/m het slot van dag k-1).
+function h8Dag(w: Readonly<Record<string, Waarde>>): () => (bl: Blik) => DagBesluit {
+  const rem = w.rem as number;
+  return () => {
+    let topVermogen = -Infinity;
+    let gezien = 0;                          // aantal slotvermogens dat al in de top zit
+    let geremd = false;
+    let vorigePoort: boolean | undefined;    // de poort van de vorige signaaldag
+    return (bl: Blik) => {
+      const v = bl.vermogen();
+      const nu = v[v.length - 1];            // slotvermogen van de signaaldag
+      const poort = bl.poort();              // de poort van de signaaldag
+      const sprong = vorigePoort === false && poort;
+      vorigePoort = poort;
+      if (geremd) {
+        if (!sprong) return { kandidaten: [] };
+        // Zin (4): de top wordt het slotvermogen van deze signaaldag en alles begint opnieuw.
+        geremd = false;
+        topVermogen = nu;
+        gezien = v.length;
+        return {};
+      }
+      for (; gezien < v.length; gezien++) topVermogen = Math.max(topVermogen, v[gezien]);
+      if (nu <= (1 - rem) * topVermogen) {
+        geremd = true;
+        return { verkoop: bl.posities().map(p => p.id), kandidaten: [] };
+      }
+      return {};
+    };
+  };
+}
+
+function h8Regel(w: Readonly<Record<string, Waarde>>): Haken {
+  return { dag: h8Dag(w) };
+}
+
 export const HYPOTHESES: readonly Hypothese[] = [
   {
     id: 'H2',
@@ -124,5 +186,15 @@ export const HYPOTHESES: readonly Hypothese[] = [
     ],
     regel: w => h2Regel(w),
     K: 42,
+  },
+  {
+    id: 'H8',
+    baan: 'poort',
+    zin: 'Een noodrem op de portefeuille: zakt het slotvermogen 25% of meer onder de top, dan gaan alle posities op de volgende open uit en komt er niets bij tot de poort van dicht naar open springt.',
+    instellingen: [
+      { naam: 'rem', soort: 'procent', midden: 0.25, buren: [0.18, 0.35] },
+    ],
+    regel: w => h8Regel(w),
+    K: 48,
   },
 ];
