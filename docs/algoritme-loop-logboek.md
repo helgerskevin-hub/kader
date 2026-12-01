@@ -135,3 +135,29 @@ VOOR-RUN id=H7 K=47 baan=selectie baanhash=a00db1fef9c2f79591435abe8ddca437d971e
 - K: 48
 
 VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
+
+### H1 (baan selectie), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: 786f272a0aff295cd2c2a3cdbf99f7522662ee6b; commit op de top (cherry-pick -x): 73d016958eabb91f452244b22289b1a5950d22bf.
+- Dagreeks van de uitdager op de hoofdset: sha256 8b3220f671f12eeab008458603082a3c4f12a5e0661e6c179891fa86c7b1404a.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H1.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal -4.4842e-4 per dag; over 1 jan 2020 t/m de einddatum -4.5659e-4
+  a  nee aantal 18704 van 20000, p 0.9352; a-K (K = 41) nee, a-0,05 nee
+  b  nee bear: uitdager -3.0624e-1, kampioen 5.5562e-2; bull: uitdager 3.2368e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager 4.0119e-1, kampioen 5.4110e-1
+  d  nee d(1) zonder 2022: -6.4714e-4; d(2) zonder DOGE, XLM, BNB: -3.6989e-4
+  e  ja  terugval uitdager -71.7%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -7.8787e-4, midden -4.4842e-4; BTC-deel=0.42: -2.7871e-4; BTC-deel=0.84: -7.8787e-4
+  g  ja  245 trades
+  h  nee hoofdgetal op de holdout -2.5611e-4
+  i  nee hoofdgetal op de holdout met delisting op -90% -2.1458e-4
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen -0,05% en +0,05% per dag in log-groei; het hoofdgetal is -4.4842e-4 per dag. Binnen het verwachte bereik: ja.
+- Aantekening: de verwachting in het blok vóór de run is een ingekorte weergave; de volledige tekst van contract paragraaf 7 is leidend.
+- Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
