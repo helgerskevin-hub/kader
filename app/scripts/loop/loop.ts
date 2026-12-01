@@ -1220,6 +1220,7 @@ export function logboekBlok(bev: Bevroren, bevSha: string): string[] {
     ...(['historie', 'holdout'] as const).map(m => { const x = bev.telling[m]; return `TELLING ${m}: ${x.bestanden} bestanden, op de einddatum ${x.opEinde}, 1 tot 3 dagen ervoor ${x.kort}, meer dan 3 dagen ervoor ${x.weg}`; }),
     `TELLING holdout: niet-TRADING in _verslag.json ${bev.telling.verslagNietTrading}, gelijk aan de bestanden die meer dan 3 dagen ervoor ophouden: ${bev.telling.wegNietInVerslag.length + bev.telling.verslagNietWeg.length === 0 ? 'ja' : 'nee'}`,
     ...Object.entries(bev.reeksen).map(([n, r]) => `reeks ${n}: sha256 ${r.sha256}`),
+    'LEZING omzetMediaan (H5, H6): bij een even aantal candles het gemiddelde van de twee middelste (mediaan() in meting-kansen.ts neemt de bovenste; het contract zegt niets)',
   ];
 }
 
