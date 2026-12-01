@@ -429,3 +429,13 @@ VOOR-RUN id=H7v K=49 baan=selectie baanhash=124f24e60365545d6fe37c0047f93ddf1429
 - Bron van het getal: app/scripts/loop/uitslag/H8.poging-1.uitvoer.txt (eis f).
 
 GEEN-VARIANT id=H8
+
+### Variantronde, dicht
+
+- De variantronde is helemaal vastgelegd (contract paragraaf 9 punt 3): voor elke verworpen hypothese staat precies één van een variant of een regel geen variant.
+- Variant: H7v (baan selectie, K 49).
+- Geen variant: H1, H2, H3, H4, H5 en H8.
+- H6 heeft uitkomst gemeten en krijgt geen variant en geen regel geen variant.
+- Besluit van de eigenaar (Thom), 1 dec 2026. De hoogste K is 49; na de run van H7v stopt de loop.
+
+VARIANTRONDE-DICHT
