@@ -8,8 +8,8 @@ waar dit document en het contract verschillen, geldt het contract. Alle commando
 | bestand | wat | bevroren |
 |---|---|---|
 | `app/scripts/meting-algoritme.ts` | het harnas met de reparatie van paragraaf 3 (schakelaar `reparatie`, `delistingVerlies`) | ja |
-| `app/scripts/loop/loop.ts` | datavastheid, laden, simulator met haken, blokbootstrap, volledige beoordeling, bevriezen, logboek, runprotocol, stille stand, afscherming, reproductie, zelftoets, commando's | ja |
-| `app/scripts/loop/beoordeel.ts` | afronding en buren van eis f, eis a tot en met i, de uitkomst, de keuze van de 3 coins voor d(2), de variantcontrole | ja |
+| `app/scripts/loop/loop.ts` | datavastheid, laden, simulator met haken, blokbootstrap, volledige beoordeling, bevriezen, logboek, runprotocol (eigen commit, top, rondes), controles vooraf, stille stand, afscherming, reproductie, zelftoets, commando's | ja |
+| `app/scripts/loop/beoordeel.ts` | afronding en buren van eis f, de tabel van paragraaf 7, eis a tot en met i, de uitkomst, de keuze van de 3 coins voor d(2), de variantcontrole | ja |
 | `app/scripts/loop/data-manifest.json` | SHA-256 en grootte per databestand, einddatum 2026-11-29 | ja |
 | `app/tsconfig.json`, `app/package.json`, `app/package-lock.json`, `app/src/engine/`, de Node-versie | wat de code laat draaien | ja |
 | `app/scripts/loop/bevroren.json` | het bevriezingsbestand (bestaat pas na het bevriezen) | wordt na het bevriezen gecommit |
@@ -58,34 +58,47 @@ Klopt een van de vier eisen niet (BTC op en niet na de einddatum, 0 op de hoofds
 ## Zelftoets
 
 ```bash
-npx tsx scripts/loop/loop.ts zelftoets               # ongeveer 70 s, exitcode 0 als alles ja is
+npx tsx scripts/loop/loop.ts zelftoets               # ongeveer 80 s, exitcode 0 als alles ja is
 ```
 
-202 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt (bewijs:
-`/home/thom/dev/Kader-loop-bewijs/fix2/zelftoets.out`, `.err`, `.rc`). Op marktdata draaien alleen de
-kampioen, Nu, de ijklijnen, haken die exact de kampioen opleveren en de proefuitdager Nu; alles wat nieuw
-is, is getoetst op gemaakte reeksen, posities, candles en teksten met een met de hand uitgerekende
-uitkomst (de som staat in het commentaar).
+De zelftoets start ZONDER de Node-optie `--disallow-code-generation-from-strings`: een van zijn toetsen
+leest de generator uit `meting-algoritme.ts` met `new Function`, en de toetsen van de optie zelf draaien
+in een kindproces dat wel met de optie start.
+
+261 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt. Stdout is bij twee runs byte voor byte
+gelijk (de rekentijd van zelfcontrole (b) gaat naar stderr). Bewijs: `/home/thom/dev/Kader-loop-bewijs/fix3/zelftoets.out`,
+`.err`, `.rc`, de tweede run `zelftoets-2.*` en `zelftoets.cmp`. Op marktdata draaien alleen de kampioen,
+Nu, de ijklijnen, haken die exact de kampioen opleveren en de proefuitdager Nu; alles wat nieuw is, is
+getoetst op gemaakte reeksen, posities, candles, teksten, tijdelijke git-repo's en kindprocessen, met een
+met de hand uitgerekende uitkomst (de som staat in het commentaar).
 
 - Datavastheid; de simulator zonder haken bit voor bit gelijk aan `portefeuille()` (kampioen en Nu,
   hoofdset en holdout, met en zonder delisting -90%: elke keer 2572 van 2572 dagen en alle trades); de
   neutrale haken idem; de Markt van de hoofdset tegen `meting-kansen.ts`; `setUitRuw()` tegen `laadSet()`.
-- De uitbreidingen op gemaakte candles; de kluisachtige run (zie "Voor het latere kluisscript"), met
-  `setsVoor()`, `setUitRuw()` met candles na `tot`, een poorthaak die een andere poort geeft dan de
-  Markt samen met kandidaten uit de daghaak, en de kern over een BTC-reeks in twee stukken.
-- De verstoringstoets op vooruitkijken, in twee varianten: de vier haken op zich, en met deelposities,
-  een uitgesloten coin, `kernCoins` en `breedteVervaltOnder20`. Op beslisdag k + 1 ook het
-  gemeenschappelijke begin van de aanroepen van de bedraghaak.
-- De generator en de blokbootstrap; elke eis met gelijkheid op de grens (b, e en f ja, c nee); eis f
-  met een buur die bit voor bit gelijk is aan het midden; de afronding per soort en alle buren van
-  paragraaf 7 plus twee factoren; de weigeringen van de buren; `controle` alleen bij H6; de koppeling
-  in `beoordeelUitdager` (bull-dagen uit `bullDagen()`, eis h op de holdout, eis i op de holdout met
-  delisting); de bijdrage van een open positie; elke weigering van de variantcontrole; het logboek
-  (een goed logboek en dertien weigeringen); de pogingen; de afscherming (34 bronnen, waarvan 31 omwegen
-  die geweigerd worden en drie geldige baanbestanden, plus de drie echte); de stille stand (een
-  proefregel die via `console.log`, `console.error` met cijfers als letters, `process.stdout` en de tekst
-  van een fout probeert te lekken); de klasse en plek van een fout; `contractOpen` op gemaakte teksten.
+- De uitbreidingen op gemaakte candles; de kluisachtige run (zie "Voor het latere kluisscript").
+- De verstoringstoets op vooruitkijken, in twee varianten.
+- De generator en de blokbootstrap; elke eis met gelijkheid op de grens; eis f met een buur die bit voor
+  bit gelijk is aan het midden; de afronding per soort en alle buren van paragraaf 7; de koppeling in
+  `beoordeelUitdager`; de bijdrage van een open positie; de variantcontrole.
+- Fix 3: de tabel van paragraaf 7 (H1 tot en met H8 door, vijf afwijkingen geweigerd, waaronder H8 met de
+  rem als factor); percentages alleen als fractie in (0, 1]; een gewijzigde voorwaarde met een nieuw getal
+  met en zonder instelling; een vast percentage ("8%" is 0,08); het logboek met de nieuwe regels (een goed
+  logboek en 23 weigeringen); de rondes van paragraaf 9 op gemaakte logboeken; de afscherming (de omwegen
+  van de review); de diep bevroren hypothese; het git-scenario van ronde 1 en de variantronde in een
+  tijdelijke repo (zie "Ronde 1 in git, getoetst"); het bevriezen van ingebouwde objecten en de Node-optie
+  in kindprocessen; een baanbestand dat `coinVan` importeert; `bevriesTelling` op gemaakte data.
 - De zelfcontroles (a) tot en met (d), de reproductie van een uitdagerreeks (Nu) en de telling.
+
+**Ronde 1 in git, getoetst** (een tijdelijke repo buiten de worktree met drie gemaakte baanbestanden en
+acht commits vóór de run in de echte volgorde, waarbij `baan-selectie.ts` bij H1, H4, H5, H6 en H7 en
+`baan-poort.ts` bij H2 en H8 verandert; alleen `controleerGit`, geen run): een run weigert zolang aan de
+top niet alle acht regels staan; elk van de acht ids komt op zijn eigen commit door de controles; een id
+op de commit van een ander id weigert; een herhaling op een nakomeling met alleen een pogingbestand gaat
+door als poging 2; een nakomeling met een andere wijziging weigert; een pogingbestand in een andere ref
+telt mee en een `H2.json` in een andere ref weigert; een werkmap die niet schoon is weigert; na een
+codefix is de codefix-commit de eigen commit en weigert de oude; H2v weigert zonder
+`VARIANTRONDE-DICHT` en gaat daarna door; een commit die een regel van het logboek wijzigt houdt een run
+tegen.
 
 ## Bevriezen: de checklist
 
@@ -94,72 +107,97 @@ contract en de data niet meer.
 
 1. **Contract mergen.** Merge commit `ecbd30a` (het contract in zijn eindversie) in deze branch. Toon
    dat het contract geen open plek meer heeft: `npx tsx scripts/loop/loop.ts contract` geeft
-   "0 melding(en)" (op 1 dec 2026 al gecontroleerd op de tekst in `/home/thom/dev/Kader-contract`:
-   `/home/thom/dev/Kader-loop-bewijs/fix2/contract-ecbd30a.out`).
+   "0 melding(en)".
 2. **Zelftoets.** `npx tsx scripts/loop/loop.ts zelftoets` eindigt met exitcode 0; bewaar stdout,
    stderr en de exitcode buiten de repo.
 3. **Byte-vergelijking.** Draai de negen onderdelen van "Byte-identiteit" hieronder op HEAD en vergelijk
    met `cmp` tegen `/home/thom/dev/Kader-loop-bewijs/basis/`: 18 van 18 gelijk.
-4. **Werkmap schoon.** `git status --porcelain` is leeg; onder `app/scripts` en `app/src` staan geen
-   genegeerde, uitgezonderde of als ongewijzigd gemarkeerde bestanden (`bevries` controleert dat).
+4. **Werkmap schoon, op de looptak.** `git status --porcelain` is leeg; HEAD staat op de tak waarop de
+   loop zal lopen (de looptak, de TOP), niet los. Onder `app/scripts` en `app/src` staan geen genegeerde,
+   uitgezonderde of als ongewijzigd gemarkeerde bestanden (`bevries` controleert dat).
 5. **Bevriezen.** `npx tsx scripts/loop/loop.ts bevries`. Het schrijft
-   `app/scripts/loop/bevroren.json` (weigert als het al bestaat) en print aan het einde het blok voor
-   het logboek. Bewaar de uitvoer.
+   `app/scripts/loop/bevroren.json` (versie 3, met `tak` = de naam van de looptak; weigert als het al
+   bestaat) en print aan het einde het blok voor het logboek. Bewaar de uitvoer.
 6. **Committen.** Maak `docs/algoritme-loop-logboek.md` aan met het sjabloon hieronder en zet het
-   geprinte blok er in een codeblok in (de regel `BEVROREN sha256=... commit=...` wordt door elke run
-   gelezen). Commit `bevroren.json` en het logboek samen: "bevriezing".
-7. **Controle.** `git diff --numstat` van elke latere logboekcommit toont nul verwijderde regels.
+   geprinte blok er in een codeblok in (de regel `BEVROREN sha256=... commit=... tak=...` wordt door
+   elke run gelezen). Commit `bevroren.json` en het logboek samen op de looptak: "bevriezing".
+7. **Controle.** Elke run controleert mechanisch dat het logboek sinds de bevriezing alleen groeit (zie
+   "Een run"); `git diff --numstat` van een logboekcommit toont nul verwijderde regels.
 
 Een echte bevriezing weigert als het pad niet `app/scripts/loop/bevroren.json` is, als het bestand al
-bestaat, als de werkmap niet schoon is, als er verborgen bestanden onder `app/scripts` of `app/src`
-staan, als een bestand onder `app/src/engine` afwijkt van HEAD, als het contract een open plek heeft,
-of als de telling van paragraaf 4 niet klopt. In deze worktree heeft het contract nog de oude versie,
-dus `bevries` weigert hier (getoond: `/home/thom/dev/Kader-loop-bewijs/fix2/bevries-echt.out`).
+bestaat, als HEAD los staat, als de werkmap niet schoon is, als er verborgen bestanden onder
+`app/scripts` of `app/src` staan, als een bestand onder `app/src/engine` afwijkt van HEAD, als het contract
+een open plek heeft, of als de telling van paragraaf 4 niet klopt. In deze worktree heeft het contract nog
+de oude versie, dus `bevries` weigert hier en laat geen `bevroren.json` achter (getoond:
+`/home/thom/dev/Kader-loop-bewijs/fix3/bevries-echt.out`).
 
 Een proefbevriezing (`bevries --proef --uit <map>`) slaat de weigering bij een niet-schone werkmap en
-een open contract over en moet naar een map buiten de repo.
+een open contract over en moet naar een map buiten de repo. Ook zij legt de tak vast.
 
-Het bevriezingsbestand (versie 2) bevat: `soort` (`echt` of `proef`), de commit, of de werkmap schoon
-was, de Node-versie, de git-blobhashes VAN DE BESTANDEN OP SCHIJF (`git hash-object`) van
-`app/package-lock.json`, `meting-algoritme.ts`, `meting-kansen.ts`, het contract, `beoordeel.ts`,
+Het bevriezingsbestand (versie 3) bevat: `soort` (`echt` of `proef`), de commit, de looptak (`tak`), of
+de werkmap schoon was, de Node-versie, de git-blobhashes VAN DE BESTANDEN OP SCHIJF (`git hash-object`)
+van `app/package-lock.json`, `meting-algoritme.ts`, `meting-kansen.ts`, het contract, `beoordeel.ts`,
 `loop.ts`, `data-manifest.json`, `app/tsconfig.json` en `app/package.json`, de tree-hash van
 `app/src/engine` (alleen als elk bestand op schijf gelijk is aan HEAD) en de blobhash van elk bestand
 daaronder, de SHA-256 van het manifest, de einddatum, de bestanden per einddag, de telling van paragraaf
 4, de datums en zeven dagreeksen met elk een SHA-256 over de exacte doubles: de kampioen op de hoofdset
 en de holdout, elk met en zonder delisting -90%, BTC houden, BTC boven EMA200 en Nu op de hoofdset.
 
-`soort` zit in de SHA-256 van het bestand en die SHA-256 staat in het logboek: een met de hand omgezette
-proefbevriezing past niet meer bij de regel `BEVROREN`. Een echte run vraagt bovendien dat het bestand
-op `app/scripts/loop/bevroren.json` staat en zo in HEAD gecommit is, dat `werkmapSchoon` waar was en
-dat de commit van de bevriezing een voorouder van HEAD is.
+`soort` en `tak` zitten in de SHA-256 van het bestand en die SHA-256 staat in het logboek: een met de
+hand omgezette proefbevriezing of tak past niet meer bij de regel `BEVROREN`. Een echte run vraagt
+bovendien dat het bestand op `app/scripts/loop/bevroren.json` staat en zo in HEAD gecommit is, dat
+`werkmapSchoon` waar was en dat de commit van de bevriezing een voorouder van HEAD en van de top is.
 
 ## Het logboek
 
-`docs/algoritme-loop-logboek.md` groeit alleen. Het script leest er alleen regels uit die aan het
-begin van de regel met `BEVROREN`, `VOOR-RUN` of `CODEFIX` beginnen, precies in deze vorm (velden met
-één spatie ertussen):
+`docs/algoritme-loop-logboek.md` groeit alleen. Het script leest er alleen regels uit die aan het begin
+van de regel met een van deze woorden beginnen, precies in deze vorm (velden met één spatie ertussen):
 
 ```
-BEVROREN sha256=<64 hex> commit=<40 hex>
+BEVROREN sha256=<64 hex> commit=<40 hex> tak=<naam van de looptak>
 VOOR-RUN id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
 CODEFIX id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
+ZONDER-UITSLAG id=<id>
+GEEN-VARIANT id=<Hn>
+VARIANTRONDE-DICHT
 ```
 
-`baanhash` is `git hash-object app/scripts/loop/baan-<baan>.ts` van het baanbestand in die commit. Een
-regel die met zo'n woord begint maar niet in deze vorm staat, is een fout. Zet ze in een codeblok zodat
-Markdown ze niet verandert. Wat het script controleert (een fout ergens in het logboek houdt elke run
-tegen):
+`baanhash` is `git hash-object app/scripts/loop/baan-<baan>.ts` van het baanbestand in die commit.
+`ZONDER-UITSLAG` zet de integrator voor een run die als run telt zonder uitslagbestand (hij printte een
+uitslaggetal, of hij had na drie technisch mislukte pogingen nog geen uitslagbestand; paragraaf 6 en 9):
+verworpen, elke eis nee, geen variant. Dat geldt ook voor een variant (`H2v`). `GEEN-VARIANT` en
+`VARIANTRONDE-DICHT` horen bij de variantronde (paragraaf 9 punt 3). Een regel die met zo'n woord begint
+maar niet in deze vorm staat, is een fout. Zet ze in een codeblok zodat Markdown ze niet verandert.
+
+**Een fout in het logboek is blijvend**: het logboek groeit alleen, dus een verkeerde regel houdt elke
+latere run tegen. Toets een nieuwe regel daarom eerst in een wegwerpkloon (de regel daar committen en
+`controleer-run` draaien) voordat hij op de top komt.
+
+Wat het script op het logboek AAN DE TOP controleert (een fout ergens houdt elke run tegen):
 
 - precies één regel `BEVROREN`, vóór elke regel `VOOR-RUN` of `CODEFIX`, met de SHA-256 van het
-  bevriezingsbestand;
+  bevriezingsbestand, zijn commit en zijn tak;
 - elk id heeft hoogstens één regel `VOOR-RUN`; geen twee ids met dezelfde `K`;
 - H1 tot en met H8 hebben `K` = 41 tot en met 48 (Hn heeft `K` = 40 + n) en staan in die volgorde;
 - varianten (H1v tot en met H8v) staan na de regels van alle acht, in de volgorde H1v tot en met H8v,
   met `K` = 49, 50, ... zonder gat;
 - een `CODEFIX` staat na de `VOOR-RUN` van hetzelfde id, met dezelfde `K` en baan;
-- voor de run zelf: het id heeft een regel `VOOR-RUN` in deze baan, de `K` in het baanbestand is die
-  `K`, de hash van het baanbestand op schijf is de `baanhash` van de laatste regel van dit id (na een
-  codefix die van de codefix), en bij H1 tot en met H8 staan alle acht regels `VOOR-RUN` er al.
+- een `ZONDER-UITSLAG` staat na de `VOOR-RUN` van dat id, hoogstens één per id;
+- een `GEEN-VARIANT` alleen voor H1 tot en met H8 (niet H6), hoogstens één per id, na alle acht regels
+  `VOOR-RUN`, en niet samen met een variant van hetzelfde id;
+- hoogstens één `VARIANTRONDE-DICHT`, na alle acht regels `VOOR-RUN` en na elke variant en elke
+  `GEEN-VARIANT`.
+
+En voor een run (de rondes van paragraaf 9, aan de top):
+
+- **H1 tot en met H8**: alle acht regels `VOOR-RUN` staan er; het id heeft geen `ZONDER-UITSLAG`.
+- **Een variant**: elk van de acht heeft aan de top een uitslagbestand `uitslag/<Hn>.json` of een regel
+  `ZONDER-UITSLAG`; er zijn minder dan twee mogelijke finalisten (uitkomst kandidaat of bewezen, H6 en H5
+  niet meegeteld: H5 is volgens paragraaf 9 een kandidaat zonder kluistoets); elke verworpen hypothese
+  (uitkomst verworpen of `ZONDER-UITSLAG`) heeft precies één van een regel `VOOR-RUN` voor haar variant
+  of `GEEN-VARIANT`, een hypothese met een andere uitkomst geen van beide; `VARIANTRONDE-DICHT` staat er;
+  en in de eigen commit van de variant hadden alle acht al een uitslagbestand (of een eerdere
+  `ZONDER-UITSLAG`).
 
 **Sjabloon** (het logboek wordt bij het bevriezen aangemaakt, niet eerder):
 
@@ -171,7 +209,7 @@ Alleen toevoegen: een commit wijzigt of verwijdert geen bestaande regel (`git di
 ## Bevriezing
 
 ```
-<het blok dat bevries print, met als eerste regel BEVROREN sha256=... commit=...>
+<het blok dat bevries print, met als eerste regel BEVROREN sha256=... commit=... tak=...>
 ```
 
 ## Baan poort (H2, H8)
@@ -198,91 +236,149 @@ VOOR-RUN id=H2 K=42 baan=poort baanhash=<git hash-object app/scripts/loop/baan-p
 ## Baan uitstap (H3)
 
 ## Baan selectie en verdeling (H1, H4, H5, H6, H7)
+
+## Variantronde
+
+```
+GEEN-VARIANT id=H1
+VARIANTRONDE-DICHT
+```
 ````
 
 ## Een run: de checklist
 
-1. **Het baanbestand schrijven.** De baan zet de hypothese in haar baanbestand (de uitleg staat
-   bovenin elk baanbestand). Elke getalsinstelling draagt haar soort (`aantal`, `procent` of `factor`)
-   en de buren precies op 0,7x en 1,4x afgerond zoals eis f; anders weigert de run vóór het rekenen.
-   `controle` staat alleen bij H6.
+Begrippen. De **eigen commit** van een id is de commit die de laatste regel `VOOR-RUN` of `CODEFIX` voor
+dat id aan het logboek toevoegde (het script vindt hem met `git blame` op het logboek aan de top). De
+**top** is de looptak die bij het bevriezen is vastgelegd (`tak` in `bevroren.json` en in de regel
+`BEVROREN`); het script leest het logboek van de top met `git show <tak>:docs/algoritme-loop-logboek.md`.
+Een run draait altijd in een eigen worktree op zijn eigen commit (contract paragraaf 6): een latere commit
+in hetzelfde baanbestand heeft een andere baanhash.
+
+Een run, een controle vooraf en een reproductie starten met codegeneratie uit tekst uitgeschakeld (de
+Node-optie, zie "De afscherming"); zonder de optie weigeren ze:
+
+```bash
+node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts <commando> ...
+```
+
+1. **Het baanbestand schrijven.** De baan zet de hypothese in haar baanbestand (de uitleg staat bovenin
+   elk baanbestand). Elke getalsinstelling draagt haar soort (`aantal`, `procent` of `factor`) en de
+   buren precies op 0,7x en 1,4x afgerond zoals eis f; een percentage staat als fractie in (0, 1]. Een
+   hypothese H1 tot en met H8 heeft precies de instellingen van `PARAGRAAF7` in `beoordeel.ts` (namen,
+   soort, midden, buren). `controle` staat alleen bij H6.
 2. **Alleen op zelfgemaakte candles toetsen.** Nooit een regel, een deel ervan, een buur of een proef op
    marktdata (contract paragraaf 6). Gebruik gemaakte candles en reken de uitkomst met de hand uit.
 3. **De handmatige controle van het baanbestand (verplicht).** De afscherming van het script is
    mechanisch (zie "De afscherming") maar sluit niet elke omweg uit; de integrator leest het
    baanbestand regel voor regel: alleen namen uit `TOEGESTAAN_UIT_LOOP`, geen toestand tussen runs,
    niets naar het scherm, een regel leest alleen via de Blik.
-4. **De commit vóór de run.** In het logboek, onder de kop van de baan: id, de hypothese in één zin,
-   mechanisme, verwachte richting en grootte, instellingen met buren, `K` (bij een variant de drie
-   aftekeningen), en de regel `VOOR-RUN id=... K=... baan=... baanhash=...` met
-   `git hash-object app/scripts/loop/baan-<baan>.ts`. Commit het baanbestand en het logboek samen.
-   **Ronde 1: eerst alle acht commits vóór de run (H1 tot en met H8, `K` 41 tot en met 48), dan pas de
-   eerste run.** Het script weigert een run van H1 tot en met H8 zolang niet alle acht regels er staan.
-5. **De run in een eigen worktree op die commit.** Elke run draait met de werkmap op zijn eigen commit
-   vóór de run (een latere commit in hetzelfde baanbestand heeft een andere baanhash):
+4. **De commit vóór de run, op de top.** In het logboek, onder de kop van de baan: id, de hypothese in
+   één zin, mechanisme, verwachte richting en grootte, instellingen met buren, `K` (bij een variant de
+   drie aftekeningen), en de regel `VOOR-RUN id=... K=... baan=... baanhash=...` met
+   `git hash-object app/scripts/loop/baan-<baan>.ts`. Commit het baanbestand en het logboek samen op de
+   looptak. Die commit is de eigen commit van het id.
+   **Ronde 1: eerst alle acht commits vóór de run (H1 tot en met H8, `K` 41 tot en met 48, in die
+   volgorde), dan pas de eerste run.** Het script weigert een run van H1 tot en met H8 zolang aan de top
+   niet alle acht regels staan. H1, H4, H5, H6 en H7 delen `baan-selectie.ts`, H2 en H8 delen
+   `baan-poort.ts`: na de acht commits staat elk id in zijn eigen commit met zijn eigen baanhash.
+5. **De controle vooraf (voor de integrator).** In de run-worktree (stap 6):
+   `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run <baan> <id>`
+   doet alle controles van de run die geen marktdata nodig hebben, laadt geen marktdata en schrijft
+   niets. Een weigering hier of in de run zelf vóór het uitvoerbestand kost geen poging. Het kan ook
+   vóór het uitgeven van K, met de regel in een wegwerpkloon.
+6. **De run in een eigen worktree op de eigen commit:**
 
    ```bash
-   git worktree add --detach ../Kader-run-H2 <commit vóór de run van H2>
+   git worktree add --detach ../Kader-run-H2 <eigen commit van H2>
    cd ../Kader-run-H2/app
    npm ci --ignore-scripts                     # een echte map node_modules (een symlink is niet genegeerd)
    npx tsx scripts/loop/loop.ts kopieer-data --van /home/thom/dev/Kader-loop-data
    node --version                              # moet de Node-versie van de bevriezing zijn
-   npx tsx scripts/loop/loop.ts run poort H2
+   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run poort H2
+   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts run poort H2
    ```
 
-   De run schrijft `scripts/loop/uitslag/H2.poging-1.uitvoer.txt` en, als hij slaagt,
-   `scripts/loop/uitslag/H2.json`.
-6. **De commit na de run** komt op de top van de branch (in de gewone worktree): kopieer
-   `uitslag/H2.json` en `uitslag/H2.poging-*.uitvoer.txt` erheen en zet in het logboek per eis ja of nee
-   met het getal, de uitkomst en het besluit. Een eis zonder uitkomst in het uitslagbestand telt als nee.
-7. **Het logboek groeit alleen.** `git diff --numstat` van elke logboekcommit toont nul verwijderde regels.
-8. Verwijder de run-worktree (`git worktree remove ../Kader-run-H2`).
+   De run schrijft `scripts/loop/uitslag/H2.poging-<n>.uitvoer.txt` en, als hij slaagt,
+   `scripts/loop/uitslag/H2.json`. De looptak hoeft daarvoor niet uitgecheckt te zijn: de run-worktree
+   deelt de refs van de repo, dus `<tak>` is daar de top.
+7. **De commit na de run.** In de run-worktree:
+   `git add scripts/loop/uitslag/H2.json scripts/loop/uitslag/H2.poging-*.uitvoer.txt && git commit -m "H2 uitslag"`.
+   Breng die commit naar de top: in de gewone worktree op de looptak `git cherry-pick -x <die commit>`
+   (de commit raakt alleen bestanden onder `uitslag/`, dus er is geen conflict). Kopiëren en op de top
+   committen mag ook, maar dan zijn de bestanden byte voor byte dezelfde. De logboekregels van na de
+   run (per eis ja of nee met het getal, de uitkomst en het besluit; een eis zonder uitkomst telt als
+   nee) komen ALLEEN aan de top, in een eigen commit; nooit in de run-worktree.
+8. **Reproduceren** (paragraaf 10 punt 2) in de run-worktree, na de commit van stap 7:
+   `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts reproduceer scripts/loop/uitslag/H2.json`.
+9. Verwijder de run-worktree (`git worktree remove ../Kader-run-H2`).
 
-**Een technisch mislukte poging** (geen uitslagbestand): commit het uitvoerbestand IN DE RUN-WORKTREE
-(`git add scripts/loop/uitslag/H2.poging-1.uitvoer.txt && git commit -m "H2 poging 1 mislukt"`). Die
-commit heeft dezelfde bevroren hashes en dezelfde baanhash (lezing 17 van het contract), dus de herhaling
-draait daarop en telt de poging mee. Kopieer het bestand ook naar de top van de branch en commit het daar.
-Herhaal dan de run in de run-worktree: hij schrijft `H2.poging-2.uitvoer.txt`. Hoogstens drie pogingen;
-de vierde weigert met de melding dat de run volgens paragraaf 9 als run zonder uitslagbestand telt
-(verworpen, elke eis nee, geen variant). **Een codefix** is een nieuwe commit vóór de run op de top van
-de branch die alleen het baanbestand raakt, met een regel `CODEFIX id=H2 K=42 baan=poort baanhash=...`
-in het logboek; de run draait dan in een nieuwe run-worktree op de codefix-commit (die de eerder
-gecommitte pogingbestanden al bevat) en alleen zijn eigen id.
+**Wat de run aan git controleert** (`controleerGit`, vóór het uitvoerbestand): een schone werkmap; HEAD
+is de eigen commit, of een nakomeling waarvan `git diff --name-only <eigen commit> HEAD` alleen
+`app/scripts/loop/uitslag/<id>.poging-<n>.uitvoer.txt` bevat; de eigen commit is een voorouder van de top
+(`git merge-base --is-ancestor`); het logboek in HEAD is een prefix van het logboek aan de top, en dat
+geldt ook voor het logboek in elke commit sinds de bevriezing die het logboek raakt (het logboek groeit
+alleen); HEAD noemt de regel van dit id; de bevriezingscommit is een voorouder van HEAD en van de top; de
+hash van het baanbestand op schijf is de baanhash uit de regel; de `K` in het baanbestand is de `K` uit
+het logboek; en de rondes hierboven.
+
+**Een technisch mislukte poging** (geen uitslagbestand): commit het uitvoerbestand meteen IN DE
+RUN-WORKTREE (`git add scripts/loop/uitslag/H2.poging-1.uitvoer.txt && git commit -m "H2 poging 1 mislukt"`)
+en zet het ook op de top (cherry-pick, zoals bij stap 7). De herhaling draait in de run-worktree op die
+nakomeling (contract lezing 17) en schrijft `H2.poging-2.uitvoer.txt`. Hoogstens drie pogingen; de
+vierde weigert: de run telt volgens paragraaf 9 als run zonder uitslagbestand, en de integrator zet
+`ZONDER-UITSLAG id=H2` aan de top.
+
+**Een codefix** is een nieuwe commit vóór de run op de top die alleen het baanbestand raakt, met een
+regel `CODEFIX id=H2 K=42 baan=poort baanhash=...` in het logboek. Die commit is daarna de eigen commit
+van H2: de oude commit vóór de run weigert. De run draait in een nieuwe run-worktree op de codefix-commit
+en alleen zijn eigen id. Staan er in hetzelfde baanbestand regels van latere hypotheses, dan raakt dat
+de andere ids niet: hun eigen commit en baanhash blijven die van hun eigen regel.
+
+**Pogingen tellen.** Het aantal pogingen en "bestaat al" tellen over de vereniging van de map op schijf
+en de geschiedenis van alle refs (`git log --all --name-only -- app/scripts/loop/uitslag`, ook HEAD en
+de top). Dat is geen harde garantie: een poging waarvan het uitvoerbestand nooit gecommit en daarna
+weggegooid is, ziet het script niet. Daarom commit de integrator elke poging direct.
 
 **Wat de run doet**, in deze volgorde:
 
-1. Vóór de eerste regel uitvoer, en alles samen in één weigering: het id (`H1` tot en met `H8v`, een
-   proefrun `P1`, `P2`, ...), een schone werkmap, geen verborgen bestanden, de bevriezing (soort, plek,
-   gecommit, werkmap schoon, voorouder van HEAD), alle hashes op schijf tegen de bevriezing (ook de
-   engine per bestand, tsconfig, package.json en het manifest), de Node-versie, het contract in HEAD
-   zonder open plek, het logboek in HEAD (alles hierboven), de baanhash, geen bestaand `<id>.json` en
-   hoogstens twee eerdere pogingen.
+1. De controles vooraf (`controleerRunVooraf`, ook `controleer-run`), alles samen in één weigering:
+   het id (`H1` tot en met `H8v`, een proefrun `P1`, `P2`, ...), codegeneratie uit tekst uit, geen
+   verborgen bestanden, de bevriezing (versie 3, soort, plek, gecommit, werkmap schoon, tak), alle hashes
+   op schijf tegen de bevriezing, de Node-versie, het contract in HEAD zonder open plek, en `controleerGit`
+   hierboven. Daarna de afscherming van het baanbestand van DEZE baan (een ander baanbestand wordt niet
+   geladen), het bevriezen van de ingebouwde objecten, het importeren, de diep bevroren kopie, en de
+   hypothese: één keer in het baanbestand, de vorm, `K` gelijk aan het logboek, de buren (eis f),
+   paragraaf 7, bij een variant de variantcontrole (met de regel-alinea van de ouder uit het contract in
+   HEAD en het uitslagbestand van de ouder aan de top). Tot hier is er geen uitvoerbestand.
 2. Het uitvoerbestand van deze poging openen; vanaf hier gaat alle uitvoer ook daarheen. De hashes, de
-   bevriezing, de logboekregel en de baanhash worden geprint.
-3. De afscherming van alle drie de baanbestanden op de bytes op schijf, dan het importeren met de
-   extensie `.ts` (precies dat bestand), dan controleren dat de bytes niet veranderd zijn.
-4. De hypothese: één keer in de baanbestanden, in deze baan, de vorm (`controleerHypothese`), `K` gelijk
-   aan het logboek, de buren (weigering vóór het rekenen), bij een variant de variantcontrole (met de
-   regel-alinea van de ouder uit het contract in HEAD en het uitslagbestand van de ouder).
-5. De data, de einddatum, de bestanden per einddag en de telling tegen de bevriezing; de zeven bevroren
+   bevriezing, de eigen commit, de top, de logboekregel, de baanhash en de poging worden geprint.
+3. De data, de einddatum, de bestanden per einddag en de telling tegen de bevriezing; de zeven bevroren
    reeksen bit voor bit reproduceren met de hypothese uitgeschakeld.
-6. Rekenen in de stille stand (zie hieronder): de hoofdset op het midden, elke buur, de holdout, de
-   holdout met delisting -90% en de herruns van d(2).
-7. Eén schrijfactie: `uitslag/<id>.json`, en pas daarna de samenvatting.
+4. Rekenen in de stille stand (zie hieronder): de hoofdset op het midden, elke buur, de holdout, de
+   holdout met delisting -90% en de herruns van d(2). Daarna de afdruk van de ingebouwde objecten
+   vergelijken; een verschil maakt de run ongeldig (geen uitslagbestand).
+5. Eén schrijfactie: `uitslag/<id>.json`, en pas daarna de samenvatting.
 
 **Het uitslagbestand** bevat per eis `ja` en het getal (met de tussengetallen), het hoofdgetal (alle
 dagen; dit is "sterkste" van paragraaf 9), ter informatie het hoofdgetal over 1 jan 2020 t/m de
 einddatum (beslist niets), de uitkomst, het antwoord op de controlevraag (H6), `K`, de poging, de
-instellingen met soort en buren, de variantvelden, de commit, de Node-versie, alle hashes, het
-baanbestand en zijn hash, de SHA-256 van manifest en bevriezing, het aantal onderdrukte schrijfacties,
-de bijdragen van de 3 coins van d(2), de rekentijd en **de dagreeks van het vermogen van de uitdager op
-de hoofdset** (`reeks`: datums, exacte doubles en een SHA-256 over de doubles).
+instellingen met soort en buren, de variantvelden, HEAD, de eigen commit, de tak, de top, de logboekregel,
+de Node-versie, alle hashes, het baanbestand en zijn hash, de SHA-256 van manifest en bevriezing, het
+aantal onderdrukte schrijfacties, de bijdragen van de 3 coins van d(2), de rekentijd en **de dagreeks van
+het vermogen van de uitdager op de hoofdset** (`reeks`: datums, exacte doubles en een SHA-256 over de
+doubles).
 
-**Reproduceren.** `npx tsx scripts/loop/loop.ts reproduceer scripts/loop/uitslag/H2.json` controleert dat
-de bevroren hashes en de hash van het baanbestand op schijf gelijk zijn aan wat het uitslagbestand noemt,
-draait dezelfde uitdager (zelfde id, of dezelfde proefuitdager) op de hoofdset en vergelijkt de dagreeks
-bit voor bit (en zijn eigen SHA-256). Uitkomst ja (exitcode 0) of nee (exitcode 1). Dit is wat een later
-kluisscript per finalist eerst moet halen (paragraaf 10 punt 2). Draai het in de run-worktree van die run.
+**Reproduceren.** `reproduceer <uitslagbestand>` accepteert alleen een uitslagbestand dat (a) in HEAD of
+aan de top gecommit is en byte voor byte gelijk is aan het bestand op schijf, (b) een id heeft met een
+regel `VOOR-RUN` of `CODEFIX` aan de top waarvan de baanhash de hash van het baanbestand op schijf is (en
+dezelfde `K` en baanhash als het uitslagbestand), en (c) dezelfde hashes en hetzelfde bevriezingsbestand
+noemt als `bevroren.json`. Het doet dezelfde controles vooraf als een run (codegeneratie uit, schone
+werkmap, bevriezing, afscherming en bevriezen van de ingebouwde objecten, data), draait dezelfde
+uitdager op de hoofdset in de stille stand en vergelijkt de dagreeks bit voor bit (en zijn eigen
+SHA-256). Een fout tijdens het rekenen geeft alleen de stap en de klasse. Uitkomst ja (exitcode 0) of nee
+(exitcode 1). Een proefuitslag (P-id) reproduceert alleen met `--bevroren <proefbevriezing>`. Dit is wat
+een later kluisscript per finalist eerst moet halen (paragraaf 10 punt 2). De zeven bevroren reeksen
+reproduceert `reproduceer` niet opnieuw (dat doet elke run).
 
 **De stille stand.** Tussen het begin van het rekenen en het uitslagbestand gaat alleen de eigen
 voortgang van het harnas naar buiten: de vaste namen van de stappen. Elke andere schrijfactie naar
@@ -295,18 +391,19 @@ er tijdens het rekenen iets anders dan het harnas, dan staat in de uitvoer dat d
 als run kan tellen; de integrator beslist aan de hand van het logboek. Zoek een fout op gemaakte candles,
 nooit met een tweede poging op marktdata om de tekst te zien.
 
-**Looptijd** (1 dec 2026): zelftoets 71 s; proefbevriezing 43 s; een proefrun met Nu 43 s (laden en
-controles ongeveer 28 s, de reproductie van zeven reeksen ongeveer 13 s, de beoordeling 0,8 s). Elke
-instelling kost twee simulaties extra; de rekentijd van een regel met haken is niet gemeten (er mag geen
-hypothese op marktdata draaien buiten een run).
+**Looptijd** (1 dec 2026): zelftoets ongeveer 80 s; proefbevriezing ongeveer 45 s; een proefrun met Nu
+ongeveer 45 s (zie `/home/thom/dev/Kader-loop-bewijs/fix3/proefrun.out`). Elke instelling kost twee
+simulaties extra; de rekentijd van een regel met haken is niet gemeten (er mag geen hypothese op
+marktdata draaien buiten een run).
 
 **Proefrun.** `run <baan> P<n> --bevroren <proefbevriezing> --proef-uitdager nu|opslag [--uit <map>]`
 draait Nu of de kampioen plus 0,0001 per dag als uitdager, alleen tegen een proefbevriezing, met een id
 P1, P2, ... (Pn heeft `K` = 40 + n in het logboek), en schrijft naar `uitslag-proef/` (nooit naar
-`uitslag/`). Het logboek moet ook dan een regel `BEVROREN` met de SHA-256 van de proefbevriezing en een
-regel `VOOR-RUN` voor het proef-id hebben. Een echte run telt alleen H-ids en een proef alleen P-ids,
-zodat een proef nooit een echt id blokkeert. Het bewijs (in een tijdelijke kloon buiten de repo):
-`/home/thom/dev/Kader-loop-bewijs/fix2/proefrun.sh` en `proefrun.out`.
+`uitslag/`). Hetzelfde protocol: een regel `BEVROREN` met de SHA-256, commit en tak van de
+proefbevriezing, een regel `VOOR-RUN` voor het proef-id, de eigen commit, de top en de Node-optie; de
+rondes van paragraaf 9 gelden niet voor een proef. Een echte run telt alleen H-ids en een proef alleen
+P-ids. Het bewijs (in een tijdelijke kloon buiten de repo): `/home/thom/dev/Kader-loop-bewijs/fix3/proefrun.sh`
+en `proefrun.out`.
 
 ## De afscherming van baanbestanden
 
@@ -327,20 +424,51 @@ Geweigerd: elke andere import (ook dynamisch, `require`, `import.meta`); elk geb
 `constructor`, `prototype`, `__proto__`, `getPrototypeOf`, `setPrototypeOf`, `getOwnPropertyNames`,
 `getOwnPropertyDescriptor(s)`, `defineProperty`, `defineProperties`, `assign`, `caller`, `callee`,
 `prepareStackTrace`, `captureStackTrace`, `stackTraceLimit` en `random` (dus `Math.random`); een tekst
-met een van die namen; een berekende eigenschapsnaam uit tekst (`x['a' + b]`, `` x[`${y}`] ``); een
-expressie, `class`, `enum`, `let` of `var` op het hoogste niveau.
+met een van die namen; een berekende eigenschapsnaam uit tekst (`x['a' + b]`, `` x[`${y}`] ``); `this`
+en `with` (sinds fix 3: een baanbestand draait in de niet-strikte stand, zie hieronder); een expressie,
+`class`, `enum`, `let` of `var` op het hoogste niveau.
 
 **Toestand op moduleniveau**, mechanisch: geen `let` of `var` op het hoogste niveau; een `const` op het
-hoogste niveau die geen vast getal, tekst, waarheidswaarde, `null` of functie is (een object, een rijtje,
-de uitkomst van een aanroep) wordt nergens in het bestand gebruikt (alleen geëxporteerd, zoals
-`HYPOTHESES`); een toewijzing, `++`, `--` of `delete` mag alleen op een naam die binnen een functie
-gedeclareerd is (dus niet op een naam van het hoogste niveau, niet op een globale naam zoals `Math`, niet
-op `this`). Toestand per run hoort binnen `regel(w)` of de fabrieken van de haken, die per simulatie
-opnieuw worden aangeroepen.
+hoogste niveau bevat buiten een functielichaam geen aanroep, geen `new` en geen getagde template (dus
+geen `export const HYPOTHESES = maak();` en geen IIFE); `HYPOTHESES` is een letterlijke lijst; een `const`
+op het hoogste niveau die geen vast getal, tekst, waarheidswaarde, `null` of functie is wordt nergens in
+het bestand gebruikt (alleen geëxporteerd); een toewijzing, `++`, `--` of `delete` mag alleen op een naam
+die binnen een functie gedeclareerd is. Toestand per run hoort binnen `regel(w)` of de fabrieken van de
+haken, die per simulatie opnieuw worden aangeroepen.
 
-Deze controle sluit niet elke omweg uit (bijvoorbeeld een eigenschap van een ingebouwd object via een
-aanroep). **De controle door de integrator met de hand blijft daarom verplicht** in de commit vóór de run.
-Het script meldt ook hoe vaak het woord `throw` in een baanbestand staat.
+**Achter de syntaxboom** (fix 3):
+
+- **Ingebouwde objecten bevroren.** Vóór het importeren van een baanbestand bevriest het script `Math`,
+  `JSON`, `Object`, `Array`, `Number`, `String`, `Map`, `Set`, `Promise`, `Error`, `Boolean`, `Symbol`,
+  `RegExp` en `Function` met hun prototypes (`Object.freeze`). Met tsx werkt dat volledig: het harnas, de
+  simulator, de reproductie van de zeven reeksen en het schrijven van het uitslagbestand verdragen het
+  (getoond met een volledige proefrun). Een wijziging daarna, ook via een alias (`const m = Math;
+  m.log = () => 0`, wat de syntaxboom doorlaat), heeft geen effect. Let op: een baanbestand draait met
+  tsx in de niet-strikte stand (`app/package.json` heeft geen `"type"`), dus zo'n toewijzing faalt stil in
+  plaats van met een `TypeError`. Daarnaast legt het script vóór het importeren een afdruk vast van elke
+  eigen eigenschap van die objecten en van hun naam op `globalThis`; na het importeren en na het rekenen
+  moet die gelijk zijn, anders weigert de run (na het rekenen: ongeldig, geen uitslagbestand).
+- **Codegeneratie uit tekst uit.** Een berekende sleutel (`const k = ['con','structor'].join('');
+  (() => 0)[k]('return process')()`) laat de syntaxboom door. `run`, `controleer-run` en `reproduceer`
+  weigeren daarom als `new Function('return 1')` werkt; met de Node-optie
+  `--disallow-code-generation-from-strings` gooit zo'n aanroep een `EvalError`. tsx verdraagt de optie:
+  `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts ...` (getoond:
+  zelftoets en proefrun). Ook `NODE_OPTIONS=--disallow-code-generation-from-strings npx tsx ...` werkt.
+- **Diep bevroren hypothese.** Na het importeren kopieert het script `HYPOTHESES` diep (gewone objecten
+  en rijtjes, een getter één keer gelezen; elk ander soort object weigert) en bevriest elk niveau; de
+  functies blijven functies. Alle controles en al het rekenen gebeuren op die kopie, de namen in de
+  voortgangsregels ("buur van <naam>") ook. `regel` krijgt per aanroep een nieuw bevroren object met de
+  waarden.
+- **Een tweede module-instantie.** Importeert een baanbestand een waarde uit `./loop` (`coinVan`), dan
+  kan `loop.ts` een tweede keer als module geladen worden; een vlag op `globalThis` zorgt dat alleen de
+  eerste instantie een commando uitvoert (getoond in de proefrun, P3).
+
+Deze controles sluiten niet elke omweg uit. **De controle door de integrator met de hand blijft daarom
+verplicht** in de commit vóór de run. En een baanbestand kan altijd enkele bits laten lekken via een
+bewust gekozen fout, een crash of de looptijd: de klasse en de stap van een fout, en of een run mislukt,
+staan in het uitvoerbestand. De integrator ziet een fout uit een baanbestand in het uitvoerbestand
+("de fout ontstond in code van het baanbestand") en beslist volgens paragraaf 8. Het script meldt ook
+hoe vaak het woord `throw` in een baanbestand staat.
 
 ## Uitbreidingen van het harnas
 
@@ -393,6 +521,9 @@ Na de tweede review (fix 2), met de regels van de simulator die daarvoor zijn aa
 Na het bevriezen verandert `loop.ts` niet meer; een kluisscript leest alleen bestanden en gebruikt de
 geëxporteerde functies:
 
+0. Start met de Node-optie (`node --disallow-code-generation-from-strings --import tsx ...`) en laad het
+   baanbestand van een finalist met `laadBaanBestand(pad, naam)` (afscherming, bevriezen van de ingebouwde
+   objecten, diep bevroren kopie), uit de commit vóór zijn eigen run.
 1. Roep eerst `laadHarnas()` aan. Dat controleert de hoofddata tegen het manifest en laadt het harnas;
    dat past bij paragraaf 10 punt 2, dat eerst de reproductie op de hoofdset eist (`laadSets()` en
    `controleerReproductie()` tegen het bevriezingsbestand, en `reproduceerReeks()` per finalist tegen de
@@ -425,7 +556,14 @@ Besluit van Thom op 30 nov 2026 (contract paragraaf 14 punt 4): een variant mag 
 regel wijzigen; dat getal krijgt voor die variant buren op 0,7x en 1,4x en moet eis f halen. Er is geen
 schakelaar meer. De variantcontrole eist dat het vaste getal als enige nieuwe instelling in de variant
 staat, met dezelfde naam als het gewijzigde onderdeel, midden gelijk aan "wordt", de buren op 0,7x en
-1,4x afgerond naar zijn soort, en dat "was" als getal in de regel-alinea van de ouder staat.
+1,4x afgerond naar zijn soort, en dat "was" als getal in de regel-alinea van de ouder staat. Een
+percentage in de regel-alinea leest het script als fractie ("8%" is 0,08), net als een instelling van
+soort `procent`.
+
+Een gewijzigde voorwaarde (regelonderdeel) met een getal dat niet in de regel-alinea van de ouder stond
+(contract paragraaf 6: "dan is dat getal een vast getal met buren en eis f"): de variant geeft voor elk
+zo'n getal een nieuwe instelling met dat getal als midden, met soort en buren op 0,7x en 1,4x; geen
+andere nieuwe instelling. Een nieuw getal zonder instelling weigert.
 
 ## Gekozen lezingen
 
@@ -583,12 +721,14 @@ Fix 2 (review van de beoordelaar, het runprotocol en de simulator):
     de kernregel aan staat, vanaf de tweede candle van dat stuk.
 48. Het logboek: alleen regels die met `BEVROREN`, `VOOR-RUN` of `CODEFIX` beginnen, in de vorm van "Het
     logboek". Ronde 1 wordt afgedwongen: een run van H1 tot en met H8 draait pas als alle acht regels
-    `VOOR-RUN` er staan; een variant staat na alle acht.
+    `VOOR-RUN` er staan; een variant staat na alle acht. (Fix 3: ook `ZONDER-UITSLAG`, `GEEN-VARIANT` en
+    `VARIANTRONDE-DICHT`, en de rondes gaan over het logboek aan de top; lezing 56 en 57.)
 49. Proefruns hebben ids P1, P2, ... met dezelfde K-regel (Pn heeft `K` = 40 + n) en schrijven naar
     `uitslag-proef/`. Een echte run kijkt alleen naar H-ids in het logboek, een proef alleen naar P-ids.
 50. Een herhaling na een mislukte poging draait op een commit met dezelfde bevroren hashes en dezelfde
     baanhash waarin het uitvoerbestand van de mislukte poging gecommit is (in de run-worktree; contract
     lezing 17); het aantal pogingen is het aantal bestanden `<id>.poging-<n>.uitvoer.txt` in de map.
+    (Fix 3: geteld over de map en alle refs, lezing 59; de commit is een nakomeling van de eigen commit, lezing 55.)
 51. Hashes van de bestanden op schijf (`git hash-object`). De tree-hash van `app/src/engine` is die van
     HEAD als elk bestand op schijf dezelfde blob heeft en er geen ander bestand is; daarnaast staat elk
     bestand apart in de bevriezing. Bevroren zijn ook `app/tsconfig.json`, `app/package.json` en de
@@ -601,6 +741,34 @@ Fix 2 (review van de beoordelaar, het runprotocol en de simulator):
     mechanische lezing van "houdt geen toestand bij tussen runs" (contract paragraaf 8).
 54. `hoofdgetal2020` in het uitslagbestand is alleen ter informatie; "sterkste" in paragraaf 9 is het
     hoofdgetal over alle dagen van de periode.
+
+Fix 3 (review van het runprotocol, de afscherming en de rondes):
+
+55. De eigen commit van een id is de commit die zijn laatste regel `VOOR-RUN` of `CODEFIX` aan het
+    logboek toevoegde (`git blame` op het logboek aan de top). HEAD is die commit of een nakomeling met
+    alleen `uitslag/<id>.poging-<n>.uitvoer.txt` erbij (lezing 17 van het contract).
+56. De top is `refs/heads/<tak>`, met `tak` uit de bevriezing (versie 3) en de regel `BEVROREN`. De
+    controle dat het logboek alleen groeit: het logboek in HEAD en in elke commit van `<bevriezing>..<top>`
+    die het logboek raakt, is een prefix (als tekst) van het logboek aan de top.
+57. De rondes van paragraaf 9 gaan over het logboek en de uitslagbestanden aan de top. "Mogelijke
+    finalist" telt H5 niet mee (paragraaf 9: H5 is een kandidaat zonder kluistoets) en H6 niet. Een
+    hypothese met uitkomst kandidaat, bewezen of gemeten krijgt geen variant en geen `GEEN-VARIANT`; een
+    `ZONDER-UITSLAG` mag ook bij een variant.
+58. "Een variant wordt pas vastgelegd als alle acht een definitieve uitslag hebben" (paragraaf 9 punt 1)
+    is mechanisch: in de eigen commit van de variant staat voor elk van de acht een uitslagbestand, of het
+    logboek heeft vóór de regel van de variant een `ZONDER-UITSLAG`.
+59. Pogingen en "bestaat al" tellen over de map op schijf en `git log --all --name-only` van de map
+    (ook verwijderde bestanden in de geschiedenis tellen).
+60. De instellingen van H1 tot en met H8 hebben vaste namen (`PARAGRAAF7` in `beoordeel.ts`): H1
+    `BTC-deel`; H2 `marge`, `gemiddelden`, `tenMinste`; H3 `dagen`; H4 `band`; H5 `coins`, `dagen`; H6
+    `coins`, `dagen`; H7 `bovengrens`; H8 `rem`. De volgorde telt niet.
+61. Een percentage is een fractie in (0, 1]; `getallenIn` leest "N%" als N/100.
+62. Een gewijzigde voorwaarde met een nieuw getal: per nieuw getal een nieuwe instelling met dat getal
+    als midden (gelijkheid als getal), buren zoals eis f; geen nieuwe instelling zonder nieuw getal.
+63. Bevroren ingebouwde objecten en de afdruk: zie "De afscherming"; `Error`, `Boolean`, `Symbol`,
+    `RegExp` en `Function` komen er bovenop de lijst van de review bij, omdat het harnas ze verdraagt.
+64. `this` en `with` zijn geweigerd, omdat een baanbestand met tsx in de niet-strikte stand draait
+    (`this` in een gewone functie is daar het globale object).
 
 ## Byte-identiteit van de reparatie met de schakelaar uit
 
@@ -652,25 +820,41 @@ bestanden gedelist.
 
 ## Gaten in het contract
 
-De gaten 1 tot en met 11 uit de vorige versie van dit document zijn in contract `ecbd30a` gesloten of
-als lezing vastgelegd (eis h en i bij H1: lezing 5; H8: lezing 11; H7: lezing 10; d(2): de tekst van eis
-d; eis i op de holdout; eis f zonder instellingen: lezing 14; eis e gelijk: lezing 15; varianten:
-paragraaf 6 en lezing 16). Wat bij het bouwen van fix 2 opviel; het contract is niet gewijzigd en geen
-van deze punten houdt het bevriezen tegen:
+De gaten 1 tot en met 11 uit een eerdere versie van dit document zijn in contract `ecbd30a` gesloten of
+als lezing vastgelegd. Wat bij het bouwen opviel; het contract is niet gewijzigd en geen van deze punten
+houdt het bevriezen tegen.
 
-1. **Paragraaf 6, "een gewijzigde voorwaarde bevat geen getal dat niet al in de regel stond"**: "de
-   regel" is niet afgebakend. Gebouwd: de regel-alinea van de ouder in paragraaf 7 ("*Regel*:" tot de
-   lege regel), lezing 37. Voorstel: zo vastleggen.
-2. **Paragraaf 6, de herhaling op "exact dezelfde commit"** samen met "elke run draait op zijn eigen
-   commit vóór de run": het uitvoerbestand van een mislukte poging kan alleen meetellen als het in een
-   commit met dezelfde hashes staat. Gebouwd als lezing 50 (een commit in de run-worktree). Voorstel: zo
-   vastleggen.
-3. **Paragraaf 6 en 9, proefruns**: het contract noemt de proefuitdagers maar niet hun ids of hun plek in
+**Vier lezingen die naar het contract moeten** (gebouwd zoals hier staat; voorstel: als lezing in
+paragraaf 13 opnemen bij een volgende versie, het bevriezen hoeft er niet op te wachten):
+
+1. **De mediaan bij een even aantal** (H5, H6, lezing 8): het gemiddelde van de twee middelste candles
+   (lezing 21 hieronder; ook in het blok dat `bevries` voor het logboek print).
+2. **De kern kiest per dag het BTC-stuk met een candle** (H1, lezing 47): het stuk van BTC dat op de dag
+   een candle heeft en een candle ervoor.
+3. **Eis c en het blok 2023**: dag `t` telt mee als `datum[t]` op of na 1 jan 2023 ligt (de groei van 31
+   dec 2022 naar 1 jan 2023 hoort bij 2023; lezing 34).
+4. **"De regel" in voorwaarde 1 van een variant** (paragraaf 6, "een gewijzigde voorwaarde bevat geen
+   getal dat niet al in de regel stond"): de regel-alinea van de ouder in paragraaf 7 ("*Regel*:" tot de
+   lege regel; lezing 37).
+
+Verder:
+
+5. **Paragraaf 6, de herhaling op "exact dezelfde commit"** samen met "elke run draait op zijn eigen
+   commit vóór de run": gebouwd als lezing 50 en 55 (een nakomeling van de eigen commit met alleen
+   pogingbestanden). Geen wijziging nodig.
+6. **Paragraaf 6 en 9, proefruns**: het contract noemt de proefuitdagers maar niet hun ids of hun plek in
    het logboek. Gebouwd als lezing 49. Geen wijziging nodig.
-4. **Eis f, een buur die samenvalt met het midden bij een hypothese uit paragraaf 7**: "komt niet voor";
-   het script weigert dan ook (lezing 36). Geen wijziging nodig.
-5. **Paragraaf 8, "houdt geen toestand bij tussen runs"**: niet mechanisch omschreven. Gebouwd als
+7. **Paragraaf 8, "houdt geen toestand bij tussen runs"**: niet mechanisch omschreven. Gebouwd als
    lezing 53; de handmatige controle blijft verplicht.
+8. **Paragraaf 6, alleen toevoegen, zonder correctie.** Een verkeerde regel in het logboek (een typfout in
+   een `VOOR-RUN`, een tweede `GEEN-VARIANT`) kan niet meer weg en houdt elke latere run tegen; het
+   contract heeft geen route om een fout in het logboek te herstellen. Gebouwd: de controles zijn streng
+   en de integrator toetst een regel eerst in een wegwerpkloon. Voorstel voor een volgende versie: een
+   correctieregel die een eerdere regel met regelnummer intrekt, met een eigen commit. Het bevriezen hoeft
+   er niet op te wachten, maar de integrator moet het weten.
+9. **Paragraaf 9 punt 1, `ZONDER-UITSLAG` bij een variant**: het contract beschrijft de regel bij H1 tot
+   en met H8 en zegt dat voor een variant "dezelfde regel van drie technisch mislukte pogingen" geldt;
+   gebouwd: `ZONDER-UITSLAG` mag ook voor een variant. Geen wijziging nodig.
 
 ## Open punten
 
@@ -678,3 +862,5 @@ van deze punten houdt het bevriezen tegen:
 - De rekentijd van een hypothese met haken is niet gemeten (er mag geen hypothese op marktdata draaien
   buiten een run).
 - De echte bevriezing wacht op het mergen van contract `ecbd30a` (checklist "Bevriezen").
+- `reproduceer` reproduceert de zeven bevroren reeksen niet opnieuw; een kluisscript dat dat nodig heeft,
+  roept `controleerReproductie()` zelf aan.
