@@ -574,3 +574,88 @@ Procedure van de run:
 - De uitslag app/scripts/loop/kluis-uitslag/kluis.json en het pogingbestand worden direct gecommit, ook bij een mislukking.
 
 Procedure van een herhaling (contract paragraaf 10 punt 2): een herhaling mag alleen na een poging zonder uitslagbestand en zonder geprint uitslaggetal. Eerst wordt het pogingbestand van die poging gecommit. Dan volgt een codefix die alleen de laad- en kluiscode raakt, en onderaan het logboek een regel in de vorm KLUIS-CODEFIX poging=N blob=(40 hex) toets=(40 hex), met de git-blobs van de nieuwe kluis.ts en kluis.toets.ts. Daarna draait opnieuw `run`, die eerst opnieuw de reproductie haalt. Een pogingbestand dat niet op "Technisch mislukt" eindigt, of een slot zonder gecommit pogingbestand, blokkeert elke herhaling: dan beslist de eigenaar.
+
+### Kluis, de kluisrun en zijn uitslag
+
+- Datum: 1 dec 2026.
+- Dit blok is de kluisrun (contract paragraaf 10) en zijn uitslag, met het eindoordeel volgens contract paragraaf 11.
+
+De run:
+
+- Plaats: de worktree /home/thom/dev/Kader-run-kluis van de repo /home/thom/dev/Kader (geen losse kloon, lezing 14), losse HEAD op 067ffacb285e0cccecb18b773ed7a248c46d129d, de commit met de scripts en hun hash.
+- Node v22.23.5, gelijk aan de bevriezing; codegeneratie uit tekst uit.
+- Eerst `kluis.ts vooraf` op de echte kluis: "Controles vooraf van de kluisrun: ja." Daarbij is alleen gehasht; er is geen candle ingelezen (contract paragraaf 10 punt 2: geen opening).
+- Dan `kluis.ts run`: poging 1, exitcode 0 volgens het rapport van de agent die de run uitvoerde; een bestand met de exitcode is niet bewaard. Dat de run gelukt is, blijkt uit het pogingbestand, dat eindigt op het eindoordeel en niet op "Technisch mislukt", en uit het bestaan van kluis.json. Slot: /home/thom/dev/Kader/.git/kader-kluis-opening.poging-1.lock (het blijft staan).
+- Uitslagcommit op de run-worktree: fad22fc1aceffc4850d502253cfeef56bd40a7e4; commit op de top (cherry-pick -x): 973b6ba9b7f0d4b149a1bea91b667de884f890af.
+- Uitslag app/scripts/loop/kluis-uitslag/kluis.json: sha256 9bd20eee7b53e498a4b8904ef42302297366d94ae7dfe57a2d32f0fa70c89c53, 253296 bytes.
+- Pogingbestand app/scripts/loop/kluis-uitslag/kluis.poging-1.uitvoer.txt: 253 regels.
+- Bewijs: Kader-loop-bewijs/kluis-run/ (01-vooraf.out, 02-run.out en kopieën).
+- De kluis is hiermee één keer open geweest (contract paragraaf 10). Er komt geen herhaling.
+
+Wat het script over de data meldde (uit het pogingbestand, alleen aantallen):
+
+- De SHA-256 van _manifest.json en van de 75 reeksbestanden gelijk aan het manifest en aan de vaste gegevens, vóór en na het slot.
+- Tijdkluis-toets, coins na `stukken()` met 400 candles: BTC, DASH, DOGE, ETH, LTC, XLM, XMR en XRP (8 coins).
+- Coinkluis-toets, coins na `stukken()`: alle 23 coins van het deel coin.
+- R5, per reeks (t/m tot / binnen de periode): ETH 1 / 1 candle weggelaten door R2; volume 0 of R4 bij BTC 33 / 3, DOGE 3 / 0, ETH 8 / 8 en GT 1 / 0. R3 is overal 0 / 0; alle andere tellingen zijn 0 / 0.
+
+De uitslagregels, letterlijk uit het pogingbestand (regel 240 tot en met 253):
+
+```
+  Uitslagbestand geschreven: /home/thom/dev/Kader-run-kluis/app/scripts/loop/kluis-uitslag/kluis.json
+  tijdkluis-toets (1186 dagen, coins na stukken: BTC, DASH, DOGE, ETH, LTC, XLM, XMR, XRP):
+    mandje            CAGR 253.54%, terugval -50.44%, trades 152, eind 60.33450859251497
+    Nu                CAGR 76.88%, terugval -30.51%, trades 234, eind 6.370071507297176
+    BTC houden        CAGR 100.85%, terugval -74.42%, trades 1, eind 9.622447425654045
+    BTC boven EMA200  CAGR 123.84%, terugval -35.09%, trades 5, eind 13.679734331608335
+    gemiddeld g mandje min BTC houden 0.0015492030205653561, min Nu 0.0018972941153464348, min BTC boven EMA200 0.0012523111645908712
+  coinkluis-toets (722 dagen, coins na stukken: ATH, BRETT, CORE, CRO, CSPR, DEEP, DOG, FARTCOIN, GRASS, GT, H, KAS, KCS, MERL, MEW, MOG, MOODENG, OKB, PI, POPCAT, RATS, SAFE, SPX):
+    mandje            CAGR 19.61%, terugval -44.24%, trades 65, eind 1.4243909820806342
+    Nu                CAGR -29.76%, terugval -60.99%, trades 146, eind 0.49771422991763054
+    BTC houden        CAGR -23.79%, terugval -52.97%, trades 1, eind 0.5847726435355073
+    BTC boven EMA200  CAGR -19.93%, terugval -40.06%, trades 11, eind 0.6446175520669136
+    gemiddeld g mandje min BTC houden 0.0012347801556062135, min Nu 0.0014583544293233503, min BTC boven EMA200 0.0010996427488897409
+  Eindoordeel: Rij 3: er is geen geldige finalist en het mandje verliest niet van BTC houden. Het mandje blijft, met het label "niet aantoonbaar beter dan BTC houden", aangevuld met "beter dan Nu".
+```
+
+De blokbootstrap uit kluis.json, ter informatie: hij beslist niets (lezing 10; de velden `tijdkluis.bootstrap.noot` en `coinkluis.bootstrap.noot` zeggen allebei "ter informatie, beslist niets (er zijn geen finalisten; paragraaf 10 punt 3 wordt nergens toegepast)"). Blokken van 91 dagen (`blok`), 20000 trekkingen (`trekkingen`), seed 20261130 (`seed`). Letterlijk uit de velden `aantal` en `pTekst`:
+
+- tijdkluis-toets (`tijdkluis.bootstrap`, n 1185, 14 blokken): mandje min Nu (`mandjeMinNu`) aantal 567, p 0.02835; mandje min BTC houden (`mandjeMinBtcHouden`) aantal 4403, p 0.22015.
+- coinkluis-toets (`coinkluis.bootstrap`, n 721, 8 blokken): mandje min Nu (`mandjeMinNu`) aantal 2579, p 0.12895; mandje min BTC houden (`mandjeMinBtcHouden`) aantal 1790, p 0.0895.
+
+Het eindoordeel (contract paragraaf 11, op de tijdkluis-toets):
+
+- Er is geen finalist, dus ook geen geldige finalist; alleen rij 2 of rij 3 kan gelden.
+- "Verliest van BTC houden" vraagt twee dingen tegelijk: een lagere CAGR dan BTC houden, EN een terugval die niet meer dan 5 procentpunt minder diep is dan die van BTC houden.
+- CAGR: mandje 253.54%, BTC houden 100.85%. De CAGR van het mandje is hoger, dus aan de eerste voorwaarde is niet voldaan en het mandje verliest niet van BTC houden.
+- Ter volledigheid de tweede voorwaarde: terugval mandje -50.44%, BTC houden -74.42%, grens -74.42% + 5 procentpunt = -69.42% (kluis.json, `eindoordeel.terugvalGrens` -0.6942176261676665). Het mandje is meer dan 5 procentpunt minder diep, dus ook hier geen "verliest".
+- Daarmee geldt rij 3: het mandje blijft, met het label "niet aantoonbaar beter dan BTC houden".
+- "Beter dan Nu": het gemiddelde van g mandje min g Nu op de tijdkluis-toets is 0.0018972941153464348, groter dan 0 (alleen het teken telt). Het label wordt dus aangevuld met "beter dan Nu".
+- In kluis.json: `eindoordeel.rij` 3, `verliestVanBtcHouden` false, `beterDanNu` true.
+
+Wat dit wel en niet zegt:
+
+- Contract 10a, "Wat deze kluis wel en niet kan bewijzen": de tijdkluis toetst vooral de poort op BTC, de uitstap en een BTC-kern, met weinig coins tegelijk en zonder breedte. Hier waren dat 8 coins na `stukken()`, 5 tot 8 op één dag (kluis.json, `tijdkluis.coins.perDagNaStukken`), en de breedte-eis verviel op alle 1186 dagen.
+- De keuze van de coin wordt vooral door de coinkluis getoetst, en daar alleen op het teken, op coins buiten de 148; of eToro ze aanbiedt is niet nagegaan.
+- Het label "niet aantoonbaar beter dan BTC houden" komt uit paragraaf 11: het contract toetst voor het mandje alleen of het van BTC houden verliest, niet of het beter is. Het gemiddelde verschil met BTC houden is op beide toetsen positief (0.0015492030205653561 en 0.0012347801556062135), maar ook de blokbootstrap, ter informatie, toont het niet aan: p 0.22015 op de tijdkluis-toets en 0.0895 op de coinkluis-toets, beide boven 0,05.
+- Contract 10a, eerlijk vooraf punt 1: de tijdkluis-toets heeft n = 1185 dagen met een g, 14 blokken per trekking, waarvan 13 volle. Met zo weinig blokken is p < 0,05 bovendien iets te ruim.
+- Contract 10a, eerlijk vooraf punt 2: in de tijdkluis hebben coins een via BTC afgeleide high en low. Hier zijn de primaire reeksen van DASH, DOGE, XLM, XMR en XRP via BTC afgeleid (de paden eindigen op _BTC.json, pogingbestand regel 131, 132 en 146 tot en met 148): 5 van de 8 coins van de tijdkluis-toets. High en low zijn daar een benadering, en de rangorde (ATR/koers), de beginstop (3x ATR) en de stop op het laagste punt van 20 dagen van het mandje rekenen daarop.
+- Contract 10a, eerlijk vooraf punt 3 en 7: alle coins zijn overlevers van de huidige beurslijsten, en rij 2 en 3 vergelijken een mandje uit een handvol oude altcoins met BTC houden, niet het mandje van de 148 van nu.
+- Contract 10a, eerlijk vooraf punt 5: in de coinkluis-toets komen de poort en BTC uit de al bekeken hoofdset.
+- Dit blok doet geen aanbeveling voor de app; die hoort in het rapport voor de eigenaren.
+
+Verwachting vooraf naast de uitkomst (de lijst in het blok van de scripts):
+
+- ETH, 1 candle die het ophaalscript "ongeldig" telt, onder R2 of R3: het werd R2, 1 candle weggelaten (1 t/m tot, 1 binnen de periode).
+- BTC, 33 dagen zonder volume (R4): klopt, 33 t/m tot (3 binnen de periode).
+- De 12 coins met 0 candles: klopt. BAT, BNT, KNC, LEO, LSK, MANA, PNK, REP, SC, SNT, TRX en ZRX hebben elk 0 candles naar het harnas t/m 2017-08-16.
+- IOTA en BCH onder de ondergrens van 400: klopt, IOTA 66 en BCH 3 candles t/m 2017-08-16.
+- Aanvulling: de lijst noemde niet dat ook ETC (389 candles t/m 2017-08-16) en ZEC (293) onder de ondergrens van 400 vallen. Dat volgt mechanisch uit 10a en is geen afwijking van het script, wel een onvolledige lijst.
+- LTC tot 2016-08-02: niet apart nagegaan. Het pogingbestand en kluis.json noemen per coin geen einddatum na `stukken()`; ze tonen alleen dat LTC 1540 candles naar het harnas gaf en bij de coins na `stukken()` staat.
+
+Rechtzetting van het blok van de scripts: het bewijs van commit 067ffac staat in Kader-loop-bewijs/kluis-vastleggen-2/. Het blok noemde Kader-loop-bewijs/kluis-vastleggen/; dat is de map van de afgekeurde eerste bouw f21f5fe, en die commit staat niet op de looptak.
+
+Wat volgt:
+
+- Het rapport voor de eigenaren (stap 7).
+- Geen wijziging van de app, geen PR en geen merge zonder akkoord van de eigenaar.
