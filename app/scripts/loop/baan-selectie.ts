@@ -143,6 +143,43 @@ function h4Besluit(bl: Blik, band: number): DagBesluit {
   return { verkoop, kandidaten };
 }
 
+// --- H5. Omzetvloer -----------------------------------------------------------------------------
+//
+// Regel (contract paragraaf 7, H5): op elke signaaldag wordt eerst gekozen uit de 40 coins met de
+// hoogste mediane dagomzet over de laatste 90 dagen (inclusief de signaaldag), en daarbinnen de 5
+// rustigste. Dagomzet = slot x volume van die dag. Een coin met minder dan 90 candles historie telt
+// niet mee. Zijn er minder dan 40 coins met data, dan gaan ze allemaal mee.
+//
+// Alles wat de regel niet noemt blijft van de kampioen (poort, instap, uitstap, 5 plekken, kosten).
+
+// De mediane dagomzet van elke coin met een bar op de signaaldag. bl.omzetMediaan rekent slot x volume
+// over de laatste `dagen` candles van het stuk t/m de signaaldag (contract lezing 8), bij een even
+// aantal het gemiddelde van de twee middelste (lezing 20), en geeft null bij minder dan 90 candles: die
+// coin telt niet mee. De ondergrens van 90 ligt vast in de Blik en schuift niet mee met `dagen`.
+function h5Omzetten(bl: Blik, bars: readonly BarBlik[], dagen: number): Map<string, number> {
+  const omzet = new Map<string, number>();
+  for (const b of bars) {
+    const m = bl.omzetMediaan(b.sym, dagen);
+    if (m !== null) omzet.set(b.sym, m);
+  }
+  return omzet;
+}
+
+function h5Besluit(bl: Blik, coins: number, dagen: number): DagBesluit {
+  // LEZING: "coins met data" zijn de coins met een bar op de signaaldag (bl.bars(), zoals contract
+  // lezing 7 bij H4), ook een coin die door eis d(2) is uitgesloten (die wordt alleen niet gekocht).
+  const bars = bl.bars();
+  const omzet = h5Omzetten(bl, bars, dagen);
+  const tellen = bars.filter(b => omzet.has(b.sym));
+  // De `coins` coins met de hoogste mediane omzet. LEZING: bij gelijke omzet gaat het symbool voor dat
+  // eerst komt op tekencode. Zijn er minder dan `coins`, dan gaan ze allemaal mee (slice neemt dan alles).
+  const opOmzet = [...tellen].sort((x, y) => (omzet.get(y.sym) as number) - (omzet.get(x.sym) as number) || (x.sym < y.sym ? -1 : x.sym > y.sym ? 1 : 0));
+  const vloer = new Set<string>(opOmzet.slice(0, coins).map(b => b.sym));
+  // Daarbinnen de rustigste: bl.bars() staat al op de rangorde van de kampioen (rustigste eerst); de
+  // simulator koopt in die volgorde, met de poort van die dag, tot de 5 plekken vol zijn.
+  return { kandidaten: tellen.filter(b => vloer.has(b.sym)) };
+}
+
 export const HYPOTHESES: readonly Hypothese[] = [
   {
     id: 'H1',
@@ -159,5 +196,16 @@ export const HYPOTHESES: readonly Hypothese[] = [
     instellingen: [{ naam: 'band', soort: 'procent', midden: 0.4, buren: [0.28, 0.56] }],
     regel: w => ({ dag: () => bl => h4Besluit(bl, w.band as number) }),
     K: 44,
+  },
+  {
+    id: 'H5',
+    baan: 'selectie',
+    zin: 'Op elke signaaldag kiest het mandje de 5 rustigste uit de 40 coins met de hoogste mediane dagomzet over de laatste 90 dagen.',
+    instellingen: [
+      { naam: 'coins', soort: 'aantal', midden: 40, buren: [28, 56] },
+      { naam: 'dagen', soort: 'aantal', midden: 90, buren: [63, 126] },
+    ],
+    regel: w => ({ dag: () => bl => h5Besluit(bl, w.coins as number, w.dagen as number) }),
+    K: 45,
   },
 ];

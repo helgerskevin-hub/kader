@@ -84,3 +84,16 @@ VOOR-RUN id=H3 K=43 baan=uitstap baanhash=4c846a553d55d0fdc258cfaa7c1eb9eed5603e
 - K: 44
 
 VOOR-RUN id=H4 K=44 baan=selectie baanhash=d1a62ab32dc31d7c82fbbd18b1b766f4a946ba3d
+
+### H5 (baan selectie), commit vóór de run
+
+- Id: H5, omzetvloer (contract paragraaf 7).
+- Hypothese in één zin: op elke signaaldag kiest het mandje de 5 rustigste uit de 40 coins met de hoogste mediane dagomzet over de laatste 90 dagen.
+- Mechanisme: de rustigste coins zijn vaak ook de dunste (Tron-tokens, meting O). Een vloer op omzet houdt het mandje in verhandelbare coins.
+- Verwachting (richting en grootte): het hoofdgetal licht negatief tot nul (ruwweg -0,05% tot 0% per dag): minder rendement, een iets kleinere terugval en minder risico op moeilijk verhandelbare coins. De vraag is vooral of het hoofdgetal niet sterk daalt.
+- Instellingen met buren: coins 40 (buren 28 en 56); dagen 90 (buren 63 en 126).
+- Lezing: een coin die door eis d(2) is uitgesloten houdt zijn plaats in de omzetranglijst; hij wordt alleen niet gekocht.
+- Met N = 40 is H5 bij uitkomst kandidaat of bewezen een kandidaat zonder kluistoets (contract paragraaf 9).
+- K: 45
+
+VOOR-RUN id=H5 K=45 baan=selectie baanhash=93de161cc1bfb51e6226c2c0c93713e7b61ce33d
