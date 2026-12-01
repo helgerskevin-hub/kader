@@ -71,3 +71,16 @@ VOOR-RUN id=H2 K=42 baan=poort baanhash=5b692c59e158d708bf002f96800ab5b19061aa8b
 - K: 43
 
 VOOR-RUN id=H3 K=43 baan=uitstap baanhash=4c846a553d55d0fdc258cfaa7c1eb9eed5603eb1
+
+### H4 (baan selectie), commit vóór de run
+
+- Id: H4, selectie per maand met band (contract paragraaf 7).
+- Hypothese in één zin: het mandje wordt alleen op de eerste dag van de kalendermaand herzien, en een coin gaat er pas uit als hij buiten de rustigste 40% valt.
+- Mechanisme: de rustigste 5 wisselen elke dag een beetje; elke wissel kost 3% rondreis. Een maandelijkse herziening met een band, zodat een coin pas weggaat als hij echt niet meer rustig is, bespaart kosten.
+- Verwachting (richting en grootte): minder trades en iets lagere kosten; het hoofdgetal licht positief of nul (ruwweg -0,02% tot +0,03% per dag). Gevaar: lege plekken in een snel stijgende maand.
+- Instellingen met buren: band 40% (buren 28% en 56%). De herzieningsfrequentie (elke kalendermaand) is een kalenderkeuze zonder buurwaarde.
+- Lezing: de houdtijd van 365 dagen van de kampioen blijft gelden; een plek die zo vrijkomt blijft leeg tot de volgende herzieningsdag.
+- Lezing: nieuwe posities alleen op de herzieningsdag, dus de eerste aankoop valt op de eerste herzieningsdag van de periode (2019-12-01 op de hoofdset als de poort dan open is); tot dan staat de regel in cash.
+- K: 44
+
+VOOR-RUN id=H4 K=44 baan=selectie baanhash=d1a62ab32dc31d7c82fbbd18b1b766f4a946ba3d
