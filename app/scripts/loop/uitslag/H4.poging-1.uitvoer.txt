@@ -1,0 +1,66 @@
+=== run H4, baan selectie, poging 1 van 3, 2026-12-01T06:21:49.095Z ===
+HEAD 57c871f4d901518021827015f6196207159e8bfe; eigen commit van H4 57c871f4d901518021827015f6196207159e8bfe; top claude/meting-loop-harnas-ddaed3 = 5349fc7ec6b41d38017ae4d657340732cc72a504
+Node v22.23.5 (bevroren: v22.23.5); codegeneratie uit tekst: uit
+ja   52a69b0da24887037409e1be28f873ffeed02cdf  app/src/engine
+ja   723ab2c9a0dafb328f48cb82cf4b136e7b9ae7a1  app/package-lock.json
+ja   6e43d8760f8768c333608369fe3ba57126825877  app/scripts/meting-algoritme.ts
+ja   4829b6fc1bd3d5e6001aeed8d33629bf963dc4f0  app/scripts/meting-kansen.ts
+ja   fd29771872ae6bca74bce9a091f640c056703416  docs/algoritme-loop-plan.md
+ja   05c4a424bd17f3b6344b39ed3eb1f33305fb7e09  app/scripts/loop/beoordeel.ts
+ja   f1292013f3527c503033dfc029602d17ea1bf44a  app/scripts/loop/loop.ts
+ja   d19aa496ec647805d97acc0ed98853a5c328a5c9  app/scripts/loop/data-manifest.json
+ja   b9567f6052d70ca2c9035e33667fded3cc4ed71f  app/tsconfig.json
+ja   4af37954bdb56f4280dd9d11402b8b41c81c9f46  app/package.json
+ja   38 bestanden onder app/src/engine gelijk aan de bevriezing
+ja   data-manifest.json sha256 dbd1ac81abfe7281a84a23ee0afa9bfbabd385d806d3bf83690c5a5100d1fbe2
+ja   bevriezingsbestand /home/thom/dev/Kader-run-H4/app/scripts/loop/bevroren.json, sha256 0b9055550f31e78d0e3d35dcbdd0e8530ac7ceed84044d5accfe2b8fec6cdba6 (echt), gelijk aan de regel BEVROREN aan de top
+ja   het contract in HEAD heeft geen open plek
+ja   logboek aan de top: H4 met K = 44, baan selectie, regel 86 (VOOR-RUN); het logboek in HEAD is een prefix ervan; de rondes van paragraaf 9 kloppen
+ja   app/scripts/loop/baan-selectie.ts: hash op schijf d1a62ab32dc31d7c82fbbd18b1b766f4a946ba3d, gelijk aan het logboek
+ja   poging 1 van 3 (geteld over de map op schijf en alle refs)
+Baanbestand baan-selectie.ts: afscherming ja; ingebouwde objecten bevroren; HYPOTHESES diep bevroren gekopieerd
+Hypothese H4: Het mandje wordt alleen op de eerste dag van de kalendermaand herzien, en een coin gaat er pas uit als hij buiten de rustigste 40% valt.
+Instellingen: band (procent) 0.4, buren [0.28,0.56]
+Uitvoerbestand: /home/thom/dev/Kader-run-H4/app/scripts/loop/uitslag/H4.poging-1.uitvoer.txt
+Data: /home/thom/dev/Kader-run-H4/data
+Manifest: /home/thom/dev/Kader-run-H4/app/scripts/loop/data-manifest.json, sha256 dbd1ac81abfe7281a84a23ee0afa9bfbabd385d806d3bf83690c5a5100d1fbe2
+Bestanden: 502 van 502 gelijk aan het manifest (SHA-256 en grootte). Einddatum 2026-11-29.
+historie: 148 coinbestanden; laatste candle op de einddatum 148, 1 tot 3 dagen ervoor 0, meer dan 3 dagen ervoor 0, leeg 0, met een candle na de einddatum 0
+holdout: 352 coinbestanden; laatste candle op de einddatum 234, 1 tot 3 dagen ervoor 0, meer dan 3 dagen ervoor 118, leeg 0, met een candle na de einddatum 0
+holdout: meest voorkomende laatste dag 2026-11-29 (234 bestanden)
+Kenmerken berekenen voor 57 coins...
+Data na het inlezen door het harnas opnieuw gecontroleerd tegen het manifest: ja
+Kenmerken berekenen voor 57 coins uit historie...
+Kenmerken berekenen voor 91 coins uit historie...
+Kenmerken berekenen voor 352 coins uit holdout...
+Data na het laden van de sets opnieuw gecontroleerd tegen het manifest: ja
+Reproductie van de bevroren reeksen met de hypothese uitgeschakeld:
+  ja   kampioenHoofd: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoldout: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoofdDelisting: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoldoutDelisting: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   btcHouden: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   btcBoven200: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   nuHoofd: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+Rekenen (stille stand: tot het uitslagbestand gaat alleen de naam van elke stap naar buiten):
+  hoofdset, het midden
+  buur van band
+  buur van band
+  holdout
+  holdout met delisting op -90%
+  eis d(2): uitdager en kampioen opnieuw zonder de 3 coins
+  eisen a tot en met i
+Uitslagbestand geschreven: /home/thom/dev/Kader-run-H4/app/scripts/loop/uitslag/H4.json
+  hoofdgetal -1.0650e-3 per dag; over 1 jan 2020 t/m de einddatum -1.0844e-3
+  a  nee aantal 19839 van 20000, p 0.99195; a-K (K = 44) nee, a-0,05 nee
+  b  nee bear: uitdager -2.3145e-1, kampioen 5.5562e-2; bull: uitdager 1.5769e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager -9.8219e-2, kampioen 5.4110e-1
+  d  nee d(1) zonder 2022: -1.3456e-3; d(2) zonder BNB, FIL, TRX: -1.4872e-3
+  e  ja  terugval uitdager -58.9%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -1.0650e-3, midden -1.0650e-3; band=0.28: -1.0650e-3 (bit voor bit gelijk aan het midden); band=0.56: -1.0650e-3 (bit voor bit gelijk aan het midden)
+  g  ja  110 trades
+  h  nee hoofdgetal op de holdout -3.1151e-5
+  i  ja  hoofdgetal op de holdout met delisting op -90% 2.9314e-5
+  uitkomst: verworpen
+  dagreeks van de uitdager op de hoofdset: sha256 e429b3eddb8ded57ebbe5ec22ba3785cbe00627cab58d6cb2ca8fd945b636a53
+Rekentijd 3.2 s, totaal 67.5 s.
