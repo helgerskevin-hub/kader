@@ -706,7 +706,8 @@ Waar de brief meer dan één lezing toeliet, is de eenvoudigste genomen:
 - H6 en varianten tellen mee in `K`. (De rij van 6 en het maximum van 20 zijn vervallen, paragraaf 9.)
 - Een bull-dag gebruikt het BTC-slot van de dag ervoor, in alle eisen en bij H1.
 
-Toegevoegd op 30 nov 2026, telkens de lezing die het dichtst bij de bestaande tekst blijft. De regels
+Toegevoegd op 30 nov 2026 (lezing 1 tot en met 19) en 1 dec 2026 (lezing 20 tot en met 23), telkens
+de lezing die het dichtst bij de bestaande tekst blijft. De regels
 zelf veranderen er niet door.
 
 1. Einddatum en laden (paragraaf 3 en 4): elke set (de hoofdset, de 57, de holdout en de kluis) wordt
@@ -786,6 +787,22 @@ zelf veranderen er niet door.
 19. De BTC-voorwaarde van de poort van de kampioen en van Nu is in de code `poortOpen` uit
     `meting-kansen.ts`: het BTC-slot strikt boven de EMA50 van BTC, vanaf candle-index 50, samen
     met de breedte-eis. (Gelezen in de code van het harnas, commit `93968ab`, 30 nov 2026.)
+20. H5 en H6, de mediane dagomzet: bij een even aantal candles is de mediaan het gemiddelde van de
+    twee middelste waarden. (De vensters van 90 en 126 candles zijn even.) (Review van het harnas,
+    1 dec 2026.)
+21. H1, de vaste BTC-kern: valt de BTC-reeks van een set door een gat of een sprong in meer dan één
+    stuk (paragraaf 3), dan kiest de kern op elke dag het BTC-stuk dat op die dag een candle heeft.
+    Een open kernpositie gaat uit volgens de reparatie van paragraaf 3 van haar eigen stuk; daarna
+    stapt de kern in het volgende stuk opnieuw in zodra de kernregel aan staat. Op de hoofdset is BTC
+    één stuk en verandert dit niets. (Review van het harnas, 1 dec 2026.)
+22. Eis c, "van 1 jan 2023 t/m de einddatum": dag t telt mee als de datum van dag t op of na 1 jan
+    2023 ligt; `g(t)` van 1 jan 2023 is de groei van het slot van 31 dec 2022 naar het slot van 1 jan
+    2023. Dezelfde regel geldt voor de kalenderjaren van eis d(1): dag t hoort bij het jaar van de
+    datum van dag t. De eerste dag van de periode heeft geen `g` en telt dus in geen van beide mee.
+    (Review van het harnas, 1 dec 2026.)
+23. Paragraaf 6, voorwaarde 1 van een variant: "de regel" is de regel-alinea van de verworpen
+    hypothese in paragraaf 7 (de alinea die met *Regel* begint). Een getal "stond al in de regel" als
+    het in die alinea voorkomt. (Review van het harnas, 1 dec 2026.)
 
 ## 14. Besluiten van Thom
 
@@ -863,6 +880,7 @@ vast met het bevriezen.**
 
 ---
 
-Goedgekeurd door Thom op 30 nov 2026, met zijn besluiten van die dag (paragraaf 14). De hash van de
+Goedgekeurd door Thom op 30 nov 2026, met zijn besluiten van die dag (paragraaf 14). De laatste
+lezingen in paragraaf 13 zijn van 1 dec 2026. De hash van de
 bevroren commit van dit bestand staat in het logboek (paragraaf 3, punt 1). Kevin tekent mee bij de
 merge.
