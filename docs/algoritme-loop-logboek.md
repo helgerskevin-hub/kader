@@ -439,3 +439,35 @@ GEEN-VARIANT id=H8
 - Besluit van de eigenaar (Thom), 1 dec 2026. De hoogste K is 49; na de run van H7v stopt de loop.
 
 VARIANTRONDE-DICHT
+
+### H7v (baan selectie), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: 58b705feea2f6833fb7613478469d7a26ac3d4cb; commit op de top (cherry-pick -x): fe5a6a7ce035b612309a4f62793dd52c5f278a2c.
+- Dagreeks van de uitdager op de hoofdset: sha256 966bce64cba9898059865811095943d8ccaef9a99f4054ddf2b2ff77e4f728c3.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H7v.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal 9.0901e-5 per dag; over 1 jan 2020 t/m de einddatum 9.2558e-5
+  a  nee aantal 3634 van 20000, p 0.1817; a-K (K = 49) nee, a-0,05 nee
+  b  ja  bear: uitdager 9.9488e-2, kampioen 5.5562e-2; bull: uitdager 4.2177e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager 4.6626e-1, kampioen 5.4110e-1
+  d  nee d(1) zonder 2021: 7.7307e-6; d(2) zonder DOGE, XLM, BNB: -8.9465e-5
+  e  ja  terugval uitdager -70.2%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur 3.9637e-5, midden 9.0901e-5; bovengrens=0.25: 3.9637e-5; bovengrens=0.49: 9.5963e-5; macht=1.4: 7.4225e-5; macht=2.8: 1.1856e-4
+  g  ja  207 trades
+  h  ja  hoofdgetal op de holdout 2.2074e-5
+  i  ja  hoofdgetal op de holdout met delisting op -90% 4.9457e-5
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst, per onderdeel van de verwachting in het blok vóór de run:
+  - hoofdgetal verwacht positief, ruwweg +3e-5 tot +1e-4 per dag: het hoofdgetal is 9.0901e-5 per dag. Binnen het verwachte bereik: ja.
+  - eis a-0,05 naar verwachting niet gehaald: a-0,05 nee.
+  - eis c naar verwachting eerder slechter dan bij H7 (0,520 tegen 0,541): som van g vanaf 2023 voor de uitdager 4.6626e-1, kampioen 5.4110e-1 (bij H7 5.1998e-1); eis c nee, lager dan bij H7.
+  - eis f onzeker: eis f nee. Alle vier de buren hebben een hoofdgetal groter dan nul en geen buur is bit voor bit gelijk aan het midden; de laagste buur, bovengrens 0.25 met 3.9637e-5, ligt onder de helft van het midden (9.0901e-5), en daarop faalt eis f.
+  - kans op kandidaat ongeveer 1% of minder: de uitkomst is verworpen.
+  - niet vooraf genoemd: eis d nee, op d(2): "d(2) zonder DOGE, XLM, BNB: -8.9465e-5" (d(1) zonder 2021: 7.7307e-6).
+- Naast voorwaarde 3 van de variant (genoemde faaleis a): H7 had "aantal 2669 van 20000, p 0.13345", H7v heeft "aantal 3634 van 20000, p 0.1817".
+- Besluit: verworpen. H7v is een variant en krijgt zelf geen variant (contract paragraaf 6).
