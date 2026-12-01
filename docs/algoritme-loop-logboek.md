@@ -367,3 +367,12 @@ GEEN-VARIANT id=H1
 - Bron van de getallen: app/scripts/loop/uitslag/H2.poging-1.uitvoer.txt (eis d en eis f).
 
 GEEN-VARIANT id=H2
+
+### Variantronde, geen variant voor H3
+
+- Id: H3 (baan uitstap), uitstap op drie termijnen; uitkomst verworpen, K 43.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H3 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: het midden en beide buren zijn negatief (midden -1.4306e-4; dagen [14,35,70]: -3.2597e-4; dagen [28,70,140]: -7.3012e-4) en de hypothese faalt op acht eisen (a, b, d, e, f, g, h en i).
+- Bron van de getallen: app/scripts/loop/uitslag/H3.poging-1.uitvoer.txt (het hoofdgetal en eis f).
+
+GEEN-VARIANT id=H3
