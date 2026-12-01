@@ -358,3 +358,12 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 - Bron van de getallen: app/scripts/loop/uitslag/H1.poging-1.uitvoer.txt (het hoofdgetal en eis f) en H1.json (het midden 0,60).
 
 GEEN-VARIANT id=H1
+
+### Variantronde, geen variant voor H2
+
+- Id: H2 (baan poort), poort op drie termijnen met marge; uitkomst verworpen, K 42.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H2 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: een marge van 1% kan niet (beide buren vallen na de afronding van eis f samen met het midden), en 2% en 4% zijn al gemeten; de buren van de gemiddelden (-1.0597e-5 en -1.2888e-4) en van "ten minste" (-6.4993e-5 en -2.1518e-4) zijn alle vier negatief; zonder 2022 is het hoofdgetal negatief (d(1): -1.3079e-4).
+- Bron van de getallen: app/scripts/loop/uitslag/H2.poging-1.uitvoer.txt (eis d en eis f).
+
+GEEN-VARIANT id=H2
