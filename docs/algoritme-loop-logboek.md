@@ -33,3 +33,16 @@ reeks btcBoven200: sha256 155ecfc60368b97d537482b55929f94f39406abb58c839b3936943
 reeks nuHoofd: sha256 a9b6a3bf761cdaad657160cdff636cd597e340b764bd4320cff9e7063ad55305
 LEZING omzetMediaan (H5, H6): bij een even aantal candles het gemiddelde van de twee middelste (mediaan() in meting-kansen.ts neemt de bovenste; het contract zegt niets)
 ```
+
+### H1 (baan selectie), commit vóór de run
+
+- Id: H1, BTC-kern plus mandje (contract paragraaf 7).
+- Hypothese in één zin: een vaste BTC-kern van 60% van het vermogen zolang het BTC-slot van gisteren boven de EMA200 van BTC ligt, met het mandje (regel C) op de resterende 40%, 8% per plek.
+- Mechanisme: BTC is in bull-markten het sterkste wat het mandje mist (2023 t/m 2026). Een vaste BTC-kern vult dat gat, en het mandje blijft de bear-bescherming.
+- Verwachting (richting en grootte): kleinere terugval en een beter 2023 t/m 2026, maar minder winst in 2020 en 2021. Het hoofdgetal ligt dicht bij nul, ruwweg tussen -0,05% en +0,05% per dag in log-groei; de terugval wordt rond de 5 tot 15 procentpunt dieper of minder diep dan die van de kampioen. Of eis b gehaald wordt, hangt van de bear-dagen af.
+- Instellingen met buren: BTC-deel 60% (buren 42% en 84%; het mandje is dan 58% en 16%).
+- Lezing: de kern koopt op elke open waarop de regel van gisteren aan staat en er geen kernpositie is, ook meteen aan het begin van een periode.
+- Lezing: een door de kas begrensde kern wordt niet aangevuld en er wordt niet geherbalanceerd, dus de verhouding 60/40 drijft weg.
+- K: 41
+
+VOOR-RUN id=H1 K=41 baan=selectie baanhash=46b669c749ed0c2da9e6d4b4f98956411d4e61d1
