@@ -1,13 +1,14 @@
 # Overdracht: harnas voor de verbeterloop (stap 0, bouwdeel)
 
-Stand op 30 nov 2026, branch `claude/meting-loop-harnas-ddaed3`. Overgedragen omdat de pc uit gaat;
-het werk gaat verder in een sessie op ai-workstation, op dezelfde manier (orchestrator die bouwers en
-aparte reviewers inzet).
+Stand op 1 dec 2026, branch `claude/meting-loop-harnas-ddaed3`. De code van het harnas is af op commit
+`82dc803`: de reviews en de verificatie zijn gedaan, en `app/scripts/loop/loop.ts` en `beoordeel.ts`
+veranderen niet meer. De handleiding is `docs/algoritme-loop-harnas.md`; het contract is
+`docs/algoritme-loop-plan.md` in de versie van commit `88830d2`.
 
-**Stand in één regel:** fase 1 (de reparatie uit contract paragraaf 3) is gebouwd, gereviewd en
-gecommit; van fase 2 is deel A gebouwd (datavastheid, simulator met haken, hypothesetype, zelftoets in
-`app/scripts/loop/loop.ts`), nog niet gereviewd; deel B (beoordelaar, variantcontrole, runprotocol,
-`bevries`, `docs/algoritme-loop-harnas.md`) is niet begonnen.
+**Volgende stap:** bevriezen volgens de checklist "Bevriezen" in de handleiding (contract `88830d2` mergen
+en controleren, zelftoets, byte-vergelijking, `bevries`, de bevriezingscommit eerst in een wegwerpkloon
+toetsen). Voor de rest, ook voor het logboek en de run-checklists, geldt de handleiding; de tekst hieronder is de
+oorspronkelijke brief en de bouwgeschiedenis.
 
 ---
 

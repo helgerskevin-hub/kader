@@ -1,8 +1,9 @@
 # Het harnas van de verbeterloop
 
 Hoe je het harnas van de verbeterloop van het Markt-algoritme bevriest en draait. Het contract is
-`docs/algoritme-loop-plan.md` in de versie van commit `ecbd30a` (branch van `/home/thom/dev/Kader-contract`);
-waar dit document en het contract verschillen, geldt het contract. Alle commando's draaien vanuit
+`docs/algoritme-loop-plan.md` in de versie van commit `88830d2` (branch van `/home/thom/dev/Kader-contract`;
+met lezing 20 tot en met 23 in paragraaf 13); waar dit document en het contract
+verschillen, geldt het contract. Alle commando's draaien vanuit
 `app/` (eerst één keer `npm ci --ignore-scripts`).
 
 | bestand | wat | bevroren |
@@ -105,30 +106,46 @@ tegen.
 Een echte bevriezing gebeurt één keer. Daarna verandert `loop.ts`, `beoordeel.ts`, het harnas, het
 contract en de data niet meer.
 
-1. **Contract mergen.** Merge commit `ecbd30a` (het contract in zijn eindversie) in deze branch. Toon
-   dat het contract geen open plek meer heeft: `npx tsx scripts/loop/loop.ts contract` geeft
-   "0 melding(en)".
+1. **Contract mergen en controleren.** Merge commit `88830d2` (het contract in zijn eindversie) in deze
+   branch. Controleer vóór `bevries` dat het gemergde bestand precies die versie is:
+   `git diff 88830d2 HEAD -- docs/algoritme-loop-plan.md` is leeg (en `git rev-parse HEAD:docs/algoritme-loop-plan.md`
+   is gelijk aan `git rev-parse 88830d2:docs/algoritme-loop-plan.md`). Toon dat het contract geen open
+   plek meer heeft: `npx tsx scripts/loop/loop.ts contract` geeft "0 melding(en)".
 2. **Zelftoets.** `npx tsx scripts/loop/loop.ts zelftoets` eindigt met exitcode 0; bewaar stdout,
    stderr en de exitcode buiten de repo.
 3. **Byte-vergelijking.** Draai de negen onderdelen van "Byte-identiteit" hieronder op HEAD en vergelijk
    met `cmp` tegen `/home/thom/dev/Kader-loop-bewijs/basis/`: 18 van 18 gelijk.
 4. **Werkmap schoon, op de looptak.** `git status --porcelain` is leeg; HEAD staat op de tak waarop de
    loop zal lopen (de looptak, de TOP), niet los. Onder `app/scripts` en `app/src` staan geen genegeerde,
-   uitgezonderde of als ongewijzigd gemarkeerde bestanden (`bevries` controleert dat).
+   uitgezonderde of als ongewijzigd gemarkeerde bestanden (`bevries` controleert dat). Vanaf nu geldt de
+   regel "de looptak wordt nooit herschreven" (zie "Wat nooit mag").
 5. **Bevriezen.** `npx tsx scripts/loop/loop.ts bevries`. Het schrijft
    `app/scripts/loop/bevroren.json` (versie 3, met `tak` = de naam van de looptak; weigert als het al
-   bestaat) en print aan het einde het blok voor het logboek. Bewaar de uitvoer.
-6. **Committen.** Maak `docs/algoritme-loop-logboek.md` aan met het sjabloon hieronder en zet het
-   geprinte blok er in een codeblok in (de regel `BEVROREN sha256=... commit=... tak=...` wordt door
-   elke run gelezen). Commit `bevroren.json` en het logboek samen op de looptak: "bevriezing".
-7. **Controle.** Elke run controleert mechanisch dat het logboek sinds de bevriezing alleen groeit (zie
-   "Een run"); `git diff --numstat` van een logboekcommit toont nul verwijderde regels.
+   bestaat) en print aan het einde het blok voor het logboek. Bewaar de uitvoer en een kopie van
+   `bevroren.json` buiten de repo: `bevries` maakt het bestand niet opnieuw (het weigert als het bestaat, en
+   een nieuw bestand kreeg een andere `gemaakt` en dus een andere SHA-256). De regel `BEVROREN` noemt als
+   `commit` de HEAD van vóór de commit die `bevroren.json` toevoegt (`bevries` leest `git rev-parse HEAD`
+   op het moment van bevriezen); dat is de commit waarop je nu staat, dus maak tussen `bevries` en de
+   bevriezingscommit geen andere commit.
+6. **Het logboek opstellen en de bevriezingscommit toetsen.** Het logboek wordt in DEZELFDE commit als
+   `bevroren.json` aangemaakt (de code laat ook een logboekcommit direct erna toe, want het logboek wordt
+   gecontroleerd vanaf de bevriezingscommit; deze handleiding schrijft één commit voor). Volg het recept
+   "Een logboekcommit maken en toetsen" hieronder, in een wegwerpkloon: kopieer `bevroren.json` erheen,
+   maak het logboek met het sjabloon hieronder (alleen titel, de zin dat het alleen onderaan groeit, en het blok
+   Bevriezing met het blok dat `bevries` printte, vanaf de regel `BEVROREN`), controleer dat precies één regel
+   in het logboek met een sleutelwoord begint (`BEVROREN`), commit "bevriezing" en draai
+   `controleer-run`. Pas na de verwachte uitkomst komt dezelfde commit op de echte top.
+7. **Controle op de echte top.** In de werkmap van de looptak: `git status --porcelain` is leeg,
+   `git hash-object app/scripts/loop/bevroren.json` is gelijk aan die van de bewaarde kopie, en
+   `git diff --numstat HEAD~1 HEAD` toont voor het logboek nul verwijderde regels. Draai daar nog
+   één keer `controleer-run` (zelfde verwachte uitkomst als in de kloon). Elke run controleert verder
+   mechanisch dat het logboek sinds de bevriezing alleen groeit (zie "Een run").
 
 Een echte bevriezing weigert als het pad niet `app/scripts/loop/bevroren.json` is, als het bestand al
 bestaat, als HEAD los staat, als de werkmap niet schoon is, als er verborgen bestanden onder
 `app/scripts` of `app/src` staan, als een bestand onder `app/src/engine` afwijkt van HEAD, als het contract
-een open plek heeft, of als de telling van paragraaf 4 niet klopt. In deze worktree heeft het contract nog
-de oude versie, dus `bevries` weigert hier en laat geen `bevroren.json` achter (getoond:
+een open plek heeft, of als de telling van paragraaf 4 niet klopt. In deze worktree heeft het contract, vóór
+het mergen van `88830d2`, nog de oude versie, dus `bevries` weigert hier en laat geen `bevroren.json` achter (getoond:
 `/home/thom/dev/Kader-loop-bewijs/fix3/bevries-echt.out`).
 
 Een proefbevriezing (`bevries --proef --uit <map>`) slaat de weigering bij een niet-schone werkmap en
@@ -150,30 +167,167 @@ bovendien dat het bestand op `app/scripts/loop/bevroren.json` staat en zo in HEA
 
 ## Het logboek
 
-`docs/algoritme-loop-logboek.md` groeit alleen. Het script leest er alleen regels uit die aan het begin
-van de regel met een van deze woorden beginnen, precies in deze vorm (velden met één spatie ertussen):
+`docs/algoritme-loop-logboek.md` groeit alleen, en alleen ONDERAAN. Dat is geen stijlregel maar wat
+`controleerGit` mechanisch eist: het logboek in HEAD en in elke commit van `<bevriezing>..<top>` die het
+logboek raakt, moet een tekstprefix zijn van het logboek aan de top. Eén regel die ergens in het midden
+wordt ingevoegd (ook onder een kop die er al staat), of één gewijzigde of verwijderde regel, maakt
+alle eerdere versies tot geen prefix meer van de top, en dan weigert elke latere run en elke reproductie,
+voorgoed. De regels:
+
+1. Het logboek is strikt chronologisch. Elke toevoeging komt onderaan, na de laatste regel van het bestand,
+   nooit tussen bestaande regels. Het bestand eindigt altijd met een regeleinde en een toevoeging begint
+   op een nieuwe regel, anders verandert de laatste regel van de vorige versie.
+2. Elke inzending krijgt een eigen kop met de baan erin, zodat het contract (paragraaf 8: een eigen kop per
+   baan) gedekt is zonder koppen vooraf aan te maken. Voorbeelden van koppen:
+   `### H2 (baan poort), commit vóór de run`, `### H2 (baan poort), commit na de run`,
+   `### H2 (baan poort), codefix`, `### H2 (baan poort), zonder uitslagbestand`,
+   `### H2v (baan poort), commit vóór de run`, `### Variantronde, geen variant voor H1`,
+   `### Variantronde, dicht`. Een kop begint met `#` en wordt dus niet als regel gelezen.
+3. Bij het bevriezen bevat het logboek alleen: de titel, de zin dat het alleen onderaan groeit, en het
+   blok Bevriezing met de regel `BEVROREN ...` en de rest van het blok dat `bevries` print. Geen koppen
+   per baan, geen kop Variantronde, geen voorbeeldregels.
+4. Elke commit die het logboek raakt wordt eerst in een wegwerpkloon gemaakt en getoetst (zie
+   "Een logboekcommit maken en toetsen"). Er is bewust geen correctieroute.
+5. Het logboek wordt nooit herschreven (zie "Wat nooit mag").
+
+### Vorm van de logboekregels
+
+Het script leest uit het logboek alleen regels die aan het BEGIN van de regel (kolom 1) met een van de
+zes sleutelwoorden beginnen: `BEVROREN`, `VOOR-RUN`, `CODEFIX`, `ZONDER-UITSLAG`, `GEEN-VARIANT`,
+`VARIANTRONDE-DICHT` (`leesLogboek`, de tests `^BEVROREN\b` enzovoort in `loop.ts` regel 1281 tot en met
+1300; een afsluitende `\r` valt weg). Zo'n regel moet precies in de vorm staan, velden met één spatie
+ertussen; een regel die met zo'n woord begint maar niet in de vorm staat, is een fout die blijft. Een regel
+die niet in kolom 1 met het woord begint wordt NIET gelezen: ook niet met vier spaties ervoor, met `> ` ervoor
+of als lijstpunt. Daarom staan de voorbeelden hieronder met een `> ` ervoor. **Neem ze niet letterlijk over
+in het logboek**: een echte regel schrijf je zonder `> ` en met echte waarden, en alleen op het moment
+dat hij hoort (zie de tabel met fouten). Tijdelijke plaatshouders als `<id>` in een echte regel zijn
+een vormfout.
 
 ```
-BEVROREN sha256=<64 hex> commit=<40 hex> tak=<naam van de looptak>
-VOOR-RUN id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
-CODEFIX id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
-ZONDER-UITSLAG id=<id>
-GEEN-VARIANT id=<Hn>
-VARIANTRONDE-DICHT
+> BEVROREN sha256=<64 hex> commit=<40 hex> tak=<naam van de looptak>
+> VOOR-RUN id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
+> CODEFIX id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
+> ZONDER-UITSLAG id=<id>
+> GEEN-VARIANT id=<Hn>
+> VARIANTRONDE-DICHT
 ```
 
 `baanhash` is `git hash-object app/scripts/loop/baan-<baan>.ts` van het baanbestand in die commit.
+De regel `BEVROREN` is de regel die `bevries` print (kopieer hem uit de uitvoer, niet uit dit voorbeeld).
 `ZONDER-UITSLAG` zet de integrator voor een run die als run telt zonder uitslagbestand (hij printte een
 uitslaggetal, of hij had na drie technisch mislukte pogingen nog geen uitslagbestand; paragraaf 6 en 9):
 verworpen, elke eis nee, geen variant. Dat geldt ook voor een variant (`H2v`). `GEEN-VARIANT` en
-`VARIANTRONDE-DICHT` horen bij de variantronde (paragraaf 9 punt 3). Een regel die met zo'n woord begint
-maar niet in deze vorm staat, is een fout. Zet ze in een codeblok zodat Markdown ze niet verandert.
+`VARIANTRONDE-DICHT` horen bij de variantronde (paragraaf 9 punt 3). Begin ook in lopende tekst geen regel met
+een van de zes woorden (ook niet met een koppelteken erachter: `\b` laat `VOOR-RUN-test` door als begin
+van een regel).
 
-**Een fout in het logboek is blijvend**: het logboek groeit alleen, dus een verkeerde regel houdt elke
-latere run tegen. Toets een nieuwe regel daarom eerst in een wegwerpkloon (de regel daar committen en
-`controleer-run` draaien) voordat hij op de top komt.
+Een voorbeeld van de inhoud van een inzending vóór de run (de echte regel `VOOR-RUN` komt zonder `> `
+en met echte waarden onderaan de inzending; de waarden hieronder zijn alleen een illustratie van de volgorde):
 
-Wat het script op het logboek AAN DE TOP controleert (een fout ergens houdt elke run tegen):
+```
+> ### H2 (baan poort), commit vóór de run
+>
+> - Hypothese in één zin: ...
+> - Mechanisme: ...
+> - Verwachting (richting en grootte): ...
+> - Instellingen met buren: marge 3% (2% en 4%); gemiddelden 50/100/200 (35/70/140 en 70/140/280); ten minste 2 van de 3 (1 en 3)
+> - K: 42
+> - de regel VOOR-RUN (zonder `> `, met de echte baanhash) als laatste regel van de inzending
+```
+
+Een inzending na de run (`### H2 (baan poort), commit na de run`) bevat: a: ja/nee met het getal (a-K,
+a-0,05, aantal); b tot en met i: ja/nee met het getal; de uitkomst (verworpen, kandidaat of bewezen) en het
+besluit. Een eis zonder uitkomst in het uitslagbestand telt als nee. Deze inzending bevat geen regel met een
+sleutelwoord.
+
+### Fouten in het logboek en of ze te herstellen zijn
+
+Het logboek wordt NOOIT gecorrigeerd: het groeit alleen, dus een verkeerde regel blijft staan. Wat dat voor
+elke soort fout betekent (nagegaan in `controleerLogboek`, `rondeFouten` en `controleerGit`):
+
+| fout | wat er gebeurt | te herstellen? |
+|---|---|---|
+| een verkeerde `K` in een regel `VOOR-RUN` (H1 tot en met H8: `K` is 40 + n; varianten 49, 50, ... zonder gat) | `controleerLogboek` geeft een fout voor elke latere run en reproductie, ook van andere ids; een `CODEFIX` met een andere `K` geeft een eigen fout | nee, de loop is geblokkeerd |
+| een ongeldig id (geen H1 tot en met H8, H1v tot en met H8v of proef-id), of een geldig maar verkeerd id (dan volgt bijna altijd een `K`- of volgordefout) | fout voor elke latere run | nee |
+| een tweede regel `VOOR-RUN` voor hetzelfde id, of dezelfde `K` voor twee ids | fout voor elke latere run | nee |
+| een regel in de verkeerde volgorde: H3 vóór H2, `BEVROREN` na een `VOOR-RUN`, een variant vóór alle acht, `CODEFIX` of `ZONDER-UITSLAG` vóór de `VOOR-RUN` van dat id | fout voor elke latere run | nee |
+| een regel met een sleutelwoord die niet in de vorm staat (ook een plaatshouder uit een voorbeeld) | `leesLogboek` meldt een vormfout voor elke latere run | nee |
+| een regel `BEVROREN` die niet past bij `bevroren.json` (SHA-256, commit of tak) | elke run weigert; een nieuwe bevriezing kan niet (`bevries` weigert als het bestand bestaat) | nee |
+| `GEEN-VARIANT` voor H6, voor een id buiten H1 tot en met H8, een tweede keer voor hetzelfde id, of vóór alle acht regels `VOOR-RUN` | `controleerLogboek`: fout voor elke latere run | nee |
+| `GEEN-VARIANT` voor een hypothese met uitkomst kandidaat, bewezen of gemeten | `rondeFouten` weigert elke variant (H1v tot en met H8v); de runs van H1 tot en met H8 niet | nee, de variantronde is dan geblokkeerd |
+| `VARIANTRONDE-DICHT` te vroeg (een variant of `GEEN-VARIANT` die er nog niet is, of een variant die er daarna alsnog komt) | wat nog ontbreekt kan niet meer worden toegevoegd (een variant of `GEEN-VARIANT` na de regel is een fout voor elke run), en `rondeFouten` mist dan een van de twee | nee |
+| een invoeging in het midden, of een gewijzigde of verwijderde regel | het logboek in een eerdere commit is geen prefix meer van de top | nee, voor elke latere run en elke reproductie |
+| een verkeerde `baanhash` in `VOOR-RUN` of `CODEFIX` | alleen dat id draait niet (de hash van het baanbestand op schijf wijkt af) | ja, alleen dat id: een nieuwe regel `CODEFIX` met dezelfde `K` en baan en de juiste hash; die commit is dan de eigen commit van het id (zie "Een codefix"). Het contract kent een codefix alleen na een mislukte poging (paragraaf 6): zeg in de kop dat het een herstel van een baanhash is en meld het aan Thom |
+| `ZONDER-UITSLAG` voor het verkeerde id (een geldig id met een eerdere `VOOR-RUN`) | dat id draait nooit meer (`rondeFouten`) en telt in de variantronde als verworpen zonder uitslagbestand; het script geeft hier GEEN fout, dus de toets in de kloon ziet het NIET | nee: de integrator controleert het id met de hand vóór de commit |
+
+Een bijzonder geval: `ZONDER-UITSLAG` voor H6. `rondeFouten` telt H6 dan als verworpen en eist voor H6 een
+regel `VOOR-RUN` voor H6v of een `GEEN-VARIANT` voor H6; de eerste kan niet draaien (de variantcontrole
+weigert H6 als ouder) en de tweede weigert `controleerLogboek`. Schrijf `ZONDER-UITSLAG id=H6` dus nooit
+zonder dit eerst aan Thom voor te leggen.
+
+### Een logboekcommit maken en toetsen
+
+Dit is verplicht voor ELKE commit die het logboek raakt: de bevriezingscommit, elke commit vóór de run,
+elke commit na de run, `CODEFIX`, `ZONDER-UITSLAG`, `GEEN-VARIANT`, de varianten en `VARIANTRONDE-DICHT`.
+De commit wordt eerst in een wegwerpkloon gemaakt en getoetst; pas daarna komt dezelfde commit op de echte top.
+
+1. Een kloon buiten alle worktrees:
+   `KLOON=$(mktemp -d) && git clone /home/thom/dev/Kader "$KLOON/repo" && cd "$KLOON/repo"`.
+2. `git checkout <looptak>`. Een kloon heeft alleen de hoofdtak als lokale tak; de controle leest
+   `refs/heads/<looptak>`, dus de top moet daar een lokale tak zijn (`git checkout` maakt hem uit
+   `origin/<looptak>`). Controleer met `git rev-parse HEAD` dat de kloon dezelfde HEAD heeft als de echte top.
+3. `cd app && npm ci --ignore-scripts` (een echte map `node_modules`; met dezelfde Node-versie als bij de bevriezing).
+4. De commit in de kloon maken (het baanbestand en/of het logboek, onderaan aangevuld). Na de
+   bevriezing: kopieer eerst `app/scripts/loop/bevroren.json` uit de echte werkmap naar de kloon.
+5. In `app/` van de kloon: `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run <baan> <id>`,
+   met een id waarvan de foutmeldingen tellen (zie de tabel hieronder). `controleer-run` laadt geen
+   marktdata en schrijft niets.
+6. Pas als dat de verwachte uitkomst geeft komt dezelfde commit op de echte top: in de werkmap van de
+   looptak `git fetch "$KLOON/repo" <looptak>` en `git merge --ff-only FETCH_HEAD`. Dat is dezelfde commit
+   (dezelfde hash) en herschrijft niets. (Een `git cherry-pick` van de commit uit de kloon mag ook, maar maakt
+   een nieuwe commit; kies één van de twee en toets na afloop in de echte werkmap nog eens met `controleer-run`.)
+   Bij de bevriezingscommit staan `bevroren.json` en het logboek niet in de echte werkmap (zie de checklist
+   "Bevriezen": haal `bevroren.json` weg uit de echte werkmap vóór de `merge`, want een niet-gevolgd bestand
+   met dezelfde naam laat de `merge` mislukken, en controleer erna dat zijn hash gelijk is aan de bewaarde kopie).
+7. Gooi de kloon weg (`rm -rf "$KLOON"`). Een kloon mag een paar opeenvolgende commits blijven leven, zolang je
+   hem na elke stap gelijk houdt aan de echte top met `git fetch origin <looptak>` en `git merge --ff-only FETCH_HEAD`.
+
+**In een wegwerpkloon draait ALLEEN `controleer-run`.** Nooit `kopieer-data`, `bevries`, `run` of `reproduceer`:
+een kloon met een eigen bevriezing en een eigen logboek kan een niet-vastgelegde regel op marktdata
+draaien zonder dat het script het ziet, en dat verbiedt contract paragraaf 6. (De proefbevriezing en de
+proefrun met de vaste proefuitdagers uit "Proefrun" blijven toegestaan als oefening vóór de echte bevriezing.)
+
+Wat `controleer-run` in de kloon moet geven:
+
+| na deze commit | commando | verwachte uitkomst |
+|---|---|---|
+| alleen de bevriezing | `controleer-run poort H2` (een willekeurig geldig id) | geweigerd met precies één logboekmelding: "logboek: het logboek aan de top heeft geen regel VOOR-RUN voor H2". De logboekfouten komen vóór die melding, dus elke regel "logboek aan de top: ..." is een fout in de bevriezingscommit |
+| een commit vóór de run in ronde 1, nog niet de achtste | `controleer-run <baan> <id>` van de nieuwe regel | geweigerd met precies één melding: "ronde: aan de top staat nog geen regel VOOR-RUN voor ..." (de ids die nog moeten komen) |
+| de achtste commit vóór de run | voor elk van H1 tot en met H8: eerst `git checkout --detach <eigen commit van het id>`, dan `controleer-run <baan> <id>`; daarna `git checkout <looptak>` | "Controles vooraf van <id>: ja" voor alle acht |
+| een commit na de run (uitslag, logboektekst) | `controleer-run <baan> <id>` voor een id dat nog moet draaien (op zijn eigen commit); is er geen meer, voor hetzelfde id | geen enkele melding "logboek aan de top" en geen "geen prefix"; voor hetzelfde id alleen de melding dat `<id>.json` al bestaat |
+| `ZONDER-UITSLAG id=<id>` | `controleer-run <baan> <id>` | alleen de melding dat het id een regel `ZONDER-UITSLAG` heeft. Dit bevestigt de vorm en de volgorde, NIET dat het het juiste id is: controleer dat met de hand |
+| een variant (`VOOR-RUN` voor `<id>v`) | `controleer-run <baan> <id>v` | geen melding "logboek aan de top"; wat overblijft zijn rondemeldingen over wat nog moet komen, en de melding dat `VARIANTRONDE-DICHT` nog ontbreekt |
+| `GEEN-VARIANT id=<Hn>` | `controleer-run <baan> <id>v` van een variant die al staat | idem. Staat er nog geen enkele variant, dan ziet de toets de rondefouten niet (zonder eigen regel stopt `controleer-run` bij "geen regel VOOR-RUN voor <id>v" vóór de rondecontrole): toets dan alleen dat er geen melding "logboek aan de top" is, en controleer de rondes met de hand: elke verworpen hypothese heeft precies één van een regel `VOOR-RUN` voor haar variant en `GEEN-VARIANT`, en een hypothese met uitkomst kandidaat, bewezen of gemeten heeft geen van beide |
+| `VARIANTRONDE-DICHT` | voor ELKE variant: `git checkout --detach <eigen commit van de variant>`, dan `controleer-run <baan> <id>v` | "Controles vooraf van <id>v: ja" voor elke variant. Dit toont ook dat de ouder een uitslagbestand heeft (de variantcontrole weigert anders) |
+
+Draai `controleer-run` altijd met de Node-optie: zonder voegt het een melding over codegeneratie uit tekst toe
+aan elke uitkomst, en dan zijn de verwachte uitkomsten hierboven niet meer te herkennen.
+
+### Wat nooit mag
+
+- **De looptak niet herschrijven**: geen `git reset`, `git rebase`, `git commit --amend` of force-push op de
+  looptak, en geen run-worktree weggooien voordat zijn commits (de uitslagcommit, een pogingcommit) op de top
+  staan. De pogingenteller en "bestaat al" tellen over refs (`git log --all`); een herschreven tak wist dat spoor, en een
+  weggegooide commit met een pogingbestand telt dan niet meer mee.
+- Het pushen van de looptak naar origin na elke stap, met een beveiliging tegen force-push op GitHub, maakt deze
+  regel hard. Pushen gebeurt alleen met akkoord van Thom (de eigenaar); tot dan is de regel een discipline
+  van de integrator, zonder dat het script hem afdwingt.
+- Eén run per id tegelijk: twee runs van hetzelfde id in twee worktrees zien elkaars poging niet (het
+  uitvoerbestand van de ene is nog niet gecommit). Runs van verschillende ids mogen wel tegelijk.
+
+### Wat het script op het logboek controleert
+
+Op het logboek AAN DE TOP (een fout ergens houdt elke run tegen):
 
 - precies één regel `BEVROREN`, vóór elke regel `VOOR-RUN` of `CODEFIX`, met de SHA-256 van het
   bevriezingsbestand, zijn commit en zijn tak;
@@ -193,57 +347,30 @@ En voor een run (de rondes van paragraaf 9, aan de top):
 - **H1 tot en met H8**: alle acht regels `VOOR-RUN` staan er; het id heeft geen `ZONDER-UITSLAG`.
 - **Een variant**: elk van de acht heeft aan de top een uitslagbestand `uitslag/<Hn>.json` of een regel
   `ZONDER-UITSLAG`; er zijn minder dan twee mogelijke finalisten (uitkomst kandidaat of bewezen, H6 en H5
-  niet meegeteld: H5 is volgens paragraaf 9 een kandidaat zonder kluistoets); elke verworpen hypothese
-  (uitkomst verworpen of `ZONDER-UITSLAG`) heeft precies één van een regel `VOOR-RUN` voor haar variant
-  of `GEEN-VARIANT`, een hypothese met een andere uitkomst geen van beide; `VARIANTRONDE-DICHT` staat er;
-  en in de eigen commit van de variant hadden alle acht al een uitslagbestand (of een eerdere
-  `ZONDER-UITSLAG`).
+  niet meegeteld); elke verworpen hypothese (uitkomst verworpen, of `ZONDER-UITSLAG` zonder uitslagbestand)
+  heeft precies één van een regel `VOOR-RUN` voor haar variant of `GEEN-VARIANT`, een hypothese met een
+  andere uitkomst geen van beide; `VARIANTRONDE-DICHT` staat er; en in de eigen commit van de variant
+  hadden alle acht al een uitslagbestand (of een eerdere `ZONDER-UITSLAG`). De code telt alleen H5 en H6 niet
+  mee bij de stop na ronde 1 (zie "De variantronde en de finalisten" voor de keuze van de finalisten).
 
-**Sjabloon** (het logboek wordt bij het bevriezen aangemaakt, niet eerder):
+**Sjabloon van het logboek bij het bevriezen** (het logboek wordt bij het bevriezen aangemaakt, niet eerder;
+het bevat NIETS anders dan dit, en geen enkele regel met een van de zes sleutelwoorden behalve de regel
+`BEVROREN` uit het blok van `bevries`):
 
 ````markdown
 # Logboek van de verbeterloop
 
-Alleen toevoegen: een commit wijzigt of verwijdert geen bestaande regel (`git diff --numstat`).
+Alleen toevoegen, en alleen onderaan: een commit wijzigt of verwijdert geen bestaande regel en voegt niets
+tussen bestaande regels in (`git diff --numstat` toont nul verwijderde regels).
 
 ## Bevriezing
 
 ```
-<het blok dat bevries print, met als eerste regel BEVROREN sha256=... commit=... tak=...>
-```
-
-## Baan poort (H2, H8)
-
-### H2, commit vóór de run
-
-- Hypothese in één zin: ...
-- Mechanisme: ...
-- Verwachting (richting en grootte): ...
-- Instellingen met buren: marge 3% (2% en 4%); gemiddelden 50/100/200 (35/70/140 en 70/140/280); ten minste 2 van de 3 (1 en 3)
-- K: 42
-
-```
-VOOR-RUN id=H2 K=42 baan=poort baanhash=<git hash-object app/scripts/loop/baan-poort.ts>
-```
-
-### H2, na de run
-
-- a: ja/nee, getal ... (a-K, a-0,05, aantal)
-- b tot en met i: ja/nee, getal ...
-- uitkomst: verworpen, kandidaat of bewezen
-- besluit: ...
-
-## Baan uitstap (H3)
-
-## Baan selectie en verdeling (H1, H4, H5, H6, H7)
-
-## Variantronde
-
-```
-GEEN-VARIANT id=H1
-VARIANTRONDE-DICHT
+<het blok dat bevries print, vanaf de regel BEVROREN tot en met de laatste regel>
 ```
 ````
+
+Elke latere inzending komt onderaan, met een eigen kop met de baan erin (zie de regels bovenaan).
 
 ## Een run: de checklist
 
@@ -270,34 +397,57 @@ node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts <
    marktdata (contract paragraaf 6). Gebruik gemaakte candles en reken de uitkomst met de hand uit.
 3. **De handmatige controle van het baanbestand (verplicht).** De afscherming van het script is
    mechanisch (zie "De afscherming") maar sluit niet elke omweg uit; de integrator leest het
-   baanbestand regel voor regel: alleen namen uit `TOEGESTAAN_UIT_LOOP`, geen toestand tussen runs,
-   niets naar het scherm, een regel leest alleen via de Blik.
-4. **De commit vóór de run, op de top.** In het logboek, onder de kop van de baan: id, de hypothese in
-   één zin, mechanisme, verwachte richting en grootte, instellingen met buren, `K` (bij een variant de
-   drie aftekeningen), en de regel `VOOR-RUN id=... K=... baan=... baanhash=...` met
-   `git hash-object app/scripts/loop/baan-<baan>.ts`. Commit het baanbestand en het logboek samen op de
-   looptak. Die commit is de eigen commit van het id.
+   baanbestand regel voor regel en vinkt af:
+   - alleen namen uit `TOEGESTAAN_UIT_LOOP`;
+   - geen toestand tussen runs;
+   - niets naar het scherm;
+   - een regel leest alleen via de Blik;
+   - elk doel van een toewijzing (`=`, `+=`, `++`, `delete`, ...) is gedeclareerd met `const` of `let` in
+     dezelfde functie of in een omsluitende functie. De automatische controle accepteert een naam die in
+     ELKE functie van het bestand gedeclareerd is; een naam die alleen in een ANDERE functie gedeclareerd
+     is komt dus langs de controle en is in de niet-strikte stand een globale variabele: toestand
+     tussen de simulaties van één run;
+   - geen toewijzing aan een eigenschap van een functie, ook niet via een alias (`const a = hulp; a.n = ...`):
+     de automatische controle ziet alleen functies op het hoogste niveau bij naam;
+   - de regel gebruikt elke instelling uit haar waardenobject, en geen vast getal in de plaats daarvan;
+   - de regel is letterlijk de regel-alinea van contract paragraaf 7, niets meer en niets minder;
+   - geen toestand die van de ene simulatie naar de volgende kan overlopen: de regel wordt voor het
+     midden, de buren, de holdout, de delisting en de herruns van eis d(2) telkens opnieuw aangeroepen;
+   - de poort van een baanbestand gebruikt voor de breedte alleen `bl.breedteStijgt()`.
+4. **De commit vóór de run, op de top (eerst in de kloon).** Onderaan het logboek, onder een eigen kop
+   `### <id> (baan <baan>), commit vóór de run`: id, de hypothese in één zin, mechanisme, verwachte richting
+   en grootte, instellingen met buren, `K` (bij een variant de drie aftekeningen), en als laatste de echte
+   regel `VOOR-RUN id=... K=... baan=... baanhash=...` (zie "Vorm van de logboekregels") met
+   `git hash-object app/scripts/loop/baan-<baan>.ts`. Commit het baanbestand en het logboek samen. Maak
+   en toets die commit eerst in een wegwerpkloon ("Een logboekcommit maken en toetsen") en zet hem pas
+   daarna op de looptak. Die commit is de eigen commit van het id.
    **Ronde 1: eerst alle acht commits vóór de run (H1 tot en met H8, `K` 41 tot en met 48, in die
    volgorde), dan pas de eerste run.** Het script weigert een run van H1 tot en met H8 zolang aan de top
    niet alle acht regels staan. H1, H4, H5, H6 en H7 delen `baan-selectie.ts`, H2 en H8 delen
-   `baan-poort.ts`: na de acht commits staat elk id in zijn eigen commit met zijn eigen baanhash.
-5. **De controle vooraf (voor de integrator).** In de run-worktree (stap 6):
+   `baan-poort.ts`: na de acht commits staat elk id in zijn eigen commit met zijn eigen baanhash. Elke
+   commit voegt alleen onderaan toe; er zijn geen koppen per baan vooraf.
+5. **De controle vooraf (voor de integrator).** In de kloon (stap 4) en daarna in de run-worktree (stap 6):
    `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run <baan> <id>`
    doet alle controles van de run die geen marktdata nodig hebben, laadt geen marktdata en schrijft
    niets. Een weigering hier of in de run zelf vóór het uitvoerbestand kost geen poging. Het kan ook
    vóór het uitgeven van K, met de regel in een wegwerpkloon.
-6. **De run in een eigen worktree op de eigen commit:**
+6. **De run in een eigen worktree op de eigen commit** (een run per id tegelijk; verschillende ids mogen
+   tegelijk in verschillende worktrees):
 
    ```bash
    git worktree add --detach ../Kader-run-H2 <eigen commit van H2>
    cd ../Kader-run-H2/app
    npm ci --ignore-scripts                     # een echte map node_modules (een symlink is niet genegeerd)
    npx tsx scripts/loop/loop.ts kopieer-data --van /home/thom/dev/Kader-loop-data
+   npx tsx scripts/loop/loop.ts controleer     # moet "502 van 502" melden; pas dan verder
    node --version                              # moet de Node-versie van de bevriezing zijn
    node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run poort H2
    node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts run poort H2
    ```
 
+   De data wordt pas tegen het manifest gecontroleerd nadat het uitvoerbestand van de poging is geopend:
+   een ontbrekende of verkeerde map `data/` kost dus een poging. Doe `kopieer-data` en `controleer`
+   daarom altijd vóór de run, en ga alleen verder bij "502 van 502 gelijk aan het manifest".
    De run schrijft `scripts/loop/uitslag/H2.poging-<n>.uitvoer.txt` en, als hij slaagt,
    `scripts/loop/uitslag/H2.json`. De looptak hoeft daarvoor niet uitgecheckt te zijn: de run-worktree
    deelt de refs van de repo, dus `<tak>` is daar de top.
@@ -306,11 +456,15 @@ node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts <
    Breng die commit naar de top: in de gewone worktree op de looptak `git cherry-pick -x <die commit>`
    (de commit raakt alleen bestanden onder `uitslag/`, dus er is geen conflict). Kopiëren en op de top
    committen mag ook, maar dan zijn de bestanden byte voor byte dezelfde. De logboekregels van na de
-   run (per eis ja of nee met het getal, de uitkomst en het besluit; een eis zonder uitkomst telt als
-   nee) komen ALLEEN aan de top, in een eigen commit; nooit in de run-worktree.
+   run (onder de kop `### H2 (baan poort), commit na de run`: per eis ja of nee met het getal, de uitkomst
+   en het besluit; een eis zonder uitkomst telt als nee) komen ALLEEN aan de top, onderaan, in een eigen
+   commit, eerst getoetst in een kloon; nooit in de run-worktree.
 8. **Reproduceren** (paragraaf 10 punt 2) in de run-worktree, na de commit van stap 7:
    `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts reproduceer scripts/loop/uitslag/H2.json`.
-9. Verwijder de run-worktree (`git worktree remove ../Kader-run-H2`).
+   Reproduceer alleen uitslagbestanden die aan de top van de looptak staan, en commit nooit een
+   zelfgemaakt uitslagbestand (zie "Reproduceren").
+9. Verwijder de run-worktree (`git worktree remove ../Kader-run-H2`), maar pas als zijn commits (de
+   uitslagcommit en elke pogingcommit) op de top van de looptak staan (zie "Wat nooit mag").
 
 **Wat de run aan git controleert** (`controleerGit`, vóór het uitvoerbestand): een schone werkmap; HEAD
 is de eigen commit, of een nakomeling waarvan `git diff --name-only <eigen commit> HEAD` alleen
@@ -329,7 +483,8 @@ vierde weigert: de run telt volgens paragraaf 9 als run zonder uitslagbestand, e
 `ZONDER-UITSLAG id=H2` aan de top.
 
 **Een codefix** is een nieuwe commit vóór de run op de top die alleen het baanbestand raakt, met een
-regel `CODEFIX id=H2 K=42 baan=poort baanhash=...` in het logboek. Die commit is daarna de eigen commit
+regel `CODEFIX id=H2 K=42 baan=poort baanhash=...` onderaan het logboek (kop `### H2 (baan poort), codefix`, eerst
+getoetst in een kloon). Die commit is daarna de eigen commit
 van H2: de oude commit vóór de run weigert. De run draait in een nieuwe run-worktree op de codefix-commit
 en alleen zijn eigen id. Staan er in hetzelfde baanbestand regels van latere hypotheses, dan raakt dat
 de andere ids niet: hun eigen commit en baanhash blijven die van hun eigen regel.
@@ -380,6 +535,36 @@ SHA-256). Een fout tijdens het rekenen geeft alleen de stap en de klasse. Uitkom
 een later kluisscript per finalist eerst moet halen (paragraaf 10 punt 2). De zeven bevroren reeksen
 reproduceert `reproduceer` niet opnieuw (dat doet elke run).
 
+`reproduceer` accepteert ook een uitslagbestand dat alleen in HEAD van een zijtak gecommit is (het
+bestand moet gelijk zijn aan HEAD of aan de top). Daarom: **reproduceer alleen uitslagbestanden die aan
+de top van de looptak staan, en commit nooit een zelfgemaakt uitslagbestand.** Controleer vóór een
+reproductie dat `git rev-parse HEAD:app/scripts/loop/uitslag/<id>.json` gelijk is aan
+`git rev-parse <looptak>:app/scripts/loop/uitslag/<id>.json`.
+
+**Reproduceren in een nieuwe worktree** (een finalist voor het kluisscript, of een controle achteraf,
+nadat de run-worktree is weggegooid). `reproduceer` eist: het uitslagbestand staat op schijf en is
+gecommit (in HEAD of aan de top, byte voor byte gelijk), de werkmap is schoon, het id heeft een regel
+`VOOR-RUN` of `CODEFIX` aan de top waarvan de baanhash de hash van het baanbestand op schijf is, en de
+hashes en het bevriezingsbestand zijn die van `bevroren.json`; daarbij horen de data en een echte map
+`node_modules`. Het recept (`eigenCommit` staat in het uitslagbestand en is de commit die de laatste regel
+`VOOR-RUN` of `CODEFIX` van het id toevoegde):
+
+```bash
+git worktree add --detach ../Kader-rep-H2 <eigen commit van H2>        # de eigen commit, niet de top
+cd ../Kader-rep-H2
+git cherry-pick <de uitslagcommit van H2 op de looptak>                # raakt alleen uitslag/, geen conflict
+git rev-parse HEAD:app/scripts/loop/uitslag/H2.json <looptak>:app/scripts/loop/uitslag/H2.json   # gelijk
+cd app
+npm ci --ignore-scripts
+npx tsx scripts/loop/loop.ts kopieer-data --van /home/thom/dev/Kader-loop-data
+npx tsx scripts/loop/loop.ts controleer                               # 502 van 502
+node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts reproduceer scripts/loop/uitslag/H2.json
+```
+
+Wijzig in die worktree niets (een niet-schone werkmap weigert), en commit er niets anders dan de
+`cherry-pick`. De `git worktree remove` daarna is veilig: de cherry-pick-commit is alleen een kopie van
+een commit die al op de top staat.
+
 **De stille stand.** Tussen het begin van het rekenen en het uitslagbestand gaat alleen de eigen
 voortgang van het harnas naar buiten: de vaste namen van de stappen. Elke andere schrijfactie naar
 `process.stdout` of `process.stderr` (ook via `console`) wordt onderschept: de eerste wordt vervangen
@@ -404,6 +589,63 @@ proefbevriezing, een regel `VOOR-RUN` voor het proef-id, de eigen commit, de top
 rondes van paragraaf 9 gelden niet voor een proef. Een echte run telt alleen H-ids en een proef alleen
 P-ids. Het bewijs (in een tijdelijke kloon buiten de repo): `/home/thom/dev/Kader-loop-bewijs/fix3/proefrun.sh`
 en `proefrun.out`.
+
+## De variantronde en de finalisten: de checklist
+
+**Ronde 1.**
+
+1. Leg H1 tot en met H8 vast, elk met een eigen commit vóór de run, in de volgorde H1 tot en met H8 met `K`
+   41 tot en met 48 (stap 4 van "Een run"). Elke commit wordt eerst in een kloon gemaakt en getoetst en
+   voegt alleen onderaan het logboek toe, onder een kop met de baan erin.
+2. Pas als alle acht regels op de top staan draait de eerste run. Elke run: stappen 5 tot en met 9 van
+   "Een run", in een eigen worktree op de eigen commit; verschillende ids mogen tegelijk draaien, een id
+   nooit twee keer tegelijk.
+3. Na elke run komen de uitslagcommit en daarna de inzending "commit na de run" (aan de top, onderaan,
+   eerst in een kloon getoetst).
+4. Een run zonder uitslagbestand na drie technisch mislukte pogingen, of een run die vóór het uitslagbestand een
+   uitslaggetal printte, krijgt `ZONDER-UITSLAG id=<id>` (de integrator controleert het id met de hand, de
+   toets in de kloon ziet een verkeerd id niet).
+
+**Wie heeft een definitieve uitslag.** Een id heeft er een als `uitslag/<id>.json` aan de top staat, of
+als er een regel `ZONDER-UITSLAG` voor staat. Een variant wordt pas vastgelegd als alle acht er een hebben.
+
+**De keuze van de finalisten** (contract paragraaf 9) doet de integrator met de hand. De code telt alleen
+bij de stop na ronde 1 mee: uitkomst kandidaat of bewezen, zonder H5 en zonder H6 (`rondeFouten`). Een H5v
+en de keuze na de variantronde komen in de code niet voor.
+
+- H6 heeft uitkomst `gemeten` en is nooit finalist.
+- H5, en een H5v met N van 13 of meer (N is de instelling `coins` in het uitslagbestand van die run; bij
+  H5 is dat 40), is bij uitkomst kandidaat of bewezen een "kandidaat zonder kluistoets": geen finalist, wel
+  in de papieren naloop. Een H5v met N onder 13 is geen kandidaat zonder kluistoets.
+- Twee of meer mogelijke finalisten (kandidaat of bewezen, niet H5, niet H6) na de acht runs: geen
+  varianten, de loop stopt. De code weigert dan elke variant.
+- Anders: na de variantronde zijn de finalisten de twee sterkste runs (H1 tot en met H8 en de varianten) met uitkomst
+  kandidaat of bewezen, met uitzondering van een kandidaat zonder kluistoets. Sterkste is het hoogste
+  hoofdgetal (alle dagen van de periode, zoals het uitslagbestand het noemt); bij gelijk hoofdgetal de
+  vroegste commit vóór de run. Zijn er minder dan twee, dan gaan er één of nul naar de kluis. De code
+  dwingt deze keuze niet af.
+
+**De variantronde** (in één ronde, vóór de eerste variant draait):
+
+1. Voor elke hypothese met uitkomst verworpen (een uitslagbestand met uitkomst `verworpen`) legt de integrator
+   precies één van twee vast: een variant (`VOOR-RUN` voor `<id>v`, `K` vanaf 49 in de volgorde H1v tot en met
+   H8v zonder gat) of `GEEN-VARIANT id=<id>`. Een hypothese met uitkomst kandidaat of bewezen krijgt geen
+   van beide; H6 krijgt nooit `GEEN-VARIANT`.
+2. **Een id met `ZONDER-UITSLAG` is verworpen en krijgt GEEN variant** (contract paragraaf 9 punt 1): schrijf
+   voor elk zo'n id `GEEN-VARIANT` en leg nooit een variant vast. De code dwingt dat niet af
+   (`rondeFouten` telt zo'n id als verworpen en laat zowel een variant als `GEEN-VARIANT` toe). De toets in de
+   kloon vangt een vergissing wel: `controleer-run` voor die variant weigert, omdat de variantcontrole
+   geen uitslagbestand van de ouder vindt. (Voor H6 met `ZONDER-UITSLAG`: zie de opmerking bij de tabel
+   met fouten.)
+3. Elke regel is een eigen commit onderaan het logboek, getoetst in een kloon, met een kop als
+   `### H3v (baan uitstap), commit vóór de run` of `### Variantronde, geen variant voor H1`. De variant
+   wordt pas gemaakt als alle acht een definitieve uitslag hebben (de code toetst dat op de eigen commit van
+   de variant).
+4. Daarna `VARIANTRONDE-DICHT` als laatste regel (kop `### Variantronde, dicht`). Toets in de kloon, voor
+   elke variant: `git checkout --detach <eigen commit van de variant>`, dan `controleer-run <baan> <id>v`;
+   alles moet "Controles vooraf van <id>v: ja" geven, anders is de ronde verkeerd vastgelegd en niet te
+   herstellen (zie de tabel met fouten).
+5. Elke vastgelegde variant draait (stappen 5 tot en met 9 van "Een run"). Daarna stopt de loop.
 
 ## De afscherming van baanbestanden
 
@@ -527,7 +769,8 @@ geëxporteerde functies:
 1. Roep eerst `laadHarnas()` aan. Dat controleert de hoofddata tegen het manifest en laadt het harnas;
    dat past bij paragraaf 10 punt 2, dat eerst de reproductie op de hoofdset eist (`laadSets()` en
    `controleerReproductie()` tegen het bevriezingsbestand, en `reproduceerReeks()` per finalist tegen de
-   reeks in zijn uitslagbestand, in de run-worktree van die finalist).
+   reeks in zijn uitslagbestand, in een worktree op de eigen commit van die finalist, volgens "Reproduceren
+   in een nieuwe worktree").
 2. Bouw een set alleen met `setUitRuw(ruw, tot)`, niet met `coinsUitRuw` rechtstreeks: zonder `tot`
    vervalt de bewaking van de einddatum in de reparatie. Candles na `tot` worden weggelaten (getoetst).
 3. De tijdkluis-toets: `bouwMarkt(btcVanDeKluis, { breedte: reeksenVanDeKluis, breedteVervaltOnder20: true })`;
@@ -638,7 +881,7 @@ Fase 2, deel B:
     de breedte van de 57. Kanttekening: dit kan de uitkomst van H1 op eis h bepalen (de kern is dan op
     de holdout BTC, niet iets uit de holdout). Het komt daarom als gekozen lezing in het contract en
     wordt aan de eigenaar gemeld.
-29. Eis i rekent op de HOLDOUT (contract ecbd30a, paragraaf 5 eis i): de uitdager op de holdout met
+29. Eis i rekent op de HOLDOUT (contract 88830d2, paragraaf 5 eis i): de uitdager op de holdout met
     delisting -90% (de kern koopt BTC uit de hoofdset, de poort uit BTC van de hoofdset en de breedte
     van de 57), tegen de bevroren kampioenreeks `kampioenHoldoutDelisting`. Alleen het teken. (Fix 2;
     eerder rekende eis i op de hoofdset. Zelfcontrole (b), Nu tegen de kampioen: eis i was -1,1288e-3,
@@ -820,39 +1063,28 @@ bestanden gedelist.
 
 ## Gaten in het contract
 
-De gaten 1 tot en met 11 uit een eerdere versie van dit document zijn in contract `ecbd30a` gesloten of
-als lezing vastgelegd. Wat bij het bouwen opviel; het contract is niet gewijzigd en geen van deze punten
-houdt het bevriezen tegen.
+De gaten 1 tot en met 11 uit een eerdere versie van dit document zijn in het contract gesloten of als
+lezing vastgelegd. De vier lezingen die het harnas bij het bouwen nog ontbraken (de mediaan bij een even
+aantal, de kern per BTC-stuk, de grens van eis c en de kalenderjaren, de regel-alinea van een variant) staan
+nu in het contract als lezing 20 tot en met 23 (paragraaf 13, versie `88830d2`); in dit document zijn dat de lezingen 21, 47, 34 en 37. Wat verder bij het bouwen opviel;
+het contract is niet gewijzigd en geen van deze punten houdt het bevriezen tegen.
 
-**Vier lezingen die naar het contract moeten** (gebouwd zoals hier staat; voorstel: als lezing in
-paragraaf 13 opnemen bij een volgende versie, het bevriezen hoeft er niet op te wachten):
-
-1. **De mediaan bij een even aantal** (H5, H6, lezing 8): het gemiddelde van de twee middelste candles
-   (lezing 21 hieronder; ook in het blok dat `bevries` voor het logboek print).
-2. **De kern kiest per dag het BTC-stuk met een candle** (H1, lezing 47): het stuk van BTC dat op de dag
-   een candle heeft en een candle ervoor.
-3. **Eis c en het blok 2023**: dag `t` telt mee als `datum[t]` op of na 1 jan 2023 ligt (de groei van 31
-   dec 2022 naar 1 jan 2023 hoort bij 2023; lezing 34).
-4. **"De regel" in voorwaarde 1 van een variant** (paragraaf 6, "een gewijzigde voorwaarde bevat geen
-   getal dat niet al in de regel stond"): de regel-alinea van de ouder in paragraaf 7 ("*Regel*:" tot de
-   lege regel; lezing 37).
-
-Verder:
-
-5. **Paragraaf 6, de herhaling op "exact dezelfde commit"** samen met "elke run draait op zijn eigen
+1. **Paragraaf 6, de herhaling op "exact dezelfde commit"** samen met "elke run draait op zijn eigen
    commit vóór de run": gebouwd als lezing 50 en 55 (een nakomeling van de eigen commit met alleen
    pogingbestanden). Geen wijziging nodig.
-6. **Paragraaf 6 en 9, proefruns**: het contract noemt de proefuitdagers maar niet hun ids of hun plek in
+2. **Paragraaf 6 en 9, proefruns**: het contract noemt de proefuitdagers maar niet hun ids of hun plek in
    het logboek. Gebouwd als lezing 49. Geen wijziging nodig.
-7. **Paragraaf 8, "houdt geen toestand bij tussen runs"**: niet mechanisch omschreven. Gebouwd als
+3. **Paragraaf 8, "houdt geen toestand bij tussen runs"**: niet mechanisch omschreven. Gebouwd als
    lezing 53; de handmatige controle blijft verplicht.
-8. **Paragraaf 6, alleen toevoegen, zonder correctie.** Een verkeerde regel in het logboek (een typfout in
-   een `VOOR-RUN`, een tweede `GEEN-VARIANT`) kan niet meer weg en houdt elke latere run tegen; het
-   contract heeft geen route om een fout in het logboek te herstellen. Gebouwd: de controles zijn streng
-   en de integrator toetst een regel eerst in een wegwerpkloon. Voorstel voor een volgende versie: een
-   correctieregel die een eerdere regel met regelnummer intrekt, met een eigen commit. Het bevriezen hoeft
-   er niet op te wachten, maar de integrator moet het weten.
-9. **Paragraaf 9 punt 1, `ZONDER-UITSLAG` bij een variant**: het contract beschrijft de regel bij H1 tot
+4. **Paragraaf 6, alleen toevoegen, zonder correctie.** Een verkeerde regel in het logboek (een typfout in
+   een `VOOR-RUN`, een tweede `GEEN-VARIANT`, een invoeging in het midden) kan niet meer weg en houdt elke
+   latere run tegen; het contract heeft geen route om een fout in het logboek te herstellen (alleen een
+   verkeerde baanhash is te herstellen, met een `CODEFIX`). Gebouwd: de controles zijn streng en elke
+   commit die het logboek raakt wordt eerst in een wegwerpkloon gemaakt en getoetst ("Een logboekcommit
+   maken en toetsen"; de tabel "Fouten in het logboek" zegt wat te herstellen is). Voorstel voor een volgende
+   versie: een correctieregel die een eerdere regel met regelnummer intrekt, met een eigen commit. Het
+   bevriezen hoeft er niet op te wachten, maar de integrator moet het weten.
+5. **Paragraaf 9 punt 1, `ZONDER-UITSLAG` bij een variant**: het contract beschrijft de regel bij H1 tot
    en met H8 en zegt dat voor een variant "dezelfde regel van drie technisch mislukte pogingen" geldt;
    gebouwd: `ZONDER-UITSLAG` mag ook voor een variant. Geen wijziging nodig.
 
@@ -861,6 +1093,6 @@ Verder:
 - De kluisrun (paragraaf 10) is niet gebouwd; zie "Voor het latere kluisscript".
 - De rekentijd van een hypothese met haken is niet gemeten (er mag geen hypothese op marktdata draaien
   buiten een run).
-- De echte bevriezing wacht op het mergen van contract `ecbd30a` (checklist "Bevriezen").
+- De echte bevriezing wacht op het mergen van contract `88830d2` (checklist "Bevriezen").
 - `reproduceer` reproduceert de zeven bevroren reeksen niet opnieuw; een kluisscript dat dat nodig heeft,
   roept `controleerReproductie()` zelf aan.
