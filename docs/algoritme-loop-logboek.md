@@ -161,3 +161,28 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen -0,05% en +0,05% per dag in log-groei; het hoofdgetal is -4.4842e-4 per dag. Binnen het verwachte bereik: ja.
 - Aantekening: de verwachting in het blok vóór de run is een ingekorte weergave; de volledige tekst van contract paragraaf 7 is leidend.
 - Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
+
+### H2 (baan poort), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: c11065df1e5cefbcf96c72eac6085530a62cf6ac; commit op de top (cherry-pick -x): e0bd55113392b25c6da74888eea367747ca07f3b.
+- Dagreeks van de uitdager op de hoofdset: sha256 bdc635c30adfdbf3998b02e15bec8b74ac19018657eebbac4be081d5aebce36d.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H2.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal 7.1291e-5 per dag; over 1 jan 2020 t/m de einddatum 7.2589e-5
+  a  nee aantal 6521 van 20000, p 0.32605; a-K (K = 42) nee, a-0,05 nee
+  b  ja  bear: uitdager 2.2479e-1, kampioen 5.5562e-2; bull: uitdager 4.0420e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager 2.5854e-1, kampioen 5.4110e-1
+  d  nee d(1) zonder 2022: -1.3079e-4; d(2) zonder DOGE, XLM, BNB: 5.9358e-5
+  e  ja  terugval uitdager -61.4%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -2.1518e-4, midden 7.1291e-5; marge=0.02: 8.9052e-5; marge=0.04: -2.5984e-5; gemiddelden=[35,70,140]: -1.0597e-5; gemiddelden=[70,140,280]: -1.2888e-4; tenMinste=1: -6.4993e-5; tenMinste=3: -2.1518e-4
+  g  ja  179 trades
+  h  ja  hoofdgetal op de holdout 6.6101e-5
+  i  ja  hoofdgetal op de holdout met delisting op -90% 6.6123e-5
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen +0,01% en +0,05% per dag; het hoofdgetal is 7.1291e-5 per dag. Binnen het verwachte bereik: nee (lager).
+- Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
