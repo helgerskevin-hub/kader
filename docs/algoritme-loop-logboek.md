@@ -46,3 +46,16 @@ LEZING omzetMediaan (H5, H6): bij een even aantal candles het gemiddelde van de 
 - K: 41
 
 VOOR-RUN id=H1 K=41 baan=selectie baanhash=46b669c749ed0c2da9e6d4b4f98956411d4e61d1
+
+### H2 (baan poort), commit vóór de run
+
+- Id: H2, poort op drie termijnen met marge (contract paragraaf 7).
+- Hypothese in één zin: de BTC-voorwaarde van de poort wordt een toestand met een drempel: aan boven en uit onder een marge van 3% rond ten minste 2 van de 3 gemiddelden EMA50, EMA100 en EMA200, met de breedte-eis ongewijzigd ernaast.
+- Mechanisme: de poort van BTC boven EMA50 wisselt vaak en kost bij elke valse start spreadkosten. Meerdere termijnen en een marge maken hem trager en rustiger.
+- Verwachting (richting en grootte): minder poortwissels en iets minder valse starts; het hoofdgetal licht positief, ruwweg +0,01% tot +0,05% per dag, met een iets lagere in-de-markt-tijd. Gevaar: een late poort mist het begin van een stijging, wat vooral in 2020 en 2021 kost.
+- Instellingen met buren: marge 3% (buren 2% en 4%); gemiddelden 50/100/200 (buren 35/70/140 en 70/140/280, alle drie samen); ten minste 2 van de 3 (buren ten minste 1 en ten minste 3).
+- Lezing H2-a: de toestand begint uit op de candle waarop het langste gemiddelde bestaat (index 200, bij de buur met EMA280 index 280); de regel werkt vanaf de candle erna.
+- Lezing H2-b: op een signaaldag zonder eigen BTC-candle zou de toestand van de laatste BTC-candle ervoor gelden; zo'n signaaldag komt in de loop en in de kluis niet voor.
+- K: 42
+
+VOOR-RUN id=H2 K=42 baan=poort baanhash=5b692c59e158d708bf002f96800ab5b19061aa8b

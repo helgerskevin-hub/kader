@@ -29,7 +29,100 @@
 // Nooit een hypothese "even proberen" op echte data: elke run telt in K en hoort in het logboek.
 
 import type { Hypothese } from './loop';
+import type { Blik, Haken, Waarde } from './loop';
 
 export type { Hypothese } from './loop';
 
-export const HYPOTHESES: readonly Hypothese[] = [];
+// --- H2. Poort op drie termijnen met marge (contract paragraaf 7) --------------------------------
+//
+// Regel-alinea, zin voor zin, met de plek hieronder die hem uitvoert:
+//   (1) "de BTC-voorwaarde van de poort wordt een toestand met een drempel": h2Poort houdt de toestand
+//       `aan` bij in de fabriek (per simulatie vers) en werkt hem per BTC-candle bij;
+//   (2) "aan als BTC bij ten minste 2 van de 3 gemiddelden (EMA50, EMA100, EMA200) meer dan 3% erboven
+//       staat (slot > gemiddelde x 1,03)": `boven` en `naarAan` in h2Stap;
+//   (3) "uit als het bij ten minste 2 van de 3 meer dan 3% eronder staat (slot < gemiddelde x 0,97)":
+//       `onder` en `naarUit` in h2Stap;
+//   (4) "daartussen blijft de toestand zoals hij was, en zijn beide voorwaarden tegelijk waar ... dan
+//       blijft hij ook zoals hij was": de laatste regel van h2Stap (alleen precies één van beide wisselt);
+//   (5) "de toestand begint uit op de eerste dag waarop het langste gemiddelde van de set bestaat
+//       (candle-index 200 bij EMA200; 280 bij de buur met EMA280) en loopt vanaf daar door": `begin` in
+//       h2Poort; vóór die candle is de poort dicht;
+//   (6) "de breedte-eis blijft ongewijzigd en staat ernaast: open als de toestand aan is en de
+//       breedte-eis klopt": `aan && bl.breedteStijgt()` (de functie van loop.ts, contract paragraaf 8);
+//   (7) "de poort stuurt alleen de instap": de regel geeft alleen de poorthaak, die de simulator alleen
+//       voor de instap gebruikt (Haken.poort).
+// De instellingen sturen alles: `marge` (de 3%), `gemiddelden` (de drie lengtes, en via de langste het
+// begin) en `tenMinste` (de 2 van de 3). Er staat geen vast getal in hun plaats.
+//
+// Gekozen lezing (H2-a, gemarkeerd voor de integrator): "de toestand begint uit op de eerste dag waarop
+// het langste gemiddelde bestaat" is gelezen als: op die candle IS de toestand uit, en de regel van
+// zin (2) tot en met (4) werkt vanaf de candle erna. De andere lezing (op die candle al de regel toepassen,
+// met uit als vorige toestand) verschilt daarvan tot de eerste beslissende candle na het begin (de
+// eerste candle waarop precies één van de twee voorwaarden waar is). Het begin ligt ruim vóór de
+// eerste dag van elke periode.
+// Gekozen lezing (H2-b): op een signaaldag zonder eigen BTC-candle geldt de toestand van de laatste
+// BTC-candle ervoor (de Blik geeft BTC t/m de signaaldag). In de loop komt dat niet voor: de datums van
+// de periode zijn de datums van BTC.
+
+// Eén stap van de toestand op één BTC-candle: slot en de drie gemiddelden op die candle.
+function h2Stap(aan: boolean, slot: number, gemiddelden: readonly number[], marge: number, tenMinste: number): boolean {
+  let boven = 0;
+  let onder = 0;
+  for (const g of gemiddelden) {
+    if (slot > g * (1 + marge)) boven++;
+    if (slot < g * (1 - marge)) onder++;
+  }
+  const naarAan = boven >= tenMinste;
+  const naarUit = onder >= tenMinste;
+  if (naarAan && !naarUit) return true;
+  if (naarUit && !naarAan) return false;
+  return aan;
+}
+
+// De poorthaak van H2: een fabriek die per simulatie een verse toestand maakt. De simulator roept de
+// functie op elke dag k >= 1 één keer aan, in volgorde; hij geeft de poort van de signaaldag (dag k-1)
+// en leest alleen via de Blik (BTC t/m het slot van de signaaldag).
+function h2Poort(w: Readonly<Record<string, Waarde>>): () => (bl: Blik) => boolean {
+  const marge = w.marge as number;
+  const lengtes = w.gemiddelden as readonly number[];
+  const tenMinste = w.tenMinste as number;
+  const begin = Math.max(...lengtes);   // candle-index van het langste gemiddelde (zin 5)
+  return () => {
+    let aan = false;
+    let verwerkt = -1;                   // de laatste BTC-candle-index die in de toestand zit
+    return (bl: Blik) => {
+      const emas = lengtes.map(n => bl.btcEma(n));
+      const aantal = emas[0].length;     // aantal BTC-candles t/m de signaaldag
+      if (aantal - 1 < begin) return false;   // de toestand bestaat nog niet: de poort is dicht
+      const vanaf = Math.max(verwerkt + 1, begin);
+      if (vanaf < aantal) {
+        const nieuw = bl.btcCandles(aantal - vanaf);   // candle-index vanaf t/m aantal - 1
+        for (let i = vanaf; i < aantal; i++) {
+          if (i === begin) aan = false;
+          else aan = h2Stap(aan, nieuw[i - vanaf].close, emas.map(e => e[i] as number), marge, tenMinste);
+        }
+        verwerkt = aantal - 1;
+      }
+      return aan && bl.breedteStijgt();
+    };
+  };
+}
+
+function h2Regel(w: Readonly<Record<string, Waarde>>): Haken {
+  return { poort: h2Poort(w) };
+}
+
+export const HYPOTHESES: readonly Hypothese[] = [
+  {
+    id: 'H2',
+    baan: 'poort',
+    zin: 'De BTC-voorwaarde van de poort wordt een toestand met een drempel: aan boven en uit onder een marge van 3% rond ten minste 2 van de 3 gemiddelden EMA50, EMA100 en EMA200, met de breedte-eis ongewijzigd ernaast.',
+    instellingen: [
+      { naam: 'marge', soort: 'procent', midden: 0.03, buren: [0.02, 0.04] },
+      { naam: 'gemiddelden', soort: 'aantal', midden: [50, 100, 200], buren: [[35, 70, 140], [70, 140, 280]] },
+      { naam: 'tenMinste', soort: 'aantal', midden: 2, buren: [1, 3] },
+    ],
+    regel: w => h2Regel(w),
+    K: 42,
+  },
+];
