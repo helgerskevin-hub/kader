@@ -483,3 +483,94 @@ VARIANTRONDE-DICHT
   - d. Bij H7v vóór de run, "Handmatige controle": met "het enige vaste getal is de 5" is bedoeld dat geen instelling door een vast getal is vervangen; in de code staan ook de 1 uit "1/natr" en tellers en beginwaarden.
 - Eindstand van de loop: negen runs (H1 tot en met H8 en H7v), K van 41 tot en met 49. H1, H2, H3, H4, H5, H7, H8 en H7v verworpen; H6 gemeten (controlevraag: nee). Geen run met uitkomst kandidaat of bewezen, dus geen finalist en geen kandidaat zonder kluistoets. De loop is gestopt (contract paragraaf 9 punt 3); de K van het moment van stoppen is 49.
 - Wat volgt: volgens contract paragraaf 10 gaat de kluis precies één keer open, ook bij nul finalisten, met de kampioen, Nu, BTC houden en BTC boven EMA200; de eigenaar (Thom) bevestigde dat op 1 dec 2026. Het eindoordeel volgt contract paragraaf 11; zonder finalist kan alleen rij 2 of rij 3 gelden.
+
+### Kluis, commit met de scripts voor de kluisrun en hun hash (vóór het openen)
+
+- Datum: 1 dec 2026.
+- Dit blok hoort bij de commit met de scripts voor de kluisrun en hun hash (contract paragraaf 10 punt 2). Die commit komt vóór het openen van de kluis. Voor het maken van deze commit en voor het bouwen en toetsen van het script is geen kluisbestand geopend, gelezen, geteld of gehasht. Bij het ophalen van de kluis (30 nov 2026) zijn de bestanden wel geteld en gehasht; die logs staan in /home/thom/dev/Kader-kluis-log/.
+
+Stand van de loop:
+
+- De loop is gestopt (contract paragraaf 9 punt 3); de K van het moment van stoppen is 49.
+- Negen runs, K 41 tot en met 49: H1 (K 41), H2 (K 42), H3 (K 43), H4 (K 44), H5 (K 45), H7 (K 47), H8 (K 48) en H7v (K 49) verworpen; H6 (K 46) gemeten (controlevraag: nee).
+- Geen run met uitkomst kandidaat of bewezen, dus nul finalisten en geen kandidaat zonder kluistoets (contract paragraaf 9).
+- Besluit van de eigenaar (Thom), 1 dec 2026: de kluis gaat volgens het contract open, ook bij nul finalisten (contract paragraaf 10: de kluis gaat precies één keer open, ook bij nul finalisten).
+- De kluisrun draait dus alleen de kampioen (het mandje, regel C), Nu, BTC houden en BTC boven EMA200, op de tijdkluis-toets en de coinkluis-toets (contract 10a), in één opening.
+- Het eindoordeel komt uit contract paragraaf 11, op de tijdkluis-toets. Zonder finalist kan alleen rij 2 (het mandje verliest van BTC houden) of rij 3 (het mandje verliest niet van BTC houden) gelden.
+- Paragraaf 10 punt 3 (bewezen beter op de kluis) wordt nergens toegepast, want er is geen finalist. De blokbootstrap op de kluis en de hele coinkluis-toets zijn ter informatie en beslissen niets (lezing 10 hieronder).
+
+De scripts:
+
+- app/scripts/loop/kluis.ts, git-blob f9f8f99c0f4c8d365bd2f687afe0aa919c2e8ae4.
+- app/scripts/loop/kluis.toets.ts, git-blob ab648b559d44c88697ed7287b9dafbe9514e797a.
+- Gebouwd in drie rondes op de concepttak claude/loop-kluis-script (niet gepusht): commits 305f6d8, 1bef98f en f34f0357042b94448703cc76bfb637a52ed059a5. Deze commit neemt beide bestanden byte voor byte over uit f34f035; er is geen teken gewijzigd. Het script kent geen finalisten en laadt geen baanbestand; het weigert als er aan de top een uitslag met uitkomst kandidaat of bewezen staat.
+- Review ronde 1 (op 305f6d8): één kritieke bevinding, een niet-eindig getal gaf stil rij 3; daarnaast bevindingen in de laadcode van het kluisformaat.
+- Review ronde 2 (op 1bef98f): de volgorde van het slot en de omgevingscontroles, en de regels voor een herhaling. In de eindstand gaan alle controles vóór het slot en het pogingbestand (stap 1 tot en met 4 in de kop van kluis.ts).
+- Review ronde 3 (op f34f035): de code-reviewer (opus) gaf het script vrij.
+- De critic op het formaat van de kluisbestanden: "LOOPT DOOR VERWACHT".
+- Een onafhankelijke verifier bevestigde de eindstand: 72 van 72 controles zelf gedraaid. De bouwer doodde 24 van 24 mutaties (Kader-loop-bewijs/kluis-script-v3/05-mutaties.out); de verifier las dat bewijs na.
+- Bewijs: Kader-loop-bewijs/kluis-script/, Kader-loop-bewijs/kluis-script-v2/ en Kader-loop-bewijs/kluis-script-v3/ (ronde 1, 2 en 3), en Kader-loop-bewijs/kluis-vastleggen/ voor deze commit.
+- De regel hieronder legt de twee blobs vast. kluis.ts zoekt hem in het logboek aan de top van de looptak, in kolom 1, en eist er precies één.
+
+KLUIS-SCRIPT blob=f9f8f99c0f4c8d365bd2f687afe0aa919c2e8ae4 toets=ab648b559d44c88697ed7287b9dafbe9514e797a
+
+Regels vooraf, R1 tot en met R6, letterlijk uit REGELS_VOORAF in kluis.ts. Ze zijn vastgelegd zonder iets uit de kluis te kennen, op grond van de beschrijving docs/kluis-data.md (commit d38dfa9), het ophaalscript scripts/haal-kluis.mjs (commit 17c45ee) en de logs van het ophalen (tellingen per reeks, geen prijzen).
+
+```
+  R1. Candles worden gebruikt zoals ze in de bestanden staan (contract 10a). Het script verandert geen enkele prijs en vult niets in.
+  R2. Een candle waarvan open, high, low of close geen eindig getal is of niet groter dan 0, telt als een ontbrekende dag: hij wordt niet aan het harnas gegeven. Het harnas behandelt dat mechanisch als een gat (stukken() met de ondergrens van 400 candles en de reparatie). Dit geldt voor candles t/m tot van de toets; candles na tot worden niet gebruikt en niet beoordeeld.
+  R3. Een candle met eindige prijzen groter dan 0 die volgens de formule van het ophaalscript "ongeldig" is (bijvoorbeeld high onder het slot), blijft staan zoals hij is, net als het bevroren harnas met de hoofddata doet.
+  R4. Een volume dat null of geen eindig getal is, wordt gelezen als 0 (zo telt het ophaalscript "dagen zonder volume", en zo rekent het harnas er rekenkundig mee). Een negatief volume: de run stopt.
+  R5. Het script print en bewaart per primaire reeks, alleen als AANTAL: de candles die door R2 zijn weggelaten, de candles van R3, en de candles met volume 0 of R4, uitgesplitst naar "t/m tot" en "binnen de periode". Geen datum en geen prijs vóór het uitslagbestand; in het uitslagbestand mogen de datums van de door R2 weggelaten candles staan.
+  R6. Elke andere afwijking van het verwachte formaat laat de run stoppen vóór het rekenen (technisch mislukt), zonder prijs of uitslaggetal in de melding.
+```
+
+De lezingen 1 tot en met 15, letterlijk uit LEZINGEN in kluis.ts (waar het contract een definitie openlaat):
+
+```
+  1. CAGR: zoals uitslag() in meting-algoritme.ts (het harnas): (V(laatste dag) / V(eerste dag))^(365 / kalenderdagen tussen de eerste en de laatste dag) - 1, met V(eerste dag) = 1 (alleen kas). Tijdkluis: 1185 kalenderdagen, coinkluis: 721.
+  2. Maximale terugval: zoals terugval() in beoordeel.ts en uitslag(): op het slotvermogen, met de lopende piek vanaf de eerste dag van de periode.
+  3. Verliest van BTC houden (paragraaf 11): CAGR mandje < CAGR BTC houden EN terugval mandje <= terugval BTC houden + 0,05 (terugvallen negatief; "niet meer dan 5 procentpunt minder diep"; precies op de grens van 5 procentpunt telt als verliest), in drijvende komma zoals eis e. Een niet-eindige invoer is een fout, geen oordeel.
+  4. Beter dan Nu (paragraaf 11 rij 3): het gemiddelde van g_mandje(t) - g_Nu(t) over de dagen met een g van de tijdkluis-toets is groter dan 0 (hoofdgetal() van beoordeel.ts).
+  5. Bull-dag t: btcBoven200(datum[t-1]) van de Markt van de toets (bullDagen() van loop.ts); tijdkluis op BTC van de kluis, coinkluis op BTC van de hoofdset.
+  6. Breedte tijdkluis: bouwMarkt(BTC van de kluis, { breedte: de primaire reeksen van alle coins van het deel tijd t/m 2017-08-16 (BTC inbegrepen, zoals de 57 BTC bevatten), breedteVervaltOnder20: true }). De breedte-eis moet op alle 1186 dagen vervallen (coinkluis: op 0 dagen), anders stopt het rekenen.
+  7. Datums: tijdkluis de dagen met een candle in de primaire BTC-reeks van de kluis van 2014-05-19 t/m 2017-08-16; coinkluis de datums van de hoofdset (de BTC-dagen waarop de poort bekend is) van 2024-12-08 t/m 2026-11-29. Elk moet precies het aantal dagen van 10a hebben (1186 en 722), anders stopt het script.
+  8. Coins per dag: het aantal coins (symbool vóór #) dat op die dag van de periode een candle heeft, na stukken() en in de primaire reeksen t/m de einddatum; alleen gepubliceerd, beslist niets.
+  9. Trades van de ijklijnen: het aantal dat eenMunt() teruggeeft (de helft van het aantal wissels, naar boven afgerond).
+  10. De blokbootstrap op de kluis (mandje min Nu en mandje min BTC houden, beide toetsen) en de hele coinkluis-toets zijn ter informatie en beslissen niets: er zijn geen finalisten, dus paragraaf 10 punt 3 wordt nergens toegepast; het eindoordeel (paragraaf 11) komt alleen uit de tijdkluis-toets.
+  11. Vóór het slot (vooraf en het begin van run): de controles van git, bevriezing, logboek, finalisten en opening, de hoofddata en haar tellingen, de reproductie van de bevroren reeksen, en de SHA-256 van het manifest en van elk reeksbestand (tegen het manifest en de 75 vaste hashes). Volgens paragraaf 10 punt 2 is hashcontrole geen opening; er wordt in deze fase geen reeksbestand als candles ingelezen. Een fout hier is een weigering zonder slot, zonder pogingbestand en zonder poging. Na het slot worden de hashes opnieuw gecontroleerd en geprint; de reproductie niet opnieuw (hetzelfde proces).
+  12. Een vermogen van precies 0 (of kleiner, of niet eindig) is een fout die het rekenen stopt (technisch mislukt), geen uitkomst.
+  13. Een slot zonder gecommit pogingbestand (een opening die loopt of is afgebroken) blokkeert elke volgende poging. Het script beslist dan niets; de eigenaar wel.
+  14. De kluisrun gebeurt alleen in de repo /home/thom/dev/Kader en zijn worktrees: het slot ligt in de gedeelde git-map en een uitslag wordt in de uitvoermap van elke worktree gezocht. Een losse kloon ziet het slot niet en is niet toegestaan.
+  15. Een herhaling (poging N >= 2) vraagt aan de top de regel KLUIS-CODEFIX poging=<N> blob=<40 hex> toets=<40 hex> met de git-blobs van kluis.ts en kluis.toets.ts in HEAD (een regel zonder toets= is ongeldig) en een blob die verschilt van die van poging N-1; en voor elke eerdere poging een gecommit pogingbestand dat sinds de commit die het toevoegde nergens veranderd is, eindigt op een regel "Technisch mislukt ..." en geen geschreven uitslag meldt.
+```
+
+Wat te verwachten is uit de beschrijving docs/kluis-data.md en de logs van het ophalen (bron: de critic op het formaat), uitdrukkelijk NIET uit de data. Het zijn verwachtingen, geen tellingen op de kluis:
+
+- LTC loopt in de tijdkluis-toets tot 2016-08-02, omdat het stuk na het gat van 8 dagen in augustus 2016 korter is dan 400 candles.
+- De primaire reeks van ETH heeft 1 candle die het ophaalscript "ongeldig" telt; hij valt onder R2 of R3.
+- De primaire BTC-reeks heeft 33 dagen zonder volume (R4).
+- 12 coins van het deel tijd beginnen pas na 2017-08-16 en leveren 0 candles: BAT, BNT, KNC, LEO, LSK, MANA, PNK, REP, SC, SNT, TRX en ZRX.
+- IOTA en BCH vallen af op de ondergrens van 400 candles.
+
+Bekende punten die bewust niet meer zijn gewijzigd (derde review, alle laag):
+
+- (1) Tussen de tweede hashcontrole en het inlezen zit een venster van milliseconden waarin alleen de kwaliteitstellingen en het aantal candles een gewijzigd bestand nog vangen.
+- (2) Als de zelftoets van meting-algoritme.ts bij het importeren faalt, zet die alleen de exitcode; het kluisscript controleert dat niet apart. De bevriezingshashes en de reproductie dekken hetzelfde af.
+- (3) Niet getoetst: de drempel van 200 MB vrije ruimte, de schrijflus bij een gedeeltelijke schrijfactie, de breedtecontrole van de tijdkluis met een fout, en de echte `git worktree list`. Alle vier zijn regel voor regel gelezen door de reviewer.
+
+Procedure van de run:
+
+- Een verse worktree van de repo /home/thom/dev/Kader op de commit die dit blok bevat (geen losse kloon, lezing 14).
+- In app/: `npm ci`; dan `loop.ts kopieer-data --van /home/thom/dev/Kader-loop-data` en `loop.ts controleer`.
+- De tak claude/meting-loop-harnas-ddaed3 in de repo /home/thom/dev/Kader staat op de commit met dit blok voordat `vooraf` draait, want het script leest het logboek aan de top van die tak.
+- Dezelfde Node-versie als bij de bevriezing (v22.23.5).
+- Een schone werkmap.
+- Ontbreekt een van deze drie, dan weigert `vooraf`, vóór het slot, zonder dat het een poging kost.
+- Dan `kluis.ts vooraf --kluis /home/thom/dev/Kader-kluis-data`. Dat hasht de kluisbestanden, leest geen candles, schrijft niets en kost geen poging; volgens contract paragraaf 10 punt 2 is het geen opening.
+- Dan één keer `kluis.ts run --kluis /home/thom/dev/Kader-kluis-data`.
+- Beide met `node --disallow-code-generation-from-strings --import tsx scripts/loop/kluis.ts ...` vanuit app/.
+- De uitvoer gaat naar een bestand, niet door een pipe. Het proces wordt niet onderbroken.
+- De uitslag app/scripts/loop/kluis-uitslag/kluis.json en het pogingbestand worden direct gecommit, ook bij een mislukking.
+
+Procedure van een herhaling (contract paragraaf 10 punt 2): een herhaling mag alleen na een poging zonder uitslagbestand en zonder geprint uitslaggetal. Eerst wordt het pogingbestand van die poging gecommit. Dan volgt een codefix die alleen de laad- en kluiscode raakt, en onderaan het logboek een regel in de vorm KLUIS-CODEFIX poging=N blob=(40 hex) toets=(40 hex), met de git-blobs van de nieuwe kluis.ts en kluis.toets.ts. Daarna draait opnieuw `run`, die eerst opnieuw de reproductie haalt. Een pogingbestand dat niet op "Technisch mislukt" eindigt, of een slot zonder gecommit pogingbestand, blokkeert elke herhaling: dan beslist de eigenaar.
