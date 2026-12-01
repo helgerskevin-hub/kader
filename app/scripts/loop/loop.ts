@@ -15,9 +15,11 @@
 //   npx tsx scripts/loop/loop.ts telling [--data <map>]
 //   npx tsx scripts/loop/loop.ts contract [--pad <bestand>]
 //   npx tsx scripts/loop/loop.ts bevries [--proef --uit <map>]
-//   npx tsx scripts/loop/loop.ts run <baan> <id>                                          (echte run, H1 tot en met H8v)
-//   npx tsx scripts/loop/loop.ts run <baan> <Pn> --bevroren <bestand> --proef-uitdager nu|opslag   (proefrun)
-//   npx tsx scripts/loop/loop.ts reproduceer <uitslagbestand>
+// Een run, controle vooraf en reproductie starten met codegeneratie uit tekst uitgeschakeld:
+//   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts run <baan> <id>      (echte run, H1 tot en met H8v)
+//   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts run <baan> <Pn> --bevroren <bestand> --proef-uitdager nu|opslag
+//   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run <baan> <id> [zelfde opties]
+//   node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts reproduceer <uitslagbestand> [--bevroren <proefbevriezing>]
 //
 // Het harnas (meting-algoritme.ts en meting-kansen.ts) leest bij het importeren al marktdata. Het wordt
 // daarom pas geladen (laadHarnas) nadat de data tegen het manifest is gecontroleerd; de commando's
@@ -25,7 +27,8 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
@@ -895,13 +898,31 @@ function controleerKern(h: Hypothese, haken: Haken): boolean {
   if (coinVan(haken.kern.sym) !== 'BTC') throw new Error(`Hypothese ${h.id}: de vaste kern is een BTC-kern, niet ${haken.kern.sym}`);
   return true;
 }
-export function uitdagerVan(h: Hypothese, sets: Sets): Uitdager {
+// Een diep bevroren kopie van wat een baanbestand exporteert: gewone objecten en rijtjes worden
+// gekopieerd (een getter wordt één keer gelezen) en bevroren, getallen en teksten blijven, functies
+// blijven functies (bevroren). Elk ander soort object wordt geweigerd.
+export function diepBevroren(x: unknown, pad: string): unknown {
+  if (typeof x === 'function') return Object.freeze(x);
+  if (x === null || typeof x !== 'object') return x;
+  if (Array.isArray(x)) return Object.freeze(x.map((y, k) => diepBevroren(y, `${pad}[${k}]`)));
+  const proto = Object.getPrototypeOf(x);
+  if (proto !== Object.prototype && proto !== null) throw new DataFout(`${pad}: alleen gewone objecten, rijtjes, getallen, teksten en functies`);
+  const uit: Record<string, unknown> = {};
+  for (const k of Object.keys(x)) uit[k] = diepBevroren((x as Record<string, unknown>)[k], `${pad}.${k}`);
+  return Object.freeze(uit);
+}
+export const bevrorenHypothese = (h: Hypothese): Hypothese => diepBevroren(h, `hypothese ${String(h?.id)}`) as Hypothese;
+// Elke aanroep van de regel krijgt een nieuw bevroren object met de waarden.
+const verseWaarden = (w: Readonly<Record<string, Waarde>>): Readonly<Record<string, Waarde>> =>
+  Object.freeze(Object.fromEntries(Object.entries(w).map(([k, v]) => [k, typeof v === 'number' ? v : Object.freeze([...v])])));
+export function uitdagerVan(h0: Hypothese, sets: Sets): Uitdager {
+  const h = bevrorenHypothese(h0);
   const midden = middenVan(h.instellingen);
-  const metKern = controleerKern(h, h.regel(midden));
+  const metKern = controleerKern(h, h.regel(verseWaarden(midden)));
   return {
     naam: h.id, instellingen: h.instellingen, metKern,
     draai: o => {
-      const haken = h.regel(o.waarden ?? midden);
+      const haken = h.regel(verseWaarden(o.waarden ?? midden));
       if (controleerKern(h, haken) !== metKern) throw new Error(`Hypothese ${h.id}: de regel heeft bij deze waarden ${metKern ? 'geen' : 'wel een'} kern, bij het midden ${metKern ? 'wel' : 'niet'}`);
       return simuleer(setVan(sets, o.set), metDelisting(kampioen(), o.delisting), sets.datums,
         { haken, markt: sets.markt, kernCoins: sets.kernCoins, uitgesloten: o.uitgesloten });
@@ -1091,9 +1112,10 @@ export function bevriesTelling(root = DATA_ROOT): { telling: BevriesTelling; fou
 
 export type ReeksNaam = 'kampioenHoofd' | 'kampioenHoldout' | 'kampioenHoofdDelisting' | 'kampioenHoldoutDelisting' | 'btcHouden' | 'btcBoven200' | 'nuHoofd';
 // Het bevriezingsbestand. `soort` zit in de SHA-256 van het bestand, en die SHA-256 staat in het
-// logboek (regel BEVROREN): een met de hand omgezette soort past daar niet meer bij.
+// logboek (regel BEVROREN): een met de hand omgezette soort past daar niet meer bij. `tak` is de
+// looptak: de TOP waaraan elke run het logboek leest (versie 3).
 export interface Bevroren {
-  versie: 2; soort: 'echt' | 'proef'; gemaakt: string; commit: string; werkmapSchoon: boolean; node: string;
+  versie: 3; soort: 'echt' | 'proef'; gemaakt: string; commit: string; tak: string; werkmapSchoon: boolean; node: string;
   hashes: Record<string, string>; engineBestanden: Record<string, string>;
   manifestSha256: string; einddatum: string; eindTellingen: Record<string, EindTelling>; telling: BevriesTelling;
   datums: string[];
@@ -1175,6 +1197,9 @@ export async function bevries(pad: string, proef: boolean, print = console.log):
   if (existsSync(pad)) redenen.push(`${pad} bestaat al; een bevriezing wordt niet overschreven`);
   const status = werkmapStatus(), verborgen = verborgenBestanden();
   const sh = schijfHashes();
+  const tak = gitMag(['symbolic-ref', '--short', '-q', 'HEAD']);
+  if (!tak) redenen.push('HEAD staat los (geen tak); de bevriezing legt de looptak vast, dus bevries op de looptak');
+  else if (!TAK_PATROON.test(tak)) redenen.push(`de tak ${tak} is geen geldige naam voor de looptak`);
   if (proef) {
     if (binnen(REPO, pad)) redenen.push('een proefbevriezing hoort buiten de repo (--uit <map>)');
   } else {
@@ -1194,7 +1219,7 @@ export async function bevries(pad: string, proef: boolean, print = console.log):
   const sets = laadSets(print);
   const reeksen = berekenReeksen(sets);
   const bev: Bevroren = {
-    versie: 2, soort: proef ? 'proef' : 'echt', gemaakt: new Date().toISOString(), commit, werkmapSchoon: !status, node: process.version,
+    versie: 3, soort: proef ? 'proef' : 'echt', gemaakt: new Date().toISOString(), commit, tak: tak!, werkmapSchoon: !status, node: process.version,
     hashes: sh.hashes, engineBestanden: sh.engine, manifestSha256: sha256(readFileSync(MANIFEST)), einddatum: EINDDATUM, eindTellingen: eindTellingen(), telling: tl.telling,
     datums: sets.datums,
     reeksen: Object.fromEntries(Object.entries(reeksen).map(([n, v]) => [n, { vermogen: v, sha256: reeksSha(v) }])) as Bevroren['reeksen'],
@@ -1211,7 +1236,7 @@ export async function bevries(pad: string, proef: boolean, print = console.log):
 }
 export function logboekBlok(bev: Bevroren, bevSha: string): string[] {
   return [
-    `BEVROREN sha256=${bevSha} commit=${bev.commit}`,
+    `BEVROREN sha256=${bevSha} commit=${bev.commit} tak=${bev.tak}`,
     `soort ${bev.soort}, gemaakt ${bev.gemaakt}, werkmap schoon ${bev.werkmapSchoon ? 'ja' : 'nee'}, node ${bev.node}`,
     ...Object.entries(bev.hashes).map(([p, h]) => `${h}  ${p}`),
     `${Object.keys(bev.engineBestanden).length} bestanden onder ${ENGINE_REL}, elk met zijn blobhash in het bevriezingsbestand`,
@@ -1229,38 +1254,64 @@ export function logboekBlok(bev: Bevroren, bevSha: string): string[] {
 // Het script leest uit docs/algoritme-loop-logboek.md alleen regels die aan het begin van de regel
 // met een van deze woorden beginnen (in een codeblok of los), precies in deze vorm, velden met één
 // spatie ertussen:
-//   BEVROREN sha256=<64 hex> commit=<40 hex>
+//   BEVROREN sha256=<64 hex> commit=<40 hex> tak=<naam van de looptak>
 //   VOOR-RUN id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
 //   CODEFIX id=<id> K=<geheel getal> baan=<poort|uitstap|selectie> baanhash=<40 hex>
+//   ZONDER-UITSLAG id=<id>     een run die als run telt zonder uitslagbestand, of na drie technisch
+//                              mislukte pogingen (paragraaf 6 en 9): verworpen, elke eis nee
+//   GEEN-VARIANT id=<Hn>       in de variantronde: deze verworpen hypothese krijgt geen variant
+//   VARIANTRONDE-DICHT         de variantronde is helemaal vastgelegd (paragraaf 9 punt 3)
 // baanhash is `git hash-object app/scripts/loop/baan-<baan>.ts` van het baanbestand in die commit.
 // Een regel die met zo'n woord begint maar niet in deze vorm staat, is een fout.
 
-export interface LogRegel { soort: 'VOOR-RUN' | 'CODEFIX'; id: string; K: number; baan: Baan; baanhash: string; regel: number }
-export interface Logboek { bevroren: { sha256: string; commit: string; regel: number }[]; regels: LogRegel[]; fouten: string[] }
+export interface LogRegel { soort: 'VOOR-RUN' | 'CODEFIX'; id: string; K: number; baan: Baan; baanhash: string; regel: number; tekst: string }
+export interface Logboek {
+  bevroren: { sha256: string; commit: string; tak: string; regel: number }[];
+  regels: LogRegel[];
+  zonder: { id: string; regel: number }[];
+  geenVariant: { id: string; regel: number }[];
+  dicht: number[];
+  fouten: string[];
+}
+export const TAK_PATROON = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 export function leesLogboek(tekst: string): Logboek {
-  const lb: Logboek = { bevroren: [], regels: [], fouten: [] };
+  const lb: Logboek = { bevroren: [], regels: [], zonder: [], geenVariant: [], dicht: [], fouten: [] };
   tekst.split('\n').forEach((r0, k) => {
     const r = r0.replace(/\r$/, ''), nr = k + 1;
     if (/^BEVROREN\b/.test(r)) {
-      const m = /^BEVROREN sha256=([0-9a-f]{64}) commit=([0-9a-f]{40})$/.exec(r);
-      if (!m) lb.fouten.push(`regel ${nr}: BEVROREN niet in de vorm "BEVROREN sha256=<64 hex> commit=<40 hex>"`);
-      else lb.bevroren.push({ sha256: m[1], commit: m[2], regel: nr });
+      const m = /^BEVROREN sha256=([0-9a-f]{64}) commit=([0-9a-f]{40}) tak=(\S+)$/.exec(r);
+      if (!m || !TAK_PATROON.test(m[3])) lb.fouten.push(`regel ${nr}: BEVROREN niet in de vorm "BEVROREN sha256=<64 hex> commit=<40 hex> tak=<naam>"`);
+      else lb.bevroren.push({ sha256: m[1], commit: m[2], tak: m[3], regel: nr });
     } else if (/^(VOOR-RUN|CODEFIX)\b/.test(r)) {
       const m = /^(VOOR-RUN|CODEFIX) id=([A-Za-z0-9]+) K=(\d+) baan=(poort|uitstap|selectie) baanhash=([0-9a-f]{40})$/.exec(r);
       if (!m) lb.fouten.push(`regel ${nr}: niet in de vorm "${r.split(' ')[0]} id=<id> K=<getal> baan=<baan> baanhash=<40 hex>"`);
-      else lb.regels.push({ soort: m[1] as LogRegel['soort'], id: m[2], K: Number(m[3]), baan: m[4] as Baan, baanhash: m[5], regel: nr });
+      else lb.regels.push({ soort: m[1] as LogRegel['soort'], id: m[2], K: Number(m[3]), baan: m[4] as Baan, baanhash: m[5], regel: nr, tekst: r });
+    } else if (/^ZONDER-UITSLAG\b/.test(r)) {
+      const m = /^ZONDER-UITSLAG id=([A-Za-z0-9]+)$/.exec(r);
+      if (!m) lb.fouten.push(`regel ${nr}: niet in de vorm "ZONDER-UITSLAG id=<id>"`);
+      else lb.zonder.push({ id: m[1], regel: nr });
+    } else if (/^GEEN-VARIANT\b/.test(r)) {
+      const m = /^GEEN-VARIANT id=([A-Za-z0-9]+)$/.exec(r);
+      if (!m) lb.fouten.push(`regel ${nr}: niet in de vorm "GEEN-VARIANT id=<Hn>"`);
+      else lb.geenVariant.push({ id: m[1], regel: nr });
+    } else if (/^VARIANTRONDE-DICHT\b/.test(r)) {
+      if (r !== 'VARIANTRONDE-DICHT') lb.fouten.push(`regel ${nr}: niet in de vorm "VARIANTRONDE-DICHT"`);
+      else lb.dicht.push(nr);
     }
   });
   return lb;
 }
 const nVan = (id: string) => Number(/^[HP](\d+)/.exec(id)?.[1]);
+const ACHT = ['H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8'] as const;
 // De controles van paragraaf 6 en 9 op het hele logboek. Een echte run kijkt naar de ids H1 tot en met
 // H8 en H1v tot en met H8v; een proefrun alleen naar P1, P2, ... (met dezelfde regel: Pn heeft K = 40 + n).
-// Regels van de andere soort tellen niet mee, zodat een proef nooit een echt id raakt.
+// Regels van de andere soort tellen niet mee, zodat een proef nooit een echt id raakt. GEEN-VARIANT en
+// VARIANTRONDE-DICHT horen alleen bij de echte loop.
 export function controleerLogboek(lb: Logboek, echt: boolean): string[] {
   const fouten = [...lb.fouten];
   const eigen = (id: string) => (echt ? /^H[1-8]v?$/.test(id) : /^P[1-9]\d*$/.test(id));
-  for (const r of lb.regels) if (!eigen(r.id) && !(echt ? /^P[1-9]\d*$/ : /^H[1-8]v?$/).test(r.id)) fouten.push(`regel ${r.regel}: id ${r.id} is geen H1 tot en met H8, H1v tot en met H8v of proef-id`);
+  const bekend = (id: string) => /^H[1-8]v?$/.test(id) || /^P[1-9]\d*$/.test(id);
+  for (const r of [...lb.regels, ...lb.zonder]) if (!bekend(r.id)) fouten.push(`regel ${r.regel}: id ${r.id} is geen H1 tot en met H8, H1v tot en met H8v of proef-id`);
   const regels = lb.regels.filter(r => eigen(r.id));
   if (lb.bevroren.length !== 1) fouten.push(`het logboek heeft ${lb.bevroren.length} regels BEVROREN, verwacht precies 1`);
   else if (regels.length && regels[0].regel < lb.bevroren[0].regel) fouten.push('de regel BEVROREN staat na een regel VOOR-RUN of CODEFIX');
@@ -1276,36 +1327,201 @@ export function controleerLogboek(lb: Logboek, echt: boolean): string[] {
     if (!echt) { fouten.push(`regel ${r.regel}: een proef heeft geen variant`); return; }
     if (r.K !== 49 + k) fouten.push(`regel ${r.regel}: ${r.id} heeft K = ${r.K}, verwacht ${49 + k} (de K's van de varianten lopen zonder gat op vanaf 49, in de volgorde H1v tot en met H8v)`);
     if (k > 0 && nVan(r.id) <= nVan(varianten[k - 1].id)) fouten.push(`regel ${r.regel}: ${r.id} staat na ${varianten[k - 1].id}; de volgorde is H1v tot en met H8v`);
-    for (let n = 1; n <= 8; n++) { const h = perId.get(`H${n}`); if (!h || h.regel > r.regel) { fouten.push(`regel ${r.regel}: de variant ${r.id} staat vóór de regel VOOR-RUN van H${n} (eerst alle acht, paragraaf 9)`); break; } }
+    for (const h of ACHT) { const x = perId.get(h); if (!x || x.regel > r.regel) { fouten.push(`regel ${r.regel}: de variant ${r.id} staat vóór de regel VOOR-RUN van ${h} (eerst alle acht, paragraaf 9)`); break; } }
   });
   for (const r of regels.filter(x => x.soort === 'CODEFIX')) {
     const v = perId.get(r.id);
     if (!v || v.regel > r.regel) fouten.push(`regel ${r.regel}: CODEFIX voor ${r.id} zonder eerdere regel VOOR-RUN`);
     else if (v.K !== r.K || v.baan !== r.baan) fouten.push(`regel ${r.regel}: CODEFIX voor ${r.id} met K = ${r.K} en baan ${r.baan}, de regel VOOR-RUN heeft K = ${v.K} en baan ${v.baan}`);
   }
+  const zonderGezien = new Set<string>();
+  for (const z of lb.zonder.filter(x => eigen(x.id))) {
+    if (zonderGezien.has(z.id)) fouten.push(`regel ${z.regel}: ${z.id} heeft al een regel ZONDER-UITSLAG`);
+    zonderGezien.add(z.id);
+    const v = perId.get(z.id);
+    if (!v || v.regel > z.regel) fouten.push(`regel ${z.regel}: ZONDER-UITSLAG voor ${z.id} zonder eerdere regel VOOR-RUN`);
+  }
+  if (!echt) return fouten;
+  const geenGezien = new Set<string>();
+  for (const g of lb.geenVariant) {
+    if (!/^H[1-8]$/.test(g.id) || g.id === 'H6') fouten.push(`regel ${g.regel}: GEEN-VARIANT voor ${g.id}: alleen voor H1 tot en met H8, niet voor H6 (paragraaf 9)`);
+    if (geenGezien.has(g.id)) fouten.push(`regel ${g.regel}: ${g.id} heeft al een regel GEEN-VARIANT`);
+    geenGezien.add(g.id);
+    if (perId.has(`${g.id}v`)) fouten.push(`regel ${g.regel}: ${g.id} heeft zowel een variant (${g.id}v) als een regel GEEN-VARIANT`);
+    for (const h of ACHT) { const x = perId.get(h); if (!x || x.regel > g.regel) { fouten.push(`regel ${g.regel}: GEEN-VARIANT staat vóór de regel VOOR-RUN van ${h} (eerst alle acht, paragraaf 9)`); break; } }
+  }
+  if (lb.dicht.length > 1) fouten.push(`het logboek heeft ${lb.dicht.length} regels VARIANTRONDE-DICHT, hoogstens 1`);
+  if (lb.dicht.length) {
+    const d = lb.dicht[0];
+    for (const h of ACHT) { const x = perId.get(h); if (!x || x.regel > d) { fouten.push(`regel ${d}: VARIANTRONDE-DICHT staat vóór de regel VOOR-RUN van ${h}`); break; } }
+    for (const r of varianten) if (r.regel > d) fouten.push(`regel ${r.regel}: de variant ${r.id} staat na VARIANTRONDE-DICHT (regel ${d}); de variantronde wordt in één keer vastgelegd`);
+    for (const g of lb.geenVariant) if (g.regel > d) fouten.push(`regel ${g.regel}: GEEN-VARIANT voor ${g.id} staat na VARIANTRONDE-DICHT (regel ${d})`);
+  }
   return fouten;
 }
-// Wat het logboek over één run zegt: de K, en de baanhash van de laatste regel voor dit id (na een
-// codefix die van de codefix). Bij een echte run van een hypothese H1 tot en met H8 moeten alle acht
-// regels VOOR-RUN er al staan (ronde 1, paragraaf 9).
-export function logboekVoorRun(lb: Logboek, id: string, baan: string, echt: boolean): { K: number; baanhash: string; soort: LogRegel['soort']; regel: number } | string {
+// Wat het logboek over één run zegt: de K, en de laatste regel VOOR-RUN of CODEFIX voor dit id (na een
+// codefix die van de codefix). De commit die die regel toevoegde is de EIGEN COMMIT van de run.
+export function logboekVoorRun(lb: Logboek, id: string, baan: string): { K: number; baanhash: string; soort: LogRegel['soort']; regel: number; tekst: string } | string {
   const eigen = lb.regels.filter(r => r.id === id);
   const v = eigen.find(r => r.soort === 'VOOR-RUN');
-  if (!v) return `het logboek in HEAD heeft geen regel VOOR-RUN voor ${id}`;
+  if (!v) return `het logboek aan de top heeft geen regel VOOR-RUN voor ${id}`;
   if (v.baan !== baan) return `het logboek zet ${id} in baan ${v.baan}, niet ${baan}`;
-  if (echt && !id.endsWith('v')) for (let n = 1; n <= 8; n++) if (!lb.regels.some(r => r.soort === 'VOOR-RUN' && r.id === `H${n}`)) return `H${n} heeft nog geen regel VOOR-RUN; eerst alle acht commits vóór de run, dan pas de eerste run (paragraaf 9)`;
   const laatste = eigen[eigen.length - 1];
-  return { K: v.K, baanhash: laatste.baanhash, soort: laatste.soort, regel: laatste.regel };
+  return { K: v.K, baanhash: laatste.baanhash, soort: laatste.soort, regel: laatste.regel, tekst: laatste.tekst };
+}
+
+// De rondes van paragraaf 9, op het logboek aan de TOP van de looptak en de uitslagbestanden daar.
+// `uitkomst(id)` is de uitkomst in uitslag/<id>.json aan de top (undefined als het bestand er niet
+// is); `opEigen(id)` zegt of uitslag/<id>.json in de eigen commit van deze run staat.
+//   - H1 tot en met H8: alle acht regels VOOR-RUN staan er (volgorde en K controleert controleerLogboek).
+//   - Een variant: elk van de acht heeft een uitslagbestand of ZONDER-UITSLAG; minder dan twee
+//     mogelijke finalisten (kandidaat of bewezen, zonder H6 en H5: H5 is een kandidaat zonder
+//     kluistoets); elke verworpen hypothese heeft precies één van VOOR-RUN voor haar variant of
+//     GEEN-VARIANT, een andere geen van beide; VARIANTRONDE-DICHT staat er; en op de eigen commit van
+//     de variant hadden alle acht al een definitieve uitslag.
+//   - Een id met een regel ZONDER-UITSLAG draait niet meer.
+export interface RondeStand { uitkomst(id: string): string | undefined; opEigen(id: string): boolean }
+export function rondeFouten(lb: Logboek, id: string, stand: RondeStand): string[] {
+  const f: string[] = [];
+  const voor = new Map(lb.regels.filter(r => r.soort === 'VOOR-RUN').map(r => [r.id, r] as const));
+  const zonder = new Map(lb.zonder.map(z => [z.id, z.regel] as const));
+  if (zonder.has(id)) f.push(`${id} heeft een regel ZONDER-UITSLAG: deze run telt al als run zonder uitslagbestand (paragraaf 9)`);
+  const ontbreekt = ACHT.filter(h => !voor.has(h));
+  if (ontbreekt.length) f.push(`aan de top staat nog geen regel VOOR-RUN voor ${ontbreekt.join(', ')}; eerst alle acht commits vóór de run, dan pas de eerste run (paragraaf 9 punt 1)`);
+  if (!id.endsWith('v')) return f;
+  const uit = new Map(ACHT.map(h => [h, stand.uitkomst(h)] as const));
+  const open = ACHT.filter(h => uit.get(h) === undefined && !zonder.has(h));
+  if (open.length) f.push(`aan de top heeft ${open.join(', ')} nog geen definitieve uitslag (uitslagbestand of ZONDER-UITSLAG); de variantronde komt na alle acht (paragraaf 9 punt 1)`);
+  const onleesbaar = ACHT.filter(h => { const u = uit.get(h); return u !== undefined && !['verworpen', 'kandidaat', 'bewezen', 'gemeten'].includes(u); });
+  if (onleesbaar.length) f.push(`het uitslagbestand van ${onleesbaar.join(', ')} aan de top heeft geen leesbare uitkomst`);
+  const finalisten = ACHT.filter(h => h !== 'H5' && h !== 'H6' && (uit.get(h) === 'kandidaat' || uit.get(h) === 'bewezen'));
+  if (finalisten.length >= 2) f.push(`er zijn ${finalisten.length} mogelijke finalisten (${finalisten.join(', ')}): dan komen er geen varianten en stopt de loop (paragraaf 9 punt 2)`);
+  const geen = new Set(lb.geenVariant.map(g => g.id));
+  for (const h of ACHT) {
+    const u = uit.get(h);
+    const verworpen = u === 'verworpen' || (u === undefined && zonder.has(h));
+    const n = (voor.has(`${h}v`) ? 1 : 0) + (geen.has(h) ? 1 : 0);
+    if (verworpen && n !== 1) f.push(`${h} is verworpen en heeft ${n === 0 ? `geen regel VOOR-RUN voor ${h}v en geen regel GEEN-VARIANT` : 'zowel een variant als GEEN-VARIANT'}; de variantronde legt voor elke verworpen hypothese precies één van beide vast (paragraaf 9 punt 3)`);
+    if (!verworpen && n > 0 && u !== undefined) f.push(`${h} heeft uitkomst ${u} en krijgt geen variant en geen regel GEEN-VARIANT (paragraaf 9 punt 3)`);
+  }
+  if (lb.dicht.length !== 1) f.push('aan de top staat geen regel VARIANTRONDE-DICHT; de variantronde wordt eerst helemaal vastgelegd, dan pas draait de eerste variant (paragraaf 9 punt 3)');
+  const eigenRegel = voor.get(id);
+  if (eigenRegel) {
+    const nog = ACHT.filter(h => !stand.opEigen(h) && !((zonder.get(h) ?? Infinity) < eigenRegel.regel));
+    if (nog.length) f.push(`op de commit vóór de run van ${id} had ${nog.join(', ')} nog geen definitieve uitslag; een variant wordt pas vastgelegd als alle acht er een hebben (paragraaf 9 punt 1)`);
+  }
+  return f;
 }
 
 // Hoogstens drie pogingen per id (paragraaf 9): elke poging heeft een eigen uitvoerbestand
 // <id>.poging-<n>.uitvoer.txt. Geeft het nummer van de volgende poging, of de reden om te weigeren.
+// `namen` zijn de bestandsnamen uit de vereniging van de map op schijf en alle refs (controleerGit).
 export const MAX_POGINGEN = 3;
 export function volgendePoging(namen: readonly string[], id: string): number | string {
-  const nrs = namen.map(n => new RegExp(`^${id}\\.poging-(\\d+)\\.uitvoer\\.txt$`).exec(n)).filter(Boolean).map(m => Number(m![1])).sort((a, b) => a - b);
+  const nrs = [...new Set(namen)].map(n => new RegExp(`^${id}\\.poging-(\\d+)\\.uitvoer\\.txt$`).exec(n)).filter(Boolean).map(m => Number(m![1])).sort((a, b) => a - b);
   if (nrs.some((x, k) => x !== k + 1)) return `de uitvoerbestanden van ${id} hebben pogingnummers ${nrs.join(', ')}, verwacht 1 tot en met ${nrs.length}`;
-  if (nrs.length >= MAX_POGINGEN) return `${id} heeft al ${nrs.length} technisch mislukte pogingen. Volgens contract paragraaf 9 telt deze run als run zonder uitslagbestand: verworpen, elke eis nee, geen variant. Zet dat zo in het logboek.`;
+  if (nrs.length >= MAX_POGINGEN) return `${id} heeft al ${nrs.length} technisch mislukte pogingen. Volgens contract paragraaf 9 telt deze run als run zonder uitslagbestand: verworpen, elke eis nee, geen variant. Zet de regel ZONDER-UITSLAG id=${id} in het logboek.`;
   return nrs.length + 1;
+}
+
+// --- de controles in git vóór een run (contract paragraaf 6 en 9) -----------------------------
+//
+// De EIGEN COMMIT van een id is de commit die de laatste regel VOOR-RUN of CODEFIX voor dat id aan het
+// logboek toevoegde (git blame op het logboek aan de top). De TOP is de looptak die bij het bevriezen
+// is vastgelegd. Een run eist:
+//   - een schone werkmap;
+//   - HEAD is de eigen commit, of een nakomeling die alleen uitvoerbestanden van eerdere pogingen van
+//     dit id toevoegt (de herhaling van lezing 17);
+//   - de eigen commit en de bevriezingscommit zijn voorouders van de top, de bevriezingscommit ook van HEAD;
+//   - het logboek in HEAD, en in elke commit sinds de bevriezing die het logboek raakt, is een prefix van
+//     het logboek aan de top (het logboek groeit alleen), en HEAD noemt de regel van dit id;
+//   - het logboek aan de top klopt (controleerLogboek, de regel BEVROREN met deze bevriezing en tak, en
+//     de rondes van paragraaf 9);
+//   - de hash van het baanbestand op schijf is de baanhash van die regel;
+//   - geen uitslag/<id>.json en hoogstens twee eerdere pogingen, over de map op schijf en alle refs.
+
+export const UITSLAG_REL = 'app/scripts/loop/uitslag';
+const gitRuwIn = (cwd: string) => (args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+const gitMagRuwIn = (cwd: string) => (args: string[]): string | null => { try { return gitRuwIn(cwd)(args); } catch { return null; } };
+export interface GitInvoer {
+  cwd: string; id: string; baan: Baan; echt: boolean; tak: string; bevSha: string; bevCommit: string;
+  uitslagMap: string;            // de map voor uitslag en uitvoer, absoluut
+  uitslagRel: string | null;     // dezelfde map relatief aan cwd, of null als hij buiten de repo ligt
+}
+export interface GitUitkomst {
+  fouten: string[]; head?: string; eigen?: string; top?: string;
+  regel?: { K: number; baanhash: string; soort: LogRegel['soort']; regel: number; tekst: string };
+  baanHash?: string; poging?: number;
+}
+export function controleerGit(o: GitInvoer): GitUitkomst {
+  const g = gitRuwIn(o.cwd), gm = gitMagRuwIn(o.cwd);
+  const kort = (args: string[]) => gm(args)?.trim() ?? null;
+  const isVoorouder = (a: string, b: string) => gm(['merge-base', '--is-ancestor', a, b]) !== null;
+  const fouten: string[] = [];
+  const uit: GitUitkomst = { fouten };
+  const status = g(['status', '--porcelain']).trim();
+  if (status) fouten.push(`de werkmap is niet schoon; commit eerst (git status --porcelain):\n${status}`);
+  uit.head = g(['rev-parse', 'HEAD']).trim();
+  if (!TAK_PATROON.test(o.tak)) { fouten.push(`de looptak "${o.tak}" uit de bevriezing is geen geldige naam`); return uit; }
+  const top = kort(['rev-parse', '--verify', '--quiet', `refs/heads/${o.tak}^{commit}`]);
+  if (!top) { fouten.push(`de looptak ${o.tak} (uit de bevriezing) bestaat niet in deze repo`); return uit; }
+  uit.top = top;
+  const topTekst = gm(['show', `${top}:${LOGBOEK_REL}`]);
+  if (topTekst === null) { fouten.push(`${LOGBOEK_REL} staat niet aan de top van ${o.tak}`); return uit; }
+  const lb = leesLogboek(topTekst);
+  fouten.push(...controleerLogboek(lb, o.echt).map(f => `logboek aan de top: ${f}`));
+  const bv = lb.bevroren[0];
+  if (lb.bevroren.length === 1 && (bv.sha256 !== o.bevSha || bv.commit !== o.bevCommit || bv.tak !== o.tak))
+    fouten.push(`logboek aan de top: de regel BEVROREN (sha256 ${bv.sha256}, commit ${bv.commit}, tak ${bv.tak}) past niet bij het bevriezingsbestand (sha256 ${o.bevSha}, commit ${o.bevCommit}, tak ${o.tak})`);
+  if (!isVoorouder(o.bevCommit, uit.head)) fouten.push(`de commit van de bevriezing (${o.bevCommit}) is geen voorouder van HEAD`);
+  if (!isVoorouder(o.bevCommit, top)) fouten.push(`de commit van de bevriezing (${o.bevCommit}) is geen voorouder van de top`);
+  // Het logboek groeit alleen: HEAD en elke commit sinds de bevriezing die het logboek raakt.
+  const headTekst = gm(['show', `HEAD:${LOGBOEK_REL}`]);
+  if (headTekst === null) fouten.push(`${LOGBOEK_REL} staat niet in HEAD`);
+  else if (!topTekst.startsWith(headTekst)) fouten.push('het logboek in HEAD is geen prefix van het logboek aan de top (het logboek groeit alleen)');
+  for (const c of (kort(['rev-list', `${o.bevCommit}..${top}`, '--', LOGBOEK_REL]) ?? '').split('\n').filter(Boolean)) {
+    const t = gm(['show', `${c}:${LOGBOEK_REL}`]);
+    if (t === null || !topTekst.startsWith(t)) fouten.push(`het logboek in commit ${c} is geen prefix van het logboek aan de top (een commit heeft een regel gewijzigd of verwijderd)`);
+  }
+  // De regel van dit id en de eigen commit.
+  const vr = logboekVoorRun(lb, o.id, o.baan);
+  if (typeof vr === 'string') { fouten.push(`logboek: ${vr}`); return uit; }
+  uit.regel = vr;
+  const blame = kort(['blame', '--porcelain', '--ignore-revs-file', '', '-L', `${vr.regel},${vr.regel}`, top, '--', LOGBOEK_REL]);
+  const eigen = blame?.split(' ')[0];
+  if (!eigen || !/^[0-9a-f]{40}$/.test(eigen)) { fouten.push(`de commit die regel ${vr.regel} van het logboek toevoegde is niet te vinden`); return uit; }
+  uit.eigen = eigen;
+  if (!isVoorouder(eigen, top)) fouten.push(`de eigen commit ${eigen} is geen voorouder van de top`);
+  if (eigen !== uit.head) {
+    if (!isVoorouder(eigen, uit.head)) fouten.push(`HEAD (${uit.head}) is niet de eigen commit van ${o.id} (${eigen}, die regel ${vr.regel} van het logboek toevoegde: ${vr.soort}) en ook geen nakomeling ervan; draai de run in een eigen worktree op die commit`);
+    else {
+      const pogingPad = new RegExp(`^${(o.uitslagRel ?? '\u0000').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${o.id}\\.poging-\\d+\\.uitvoer\\.txt$`);
+      const anders = (kort(['diff', '--name-only', eigen, uit.head]) ?? '').split('\n').filter(p => p && !pogingPad.test(p));
+      if (anders.length) fouten.push(`HEAD is een nakomeling van de eigen commit van ${o.id} (${eigen}) met andere wijzigingen dan uitvoerbestanden van ${o.id}: ${anders.join(', ')}`);
+    }
+  }
+  if (headTekst !== null && !headTekst.split('\n').some(r => r.replace(/\r$/, '') === vr.tekst)) fouten.push(`het logboek in HEAD noemt de regel "${vr.tekst}" niet`);
+  // De baanhash.
+  uit.baanHash = g(['hash-object', '--', baanRel(o.baan)]).trim();
+  if (uit.baanHash !== vr.baanhash) fouten.push(`de hash van ${baanRel(o.baan)} op schijf is ${uit.baanHash}, het logboek (regel ${vr.regel}, ${vr.soort}) noemt ${vr.baanhash}`);
+  // De rondes van paragraaf 9 (alleen de echte loop).
+  if (o.echt) {
+    const rel = o.uitslagRel ?? UITSLAG_REL;
+    const leesUitkomst = (ref: string, id: string) => {
+      const t = gm(['show', `${ref}:${rel}/${id}.json`]);
+      if (t === null) return undefined;
+      try { const u = JSON.parse(t) as { beoordeling?: { uitkomst?: unknown } }; return typeof u.beoordeling?.uitkomst === 'string' ? u.beoordeling.uitkomst : 'onleesbaar'; } catch { return 'onleesbaar'; }
+    };
+    fouten.push(...rondeFouten(lb, o.id, { uitkomst: id => leesUitkomst(top, id), opEigen: id => leesUitkomst(eigen, id) !== undefined }).map(f => `ronde: ${f}`));
+  }
+  // Het uitslagbestand en de pogingen, over de map op schijf en de geschiedenis van alle refs.
+  const namen = new Set<string>(existsSync(o.uitslagMap) ? readdirSync(o.uitslagMap) : []);
+  if (o.uitslagRel !== null)
+    for (const p of (gm(['log', '--all', '--format=', '--name-only', '--', o.uitslagRel]) ?? '').split('\n')) if (p.trim()) namen.add(p.trim().slice(p.trim().lastIndexOf('/') + 1));
+  if (namen.has(`${o.id}.json`)) fouten.push(`${o.id}.json bestaat al (op schijf of in een ref): deze run is gedaan en definitief`);
+  const p = volgendePoging([...namen], o.id);
+  if (typeof p === 'string') fouten.push(p); else uit.poging = p;
+  return uit;
 }
 
 // --- de afscherming van baanbestanden (contract paragraaf 8) ------------------------------------
@@ -1385,6 +1601,15 @@ export function controleerBaanBron(bron: string, naam = 'baanbestand.ts'): strin
         const vast = !!init && (ts.isNumericLiteral(init) || ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init) || init.kind === ts.SyntaxKind.TrueKeyword || init.kind === ts.SyntaxKind.FalseKeyword
           || init.kind === ts.SyntaxKind.NullKeyword || (ts.isPrefixUnaryExpression(init) && init.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(init.operand)));
         top.set(d.name.text, vast ? 'vast' : init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) ? 'functie' : 'object');
+        // Geen toestand in een closure via een aanroep op het hoogste niveau: buiten een functielichaam
+        // geen aanroep, geen new en geen getagde template; HYPOTHESES is een letterlijke lijst.
+        const zoek = (n: ts.Node): void => {
+          if (ts.isFunctionLike(n)) return;
+          if (ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isTaggedTemplateExpression(n)) fout(n, `toestand op moduleniveau: ${d.name.getText(sf)} bevat buiten een functielichaam een aanroep of new`);
+          ts.forEachChild(n, zoek);
+        };
+        if (d.initializer) zoek(d.initializer);
+        if (d.name.text === 'HYPOTHESES' && !(init && ts.isArrayLiteralExpression(init))) fout(d, 'HYPOTHESES is een letterlijke lijst ([ ... ])');
       }
     } else fout(st, `${ts.SyntaxKind[st.kind]} op het hoogste niveau is niet toegestaan (alleen import, export type, type, interface, function en const)`);
   }
@@ -1421,6 +1646,8 @@ export function controleerBaanBron(bron: string, naam = 'baanbestand.ts'): strin
     if (ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) return;
     if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) fout(n, 'een dynamische import is niet toegestaan');
     if (ts.isMetaProperty(n)) fout(n, `${n.getText(sf)} is niet toegestaan`);
+    if (n.kind === ts.SyntaxKind.ThisKeyword) fout(n, 'this is niet toegestaan (buiten de strikte stand is het het globale object)');
+    if (ts.isWithStatement(n)) fout(n, 'with is niet toegestaan');
     if (ts.isIdentifier(n)) {
       if (isNaamPositie(n)) {
         const p = n.parent;
@@ -1444,24 +1671,75 @@ export function controleerBaanBron(bron: string, naam = 'baanbestand.ts'): strin
 
 const BANEN: readonly Baan[] = ['poort', 'uitstap', 'selectie'];
 const baanRel = (b: string) => `app/scripts/loop/baan-${b}.ts`;
-// Laadt de drie baanbestanden: per bestand eerst de afscherming op de bytes op schijf, dan importeren
-// met de extensie .ts (precies dat bestand), en daarna controleren dat de bytes niet veranderd zijn.
-async function laadBanen(print: (s: string) => void = () => undefined): Promise<Record<Baan, readonly Hypothese[]>> {
-  const uit = {} as Record<Baan, readonly Hypothese[]>;
-  for (const b of BANEN) {
-    const pad = join(REPO, baanRel(b));
-    const voor = readFileSync(pad);
-    const f = controleerBaanBron(voor.toString('utf8'), `baan-${b}.ts`);
-    if (f.length) throw new DataFout(`Baanbestand baan-${b}.ts geweigerd door de afscherming:\n  ${f.join('\n  ')}`);
-    const mod = (await import(pathToFileURL(pad).href)) as { HYPOTHESES?: unknown };
-    if (!sha256(readFileSync(pad)).startsWith(sha256(voor))) throw new DataFout(`baan-${b}.ts veranderde tijdens het laden`);
-    if (!Array.isArray(mod.HYPOTHESES)) throw new DataFout(`baan-${b}.ts exporteert geen lijst HYPOTHESES`);
-    uit[b] = mod.HYPOTHESES as readonly Hypothese[];
-    const throws = (voor.toString('utf8').match(/\bthrow\b/g) ?? []).length;
-    print(`Baanbestand baan-${b}.ts: afscherming ja${throws ? `; het bestand bevat ${throws} keer het woord throw (een eigen afbreken telt volgens paragraaf 8 als run)` : ''}`);
+// --- ingebouwde objecten bevriezen en codegeneratie uit tekst (contract paragraaf 8) -------------
+//
+// Vóór het importeren van een baanbestand bevriest het script de ingebouwde objecten die het harnas
+// gebruikt, met hun prototypes. Een wijziging daarna (ook via een alias, `const m = Math; m.log = ...`)
+// faalt in de strikte stand en heeft anders geen effect. Daarnaast legt het script een afdruk vast van
+// elke eigen eigenschap van die objecten (en van hun naam op globalThis) vóór het importeren; na het
+// importeren en na het rekenen moet de afdruk gelijk zijn, anders is de run ongeldig.
+// Een run en een reproductie draaien alleen met codegeneratie uit tekst uitgeschakeld (de Node-optie
+// --disallow-code-generation-from-strings): zo geeft een berekende sleutel naar `constructor` wel de
+// functie Function, maar maakt die geen code meer uit een tekst.
+const INGEBOUWDE: readonly (readonly [string, object])[] = [['Math', Math], ['JSON', JSON], ['Object', Object], ['Array', Array], ['Number', Number], ['String', String],
+  ['Map', Map], ['Set', Set], ['Promise', Promise], ['Error', Error], ['Boolean', Boolean], ['Symbol', Symbol], ['RegExp', RegExp], ['Function', Function]];
+const metPrototype = (naam: string, o: object): [string, object][] => {
+  const p = (o as { prototype?: unknown }).prototype;
+  return typeof p === 'object' && p !== null ? [[naam, o], [`${naam}.prototype`, p]] : [[naam, o]];
+};
+// Bevriest de lijst; geeft de namen terug die daarna niet bevroren zijn (leeg is goed).
+export function bevriesIngebouwd(): string[] {
+  const niet: string[] = [];
+  for (const [naam, o] of INGEBOUWDE) for (const [n, x] of metPrototype(naam, o)) {
+    try { Object.freeze(x); } catch { /* telt hieronder als niet bevroren */ }
+    if (!Object.isFrozen(x)) niet.push(n);
   }
-  return uit;
+  return niet;
 }
+export function ingebouwdAfdruk(): Map<string, unknown> {
+  const m = new Map<string, unknown>();
+  const g = globalThis as unknown as Record<string, unknown>;
+  for (const [naam, o] of INGEBOUWDE) {
+    m.set(`globalThis.${naam}`, g[naam]);
+    for (const [n, x] of metPrototype(naam, o)) for (const k of Reflect.ownKeys(x)) {
+      const d = Object.getOwnPropertyDescriptor(x, k)!;
+      if ('value' in d) m.set(`${n}.${String(k)}`, d.value);
+      else { m.set(`${n}.${String(k)} (get)`, d.get); m.set(`${n}.${String(k)} (set)`, d.set); }
+    }
+  }
+  return m;
+}
+export function ingebouwdVerschil(voor: ReadonlyMap<string, unknown>, na: ReadonlyMap<string, unknown>): string[] {
+  return [...new Set([...voor.keys(), ...na.keys()])].filter(k => !voor.has(k) || !na.has(k) || !Object.is(voor.get(k), na.get(k))).sort();
+}
+export const NODE_OPTIE = '--disallow-code-generation-from-strings';
+export const STARTCOMMANDO = `node ${NODE_OPTIE} --import tsx scripts/loop/loop.ts`;
+export function codegeneratieUit(): boolean {
+  try { return typeof new Function('return 1') !== 'function'; } catch { return true; }
+}
+
+// Laadt één baanbestand: eerst de afscherming op de bytes op schijf, dan de ingebouwde objecten
+// bevriezen en de afdruk vastleggen, dan importeren met de extensie .ts (precies dat bestand), dan
+// controleren dat de bytes en de afdruk niet veranderd zijn, en ten slotte HYPOTHESES diep bevroren
+// kopiëren (de functies blijven functies). Alles wat daarna gebeurt, gebeurt op die kopie.
+export async function laadBaanBestand(pad: string, naam: string): Promise<{ hypotheses: readonly Hypothese[]; melding: string; afdruk: Map<string, unknown> }> {
+  const voor = readFileSync(pad);
+  const f = controleerBaanBron(voor.toString('utf8'), naam);
+  if (f.length) throw new DataFout(`Baanbestand ${naam} geweigerd door de afscherming:\n  ${f.join('\n  ')}`);
+  const afdruk = ingebouwdAfdruk();
+  const niet = bevriesIngebouwd();
+  const mod = (await import(pathToFileURL(pad).href)) as { HYPOTHESES?: unknown };
+  if (sha256(readFileSync(pad)) !== sha256(voor)) throw new DataFout(`${naam} veranderde tijdens het laden`);
+  const verschil = ingebouwdVerschil(afdruk, ingebouwdAfdruk());
+  if (verschil.length) throw new DataFout(`${naam} veranderde bij het importeren ingebouwde objecten: ${verschil.join(', ')}`);
+  if (!Array.isArray(mod.HYPOTHESES)) throw new DataFout(`${naam} exporteert geen lijst HYPOTHESES`);
+  const hypotheses = diepBevroren(mod.HYPOTHESES, 'HYPOTHESES') as readonly Hypothese[];
+  const throws = (voor.toString('utf8').match(/\bthrow\b/g) ?? []).length;
+  const melding = `Baanbestand ${naam}: afscherming ja; ingebouwde objecten bevroren${niet.length ? ` behalve ${niet.join(', ')} (die bewaakt alleen de afdruk)` : ''}; HYPOTHESES diep bevroren gekopieerd`
+    + (throws ? `; het bestand bevat ${throws} keer het woord throw (een eigen afbreken telt volgens paragraaf 8 als run)` : '');
+  return { hypotheses, melding, afdruk };
+}
+const laadBaan = (b: Baan) => laadBaanBestand(join(REPO, baanRel(b)), `baan-${b}.ts`);
 
 // --- de stille stand (contract paragraaf 6) -----------------------------------------------------
 //
@@ -1546,32 +1824,24 @@ export function reproduceerReeks(u: Uitdager, reeks: UitdagerReeks, datums: read
 }
 
 export interface RunOpties { bevroren?: string; proef?: ProefSoort; uitMap?: string }
-export async function run(baan: string, id: string, opties: RunOpties): Promise<void> {
-  const t0 = Date.now();
-  const echt = !opties.proef;
-  // 1. Wat zonder iets te lezen te weigeren is.
-  if (!BANEN.includes(baan as Baan)) throw new DataFout(`Onbekende baan ${baan}; kies uit ${BANEN.join(', ')}`);
-  if (echt ? !/^H[1-8]v?$/.test(id) : !/^P[1-9]\d*$/.test(id))
-    throw new DataFout(echt ? `Ongeldig id ${id}: een echte run is H1 tot en met H8 of H1v tot en met H8v` : `Ongeldig proef-id ${id}: een proefrun heeft P1, P2, ... (nooit een echt id)`);
-  const fouten: string[] = [];
-  const status = werkmapStatus();
-  if (status) fouten.push(`de werkmap is niet schoon; commit eerst (git status --porcelain):\n${status}`);
-  fouten.push(...verborgenBestanden().map(v => `onder app/scripts of app/src: ${v}`));
-  // 2. De bevriezing.
-  const bevPad = resolve(opties.bevroren ?? BEVROREN);
+
+// De bevriezing tegen de schijf (gedeeld door run, controleer-run en reproduceer): het bestand, de
+// soort, de plek, gecommit, de werkmap bij het bevriezen, de looptak, alle hashes op schijf, het
+// manifest, de Node-versie en het contract in HEAD.
+interface BevStand { bev: Bevroren; bevSha: string; sh: ReturnType<typeof schijfHashes>; manifestSha: string; fouten: string[] }
+function controleerBevriezing(bevPad: string, echt: boolean): BevStand {
   if (!existsSync(bevPad)) throw new DataFout(`Geen bevriezingsbestand op ${bevPad}`);
   const bevBytes = readFileSync(bevPad), bevSha = sha256(bevBytes);
   const bev = JSON.parse(bevBytes.toString('utf8')) as Bevroren;
-  const head = git(['rev-parse', 'HEAD']);
-  if (bev.versie !== 2) fouten.push(`het bevriezingsbestand heeft versie ${String(bev.versie)}, verwacht 2`);
+  const fouten: string[] = [];
+  if (bev.versie !== 3) fouten.push(`het bevriezingsbestand heeft versie ${String(bev.versie)}, verwacht 3`);
+  if (typeof bev.tak !== 'string' || !TAK_PATROON.test(bev.tak)) fouten.push('het bevriezingsbestand noemt geen geldige looptak (tak)');
   if (echt) {
     if (bev.soort !== 'echt') fouten.push('dit is geen echte bevriezing; een echte hypothese draait alleen tegen de echte bevriezing');
     if (bevPad !== BEVROREN) fouten.push(`een echte run gebruikt ${BEVROREN_REL}`);
     else if (gitMag(['rev-parse', `HEAD:${BEVROREN_REL}`]) !== schijfBlobs([BEVROREN_REL])[0]) fouten.push(`${BEVROREN_REL} is niet het bestand dat in HEAD gecommit is`);
     if (bev.werkmapSchoon !== true) fouten.push('de bevriezing is niet gemaakt met een schone werkmap');
-    if (gitMag(['merge-base', '--is-ancestor', bev.commit, 'HEAD']) === null) fouten.push(`de commit van de bevriezing (${bev.commit}) is geen voorouder van HEAD`);
   } else if (bev.soort !== 'proef') fouten.push('een proefuitdager draait alleen tegen een proefbevriezing');
-  // 3. De hashes op schijf tegen de bevriezing, de Node-versie, het manifest.
   const sh = schijfHashes();
   fouten.push(...sh.fouten);
   const afwijkend = [...new Set([...Object.keys(bev.hashes ?? {}), ...Object.keys(sh.hashes)])].filter(p => bev.hashes?.[p] !== sh.hashes[p]);
@@ -1581,76 +1851,92 @@ export async function run(baan: string, id: string, opties: RunOpties): Promise<
   if (engineAf.length) fouten.push(`bestanden onder ${ENGINE_REL} wijken af van de bevriezing: ${engineAf.join(', ')}`);
   if (manifestSha !== bev.manifestSha256) fouten.push('data-manifest.json (sha256) wijkt af van de bevriezing');
   if (process.version !== bev.node) fouten.push(`Node ${process.version}, de bevriezing ${bev.node}`);
-  // 4. Het contract in HEAD: dezelfde hash als bevroren (punt 3, op schijf, en de werkmap is schoon) en geen open plek.
   if (echt) fouten.push(...contractOpen(git(['show', `HEAD:${CONTRACT_REL}`])).map(r => `het contract: ${r}`));
-  // 5. Het logboek in HEAD.
-  const lbTekst = gitMag(['show', `HEAD:${LOGBOEK_REL}`]);
-  let K = 0, logBaanhash = '';
-  const baanHash = schijfBlobs([baanRel(baan)])[0];
-  if (lbTekst === null) fouten.push(`${LOGBOEK_REL} staat niet in HEAD`);
-  else {
-    const lb = leesLogboek(lbTekst);
-    fouten.push(...controleerLogboek(lb, echt).map(f => `logboek: ${f}`));
-    if (lb.bevroren.length === 1 && lb.bevroren[0].sha256 !== bevSha) fouten.push(`logboek: de regel BEVROREN noemt sha256 ${lb.bevroren[0].sha256}, het bevriezingsbestand heeft ${bevSha}`);
-    const vr = logboekVoorRun(lb, id, baan, echt);
-    if (typeof vr === 'string') fouten.push(`logboek: ${vr}`);
-    else {
-      K = vr.K; logBaanhash = vr.baanhash;
-      if (vr.baanhash !== baanHash) fouten.push(`de hash van ${baanRel(baan)} op schijf is ${baanHash}, het logboek (regel ${vr.regel}, ${vr.soort}) noemt ${vr.baanhash}`);
-    }
-  }
-  // 6. Het uitslagbestand en de pogingen.
+  return { bev, bevSha, sh, manifestSha, fouten };
+}
+const codegeneratieFout = () => (codegeneratieUit() ? [] : [`codegeneratie uit tekst staat aan (new Function werkt); start met de Node-optie ${NODE_OPTIE}: ${STARTCOMMANDO} ...`]);
+
+// De controles vooraf van een run: alles wat zonder marktdata kan. Een weigering kost geen poging en
+// laat geen bestand achter. `controleer-run` doet precies dit en schrijft niets.
+export interface Vooraf {
+  echt: boolean; baan: Baan; id: string; bevPad: string; st: BevStand; g: GitUitkomst & { regel: NonNullable<GitUitkomst['regel']>; poging: number };
+  map: string; uitslagPad: string; uitvoerPad: string; h?: Hypothese; meldingen: string[]; afdruk: Map<string, unknown>;
+}
+export async function controleerRunVooraf(baan: string, id: string, opties: RunOpties): Promise<Vooraf> {
+  const echt = !opties.proef;
+  if (!BANEN.includes(baan as Baan)) throw new DataFout(`Onbekende baan ${baan}; kies uit ${BANEN.join(', ')}`);
+  if (echt ? !/^H[1-8]v?$/.test(id) : !/^P[1-9]\d*$/.test(id))
+    throw new DataFout(echt ? `Ongeldig id ${id}: een echte run is H1 tot en met H8 of H1v tot en met H8v` : `Ongeldig proef-id ${id}: een proefrun heeft P1, P2, ... (nooit een echt id)`);
+  const fouten: string[] = [...codegeneratieFout(), ...verborgenBestanden().map(v => `onder app/scripts of app/src: ${v}`)];
+  const bevPad = resolve(opties.bevroren ?? BEVROREN);
+  const st = controleerBevriezing(bevPad, echt);
+  fouten.push(...st.fouten);
   const map = resolve(opties.uitMap ?? (echt ? UITSLAG : UITSLAG_PROEF));
   if (!echt && binnen(UITSLAG, map)) fouten.push('een proefrun schrijft niet in uitslag/');
-  const uitslagPad = join(map, `${id}.json`);
-  if (existsSync(uitslagPad)) fouten.push(`${uitslagPad} bestaat al: deze run is gedaan en definitief`);
-  const poging = volgendePoging(existsSync(map) ? readdirSync(map) : [], id);
-  if (typeof poging === 'string') fouten.push(poging);
-  if (fouten.length) throw new DataFout(`Run ${id} draait niet:\n  ${fouten.join('\n  ')}`);
-
-  // Vanaf hier is er uitvoer, en die gaat ook naar het uitvoerbestand van deze poging.
-  const uitvoerPad = join(map, `${id}.poging-${poging}.uitvoer.txt`);
-  const uitvoer = startUitvoer(uitvoerPad);
-  const print = (s: string) => console.log(s);
-  print(`=== run ${id}, baan ${baan}, poging ${poging} van ${MAX_POGINGEN}, ${new Date().toISOString()}${echt ? '' : ' (PROEF)'} ===`);
-  print(`HEAD ${head}, Node ${process.version} (bevroren: ${bev.node})`);
-  for (const [p, h] of Object.entries(sh.hashes)) print(`ja   ${h}  ${p}`);
-  print(`ja   ${Object.keys(sh.engine).length} bestanden onder ${ENGINE_REL} gelijk aan de bevriezing`);
-  print(`ja   data-manifest.json sha256 ${manifestSha}`);
-  print(`ja   bevriezingsbestand ${bevPad}, sha256 ${bevSha} (${bev.soort}), gelijk aan de regel BEVROREN in het logboek`);
-  if (echt) print('ja   het contract in HEAD heeft geen open plek');
-  print(`ja   logboek: ${id} met K = ${K}, baan ${baan}`);
-  print(`ja   ${baanRel(baan)}: hash op schijf ${baanHash}, gelijk aan het logboek (${logBaanhash})`);
-  print(`Uitvoerbestand: ${uitvoerPad}`);
-
-  // 7. De baanbestanden en de hypothese.
-  const banen = await laadBanen(print);
-  const alle = BANEN.flatMap(b => banen[b]);
+  const g = controleerGit({ cwd: REPO, id, baan: baan as Baan, echt, tak: st.bev.tak, bevSha: st.bevSha, bevCommit: st.bev.commit, uitslagMap: map, uitslagRel: binnen(REPO, map) ? relative(REPO, map) : null });
+  fouten.push(...g.fouten);
+  if (fouten.length || !g.regel || g.poging === undefined) throw new DataFout(`Run ${id} draait niet:\n  ${fouten.join('\n  ')}`);
+  // De afscherming van het baanbestand van DEZE baan zoals het op de eigen commit staat, dan de hypothese.
+  const { hypotheses, melding, afdruk } = await laadBaan(baan as Baan);
+  const meldingen = [melding];
+  const hf: string[] = [];
   let h: Hypothese | undefined;
   if (!echt) {
-    if (alle.some(x => x.id === id)) throw new DataFout(`Een proefrun gebruikt een id dat in geen baanbestand staat; ${id} staat er wel`);
-    print(`Proefuitdager: ${opties.proef}, K = ${K}`);
+    if (hypotheses.some(x => x.id === id)) hf.push(`een proefrun gebruikt een id dat in geen baanbestand staat; ${id} staat in baan-${baan}.ts`);
   } else {
-    const treffers = alle.filter(x => x.id === id);
-    if (treffers.length !== 1) throw new DataFout(`Hypothese ${id} staat ${treffers.length} keer in de baanbestanden`);
-    h = treffers[0];
-    if (h.baan !== baan || !banen[baan as Baan].includes(h)) throw new DataFout(`Hypothese ${id} hoort niet bij baan ${baan}`);
-    controleerHypothese(h);
-    B.controleerK(h.K);
-    if (h.K !== K) throw new DataFout(`Hypothese ${id} heeft K = ${h.K} in het baanbestand, het logboek ${K}`);
-    const bf = B.burenFouten(h);
-    if (bf.length) throw new DataFout(`Hypothese ${id} geweigerd vóór het rekenen (eis f):\n  ${bf.join('\n  ')}`);
-    if (h.variant) {
-      const ouder = alle.find(x => x.id === h!.variant!.variantVan);
-      const oPad = join(map, `${h.variant.variantVan}.json`);
-      const ouderUitslag = existsSync(oPad) ? (JSON.parse(readFileSync(oPad, 'utf8')) as B.UitslagBestand) : undefined;
-      B.controleerVariant(h, ouder, ouderUitslag, regelAlinea(git(['show', `HEAD:${CONTRACT_REL}`]), h.variant.variantVan));
-      print('Variantcontrole: ja');
+    const treffers = hypotheses.filter(x => x.id === id);
+    if (treffers.length !== 1) hf.push(`hypothese ${id} staat ${treffers.length} keer in baan-${baan}.ts`);
+    else {
+      h = treffers[0];
+      try { controleerHypothese(h); B.controleerK(h.K); } catch (e) { hf.push(e instanceof Error ? e.message : String(e)); }
+      if (h.baan !== baan) hf.push(`hypothese ${id} heeft baan ${h.baan}, niet ${baan}`);
+      if (h.K !== g.regel.K) hf.push(`hypothese ${id} heeft K = ${h.K} in het baanbestand, het logboek ${g.regel.K}`);
+      hf.push(...B.burenFouten(h).map(f => `eis f: ${f}`), ...B.paragraaf7Fouten(h).map(f => `paragraaf 7: ${f}`));
+      if (h.variant) {
+        const ouder = hypotheses.find(x => x.id === h!.variant!.variantVan);
+        const t = gitMag(['show', `${g.top}:${UITSLAG_REL}/${h.variant.variantVan}.json`]);
+        try {
+          B.controleerVariant(h, ouder, t === null ? undefined : (JSON.parse(t) as B.UitslagBestand), regelAlinea(git(['show', `HEAD:${CONTRACT_REL}`]), h.variant.variantVan));
+          meldingen.push('Variantcontrole: ja');
+        } catch (e) { hf.push(e instanceof Error ? e.message : String(e)); }
+      }
     }
-    print(`Hypothese ${h.id}: ${h.zin}`);
-    print(`Instellingen: ${h.instellingen.map(i => `${i.naam} (${i.soort}) ${JSON.stringify(i.midden)}, buren ${JSON.stringify(i.buren)}`).join('; ') || 'geen'}`);
   }
-  // 8. De data tegen het manifest, de einddatum en de tellingen tegen de bevriezing, de reproductie.
+  if (hf.length) throw new DataFout(`Run ${id} draait niet (de hypothese, vóór het rekenen):\n  ${hf.join('\n  ')}`);
+  return { echt, baan: baan as Baan, id, bevPad, st, g: g as Vooraf['g'], map, uitslagPad: join(map, `${id}.json`), uitvoerPad: join(map, `${id}.poging-${g.poging}.uitvoer.txt`), h, meldingen, afdruk };
+}
+function printVooraf(v: Vooraf, print: (s: string) => void): void {
+  const { st, g } = v;
+  print(`HEAD ${g.head}; eigen commit van ${v.id} ${g.eigen}${g.eigen === g.head ? '' : ' (HEAD is een nakomeling met alleen uitvoerbestanden van eerdere pogingen)'}; top ${st.bev.tak} = ${g.top}`);
+  print(`Node ${process.version} (bevroren: ${st.bev.node}); codegeneratie uit tekst: uit`);
+  for (const [p, h] of Object.entries(st.sh.hashes)) print(`ja   ${h}  ${p}`);
+  print(`ja   ${Object.keys(st.sh.engine).length} bestanden onder ${ENGINE_REL} gelijk aan de bevriezing`);
+  print(`ja   data-manifest.json sha256 ${st.manifestSha}`);
+  print(`ja   bevriezingsbestand ${v.bevPad}, sha256 ${st.bevSha} (${st.bev.soort}), gelijk aan de regel BEVROREN aan de top`);
+  if (v.echt) print('ja   het contract in HEAD heeft geen open plek');
+  print(`ja   logboek aan de top: ${v.id} met K = ${g.regel.K}, baan ${v.baan}, regel ${g.regel.regel} (${g.regel.soort}); het logboek in HEAD is een prefix ervan${v.echt ? '; de rondes van paragraaf 9 kloppen' : ''}`);
+  print(`ja   ${baanRel(v.baan)}: hash op schijf ${g.baanHash}, gelijk aan het logboek`);
+  print(`ja   poging ${g.poging} van ${MAX_POGINGEN} (geteld over de map op schijf en alle refs)`);
+  for (const m of v.meldingen) print(m);
+  if (v.h) {
+    print(`Hypothese ${v.h.id}: ${v.h.zin}`);
+    print(`Instellingen: ${v.h.instellingen.map(i => `${i.naam} (${i.soort}) ${JSON.stringify(i.midden)}, buren ${JSON.stringify(i.buren)}`).join('; ') || 'geen'}`);
+  }
+}
+
+export async function run(baan: string, id: string, opties: RunOpties): Promise<void> {
+  const t0 = Date.now();
+  const v = await controleerRunVooraf(baan, id, opties);
+  const { st, g, h, echt } = v;
+  const { bev, bevSha, sh, manifestSha } = st;
+  // Vanaf hier is er uitvoer, en die gaat ook naar het uitvoerbestand van deze poging.
+  const uitvoer = startUitvoer(v.uitvoerPad);
+  const print = (s: string) => console.log(s);
+  print(`=== run ${id}, baan ${baan}, poging ${g.poging} van ${MAX_POGINGEN}, ${new Date().toISOString()}${echt ? '' : ' (PROEF)'} ===`);
+  printVooraf(v, print);
+  if (!echt) print(`Proefuitdager: ${opties.proef}, K = ${g.regel.K}`);
+  print(`Uitvoerbestand: ${v.uitvoerPad}`);
+  // De data tegen het manifest, de einddatum en de tellingen tegen de bevriezing, de reproductie.
   await laadHarnas(print);
   if (bev.einddatum !== EINDDATUM) throw new DataFout(`Run ongeldig: einddatum ${EINDDATUM}, bevroren ${bev.einddatum}`);
   if (JSON.stringify(eindTellingen()) !== JSON.stringify(bev.eindTellingen)) throw new DataFout('Run ongeldig: de bestanden per einddag wijken af van de bevriezing');
@@ -1661,63 +1947,110 @@ export async function run(baan: string, id: string, opties: RunOpties): Promise<
   const rep = controleerReproductie(bev, sets);
   for (const r of rep.regels) print(`  ${r}`);
   if (!rep.ok) throw new DataFout('Run ongeldig: de bevroren reeksen worden niet bit voor bit gereproduceerd');
-  // 9. Rekenen, stil.
+  // Rekenen, stil.
   const kamp: KampReeksen = { hoofd: bev.reeksen.kampioenHoofd.vermogen, holdout: bev.reeksen.kampioenHoldout.vermogen, delisting: bev.reeksen.kampioenHoldoutDelisting.vermogen, btcHouden: bev.reeksen.btcHouden.vermogen };
   print('Rekenen (stille stand: tot het uitslagbestand gaat alleen de naam van elke stap naar buiten):');
   const t1 = Date.now();
-  const r = rekenStil(stap => beoordeelUitdager(u, kamp, sets, K, h?.controle, stap), uitvoer.direct);
+  const r = rekenStil(stap => beoordeelUitdager(u, kamp, sets, g.regel.K, h?.controle, stap), uitvoer.direct);
   if (!r.ok) {
     uitvoer.direct(`Technisch mislukt in stap ${r.stap} (${r.klasse}). De tekst van de foutmelding wordt niet getoond (stille stand).\n`);
     if (r.eigen) uitvoer.direct('De fout ontstond in code van het baanbestand. Een baanbestand dat zelf afbreekt op grond van zijn eigen tussenstand telt volgens contract paragraaf 8 als run, ook zonder uitslagbestand; de integrator beslist aan de hand van het logboek.\n');
     if (r.vreemd > 0) uitvoer.direct('Tijdens het rekenen schreef iets anders dan het harnas naar de uitvoer (onderdrukt). Schreef het baanbestand zelf, dan telt dit volgens contract paragraaf 8 als run; de integrator beslist aan de hand van het logboek.\n');
-    throw new DataFout(`Run ${id} technisch mislukt in stap ${r.stap} (poging ${poging} van ${MAX_POGINGEN}); zie ${uitvoerPad}`);
+    throw new DataFout(`Run ${id} technisch mislukt in stap ${r.stap} (poging ${g.poging} van ${MAX_POGINGEN}); zie ${v.uitvoerPad}`);
+  }
+  const verschil = ingebouwdVerschil(v.afdruk, ingebouwdAfdruk());
+  if (verschil.length) {
+    uitvoer.direct(`Run ongeldig: tijdens het rekenen zijn ingebouwde objecten veranderd (${verschil.join(', ')}). Er wordt geen uitslagbestand geschreven. Deed het baanbestand dat, dan telt dit volgens contract paragraaf 8 als run; de integrator beslist aan de hand van het logboek.\n`);
+    throw new DataFout(`Run ${id} ongeldig: ingebouwde objecten veranderd; zie ${v.uitvoerPad}`);
   }
   const { beoordeling, drie, hoofd } = r.waarde!;
   const rekentijd = (Date.now() - t1) / 1000;
-  // 10. Eén schrijfactie.
+  // Eén schrijfactie.
   const bestand: B.UitslagBestand = {
-    id, baan, zin: h ? h.zin : `proefuitdager ${opties.proef}`, K, variantVan: h?.variant?.variantVan, variant: h?.variant, instellingen: u.instellingen, controle: h?.controle,
-    proefUitdager: opties.proef, poging, commit: head, node: process.version, hashes: sh.hashes, engineBestanden: sh.engine, baanbestand: { pad: baanRel(baan), hash: baanHash },
-    manifestSha256: manifestSha, einddatum: EINDDATUM, bevroren: { pad: bevPad, sha256: bevSha, soort: bev.soort }, vreemdeSchrijfacties: r.vreemd,
+    id, baan, zin: h ? h.zin : `proefuitdager ${opties.proef}`, K: g.regel.K, variantVan: h?.variant?.variantVan, variant: h?.variant, instellingen: u.instellingen, controle: h?.controle,
+    proefUitdager: opties.proef, poging: g.poging, commit: g.head, eigenCommit: g.eigen, tak: bev.tak, top: g.top, logboekregel: g.regel.tekst, node: process.version, hashes: sh.hashes, engineBestanden: sh.engine,
+    baanbestand: { pad: baanRel(baan), hash: g.baanHash }, manifestSha256: manifestSha, einddatum: EINDDATUM, bevroren: { pad: v.bevPad, sha256: bevSha, soort: bev.soort }, vreemdeSchrijfacties: r.vreemd,
     d2Bijdragen: drie, rekentijdSeconden: rekentijd, geschreven: new Date().toISOString(), beoordeling,
     reeks: { datums: sets.datums, vermogen: hoofd.vermogen, sha256: reeksSha(hoofd.vermogen) },
   };
-  writeFileSync(uitslagPad, JSON.stringify(bestand, null, 2) + '\n', { flag: 'wx' });
-  print(`Uitslagbestand geschreven: ${uitslagPad}`);
+  writeFileSync(v.uitslagPad, JSON.stringify(bestand, null, 2) + '\n', { flag: 'wx' });
+  print(`Uitslagbestand geschreven: ${v.uitslagPad}`);
   if (r.vreemd > 0) print(`Let op: tijdens het rekenen zijn ${r.vreemd} schrijfacties van buiten het harnas onderdrukt. Schreef het baanbestand zelf, dan telt dat volgens contract paragraaf 8; de integrator beslist aan de hand van het logboek.`);
   for (const x of B.beschrijf(beoordeling)) print(`  ${x}`);
-  print(`  dagreeks van de uitdager op de hoofdset: sha256 ${bestand.reeks && (bestand.reeks as UitdagerReeks).sha256}`);
+  print(`  dagreeks van de uitdager op de hoofdset: sha256 ${(bestand.reeks as UitdagerReeks).sha256}`);
   print(`Rekentijd ${rekentijd.toFixed(1)} s, totaal ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
 }
 
-// Reproduceert een run uit zijn uitslagbestand: hetzelfde baanbestand (de hash op schijf), dezelfde
-// bevroren hashes, hetzelfde id; daarna de dagreeks op de hoofdset bit voor bit. Geeft ja of nee.
-export async function reproduceer(pad: string, print = console.log): Promise<boolean> {
-  const u0 = JSON.parse(readFileSync(pad, 'utf8')) as B.UitslagBestand & { proefUitdager?: ProefSoort; hashes: Record<string, string>; baanbestand: { pad: string; hash: string }; reeks: UitdagerReeks };
-  const regels: string[] = [];
-  let ok = true;
-  const sh = schijfHashes();
-  const af = Object.keys(u0.hashes).filter(p => u0.hashes[p] !== sh.hashes[p]);
-  regels.push(`${af.length ? 'nee' : 'ja '}  bevroren hashes op schijf gelijk aan het uitslagbestand${af.length ? ` (afwijkend: ${af.join(', ')})` : ''}`);
-  const bh = schijfBlobs([u0.baanbestand.pad])[0];
-  regels.push(`${bh === u0.baanbestand.hash ? 'ja ' : 'nee'}  ${u0.baanbestand.pad}: hash op schijf ${bh}, uitslagbestand ${u0.baanbestand.hash}`);
-  if (af.length || bh !== u0.baanbestand.hash) ok = false;
-  for (const r of regels) print(r);
-  if (!ok) { print(`Reproductie van ${u0.id}: nee`); return false; }
-  const banen = await laadBanen();
-  let u: Uitdager;
-  await laadHarnas(print);
-  const sets = laadSets(print);
-  if (u0.proefUitdager) u = proefUitdager(u0.proefUitdager, sets);
+// Reproduceert een run uit zijn uitslagbestand (paragraaf 10 punt 2). Alleen een uitslagbestand dat
+// (a) in HEAD of aan de top gecommit is en byte voor byte gelijk aan het bestand op schijf, (b) een id
+// heeft met een regel VOOR-RUN of CODEFIX aan de top waarvan de baanhash de hash van het baanbestand op
+// schijf is, en (c) dezelfde hashes heeft als de bevriezing. Daarbij dezelfde controles vooraf als een
+// run (codegeneratie uit, schone werkmap, bevriezing, afscherming, data). Het rekenen gaat in de stille
+// stand. Een proefuitslag (P-id) reproduceert tegen de proefbevriezing (--bevroren). Geeft ja of nee.
+export async function reproduceer(pad: string, opties: { bevroren?: string } = {}, print = console.log): Promise<boolean> {
+  const echt = !opties.bevroren;
+  let u0: B.UitslagBestand & { proefUitdager?: ProefSoort; hashes: Record<string, string>; baanbestand?: { pad: string; hash: string }; bevroren?: { sha256: string }; reeks: UitdagerReeks };
+  try { u0 = JSON.parse(readFileSync(pad, 'utf8')); } catch { throw new DataFout(`${pad} is geen leesbaar uitslagbestand`); }
+  const fouten: string[] = [];
+  if (echt ? !/^H[1-8]v?$/.test(u0.id) : !/^P[1-9]\d*$/.test(u0.id)) fouten.push(echt ? `id ${u0.id}: een echte reproductie is H1 tot en met H8v (een proefuitslag vraagt --bevroren)` : `id ${u0.id}: een proefreproductie heeft een P-id`);
+  if (echt === !!u0.proefUitdager) fouten.push(echt ? 'dit is een proefuitslag; die reproduceert alleen tegen de proefbevriezing (--bevroren)' : 'dit is geen proefuitslag');
+  if (!BANEN.includes(u0.baan as Baan)) fouten.push(`onbekende baan ${u0.baan}`);
+  fouten.push(...codegeneratieFout(), ...verborgenBestanden().map(v => `onder app/scripts of app/src: ${v}`));
+  const status = werkmapStatus();
+  if (status) fouten.push(`de werkmap is niet schoon; commit eerst (git status --porcelain):\n${status}`);
+  const st = controleerBevriezing(resolve(opties.bevroren ?? BEVROREN), echt);
+  fouten.push(...st.fouten);
+  const tak = st.bev.tak;
+  // (a) gecommit en byte voor byte gelijk.
+  if (!binnen(REPO, pad)) fouten.push('het uitslagbestand staat buiten de repo; alleen een gecommit uitslagbestand telt');
   else {
-    const h = BANEN.flatMap(b => banen[b]).find(x => x.id === u0.id);
-    if (!h) { print(`nee  ${u0.id} staat in geen baanbestand`); return false; }
-    u = uitdagerVan(h, sets);
+    const rel = relative(REPO, resolve(pad)), blob = schijfBlobs([rel])[0];
+    if (blob !== gitMag(['rev-parse', `HEAD:${rel}`]) && blob !== gitMag(['rev-parse', `refs/heads/${tak}:${rel}`])) fouten.push(`${rel} is niet byte voor byte het bestand dat in HEAD of aan de top (${tak}) gecommit is`);
   }
-  const r = reproduceerReeks(u, u0.reeks, sets.datums);
-  for (const x of r.regels) print(x);
-  print(`Reproductie van ${u0.id}: ${r.ok ? 'ja' : 'nee'}`);
-  return r.ok;
+  // (b) de regel aan de top en de baanhash.
+  const topTekst = gitMag(['show', `refs/heads/${tak}:${LOGBOEK_REL}`]);
+  if (topTekst === null) fouten.push(`${LOGBOEK_REL} staat niet aan de top van ${tak}`);
+  else if (BANEN.includes(u0.baan as Baan)) {
+    const lb = leesLogboek(topTekst);
+    fouten.push(...controleerLogboek(lb, echt).map(f => `logboek aan de top: ${f}`));
+    if (lb.bevroren.length === 1 && lb.bevroren[0].sha256 !== st.bevSha) fouten.push(`logboek aan de top: de regel BEVROREN noemt sha256 ${lb.bevroren[0].sha256}, het bevriezingsbestand heeft ${st.bevSha}`);
+    const vr = logboekVoorRun(lb, u0.id, u0.baan);
+    if (typeof vr === 'string') fouten.push(`logboek: ${vr}`);
+    else {
+      const bh = schijfBlobs([baanRel(u0.baan)])[0];
+      if (bh !== vr.baanhash) fouten.push(`de hash van ${baanRel(u0.baan)} op schijf is ${bh}, de laatste regel van ${u0.id} aan de top (regel ${vr.regel}) noemt ${vr.baanhash}`);
+      if (u0.baanbestand?.pad !== baanRel(u0.baan) || u0.baanbestand?.hash !== vr.baanhash) fouten.push(`het uitslagbestand noemt baanbestand ${u0.baanbestand?.pad} met hash ${u0.baanbestand?.hash}, het logboek ${vr.baanhash}`);
+      if (u0.K !== vr.K) fouten.push(`het uitslagbestand heeft K = ${u0.K}, het logboek ${vr.K}`);
+    }
+  }
+  // (c) de hashes van de bevriezing.
+  const af = [...new Set([...Object.keys(u0.hashes ?? {}), ...Object.keys(st.bev.hashes)])].filter(p => u0.hashes?.[p] !== st.bev.hashes[p]);
+  if (af.length) fouten.push(`hashes in het uitslagbestand wijken af van de bevriezing: ${af.join(', ')}`);
+  if (u0.bevroren?.sha256 !== st.bevSha) fouten.push('het uitslagbestand noemt een ander bevriezingsbestand');
+  if (fouten.length) throw new DataFout(`Reproductie van ${u0.id} draait niet:\n  ${fouten.join('\n  ')}`);
+  const { hypotheses, melding, afdruk } = await laadBaan(u0.baan as Baan);
+  print(melding);
+  let h: Hypothese | undefined;
+  if (echt) {
+    const treffers = hypotheses.filter(x => x.id === u0.id);
+    if (treffers.length !== 1) throw new DataFout(`Reproductie van ${u0.id} draait niet: ${u0.id} staat ${treffers.length} keer in baan-${u0.baan}.ts`);
+    h = treffers[0];
+  }
+  await laadHarnas(print);
+  if (JSON.stringify(eindTellingen()) !== JSON.stringify(st.bev.eindTellingen) || JSON.stringify(bevriesTelling().telling) !== JSON.stringify(st.bev.telling))
+    throw new DataFout('Reproductie ongeldig: de bestanden per einddag of de telling wijken af van de bevriezing');
+  const sets = laadSets(print);
+  const u = h ? uitdagerVan(h, sets) : proefUitdager(u0.proefUitdager!, sets);
+  const direct = process.stdout.write.bind(process.stdout) as (s: string) => boolean;
+  print('Rekenen (stille stand):');
+  const r = rekenStil(stap => { stap('de dagreeks van de uitdager op de hoofdset'); return reproduceerReeks(u, u0.reeks, sets.datums); }, s => { direct(s); });
+  if (!r.ok) { print(`Reproductie technisch mislukt in stap ${r.stap} (${r.klasse}); de tekst van de foutmelding wordt niet getoond.${r.eigen ? ' De fout ontstond in code van het baanbestand.' : ''}`); print(`Reproductie van ${u0.id}: nee`); return false; }
+  const verschil = ingebouwdVerschil(afdruk, ingebouwdAfdruk());
+  if (verschil.length) { print(`nee  ingebouwde objecten veranderd tijdens het rekenen: ${verschil.join(', ')}`); print(`Reproductie van ${u0.id}: nee`); return false; }
+  if (r.vreemd > 0) print(`Let op: ${r.vreemd} schrijfacties van buiten het harnas onderdrukt.`);
+  for (const x of r.waarde!.regels) print(x);
+  print(`Reproductie van ${u0.id}: ${r.waarde!.ok ? 'ja' : 'nee'}`);
+  return r.waarde!.ok;
 }
 
 // --- zelftoets --------------------------------------------------------------------------------
@@ -2822,8 +3155,8 @@ function beoordeelToetsen(): Controle[] {
     return [!a && !b && !c && !d && !e, { a, b, c, d, e }];
   });
   t('variantcontrole: getallen in een tekst en "alleen getallen anders"', () => {
-    const g = B.getallenIn('slot > gemiddelde x 1,03, EMA200, 3%');
-    return [g.join() === '1.03,200,3' && B.alleenGetallenAnders('EMA200', 'EMA150') && !B.alleenGetallenAnders('EMA200', 'SMA200') && B.eenFactor([50, 100, 200], [60, 120, 240], 'aantal').ok && !B.eenFactor([50, 100, 200], [36, 70, 140], 'aantal').ok, g];
+    const g = B.getallenIn('slot > gemiddelde x 1,03, EMA200, 3%, 40%/5 = 8 %');
+    return [g.join() === '1.03,200,0.03,0.4,5,0.08' && B.alleenGetallenAnders('EMA200', 'EMA150') && !B.alleenGetallenAnders('EMA200', 'SMA200') && B.eenFactor([50, 100, 200], [60, 120, 240], 'aantal').ok && !B.eenFactor([50, 100, 200], [36, 70, 140], 'aantal').ok, g];
   });
   // De regel-alinea uit een gemaakte contracttekst.
   t('regelAlinea: de alinea "*Regel*:" onder "### Hn." tot de lege regel; een onbekend id geeft niets', () => {
@@ -2857,12 +3190,13 @@ function beoordeelToetsen(): Controle[] {
   const H40 = 'a'.repeat(40), S64 = 'b'.repeat(64), C40 = 'c'.repeat(40);
   const vr = (id: string, K: number, baan = 'selectie', soort = 'VOOR-RUN') => `${soort} id=${id} K=${K} baan=${baan} baanhash=${H40}`;
   const acht = [1, 2, 3, 4, 5, 6, 7, 8].map(n => vr(`H${n}`, 40 + n, n === 2 || n === 8 ? 'poort' : n === 3 ? 'uitstap' : 'selectie'));
-  const boek = (...r: string[]) => ['# Logboek', '', '```', `BEVROREN sha256=${S64} commit=${C40}`, '```', '', '```', ...r, '```'].join('\n');
+  const boek = (...r: string[]) => ['# Logboek', '', '```', `BEVROREN sha256=${S64} commit=${C40} tak=looptak`, '```', '', '```', ...r, '```'].join('\n');
   const lbFouten = (tekst: string, echt = true) => controleerLogboek(leesLogboek(tekst), echt);
-  t('logboek: een goed logboek (H1 tot en met H8, varianten H2v en H5v met K 49 en 50, een codefix) geeft geen fouten en de juiste K en baanhash', () => {
-    const tekst = boek(...acht, vr('H2v', 49, 'poort'), vr('H5v', 50), `CODEFIX id=H3 K=43 baan=uitstap baanhash=${'d'.repeat(40)}`);
-    const lb = leesLogboek(tekst), f = controleerLogboek(lb, true), r = logboekVoorRun(lb, 'H3', 'uitstap', true), v = logboekVoorRun(lb, 'H5v', 'selectie', true);
-    return [f.length === 0 && typeof r !== 'string' && r.K === 43 && r.baanhash === 'd'.repeat(40) && typeof v !== 'string' && v.K === 50 && lb.bevroren[0].sha256 === S64, { f, r, v }];
+  t('logboek: een goed logboek (H1 tot en met H8, ZONDER-UITSLAG, GEEN-VARIANT, varianten H2v en H5v met K 49 en 50, VARIANTRONDE-DICHT, een codefix) geeft geen fouten en de juiste K, baanhash en tak', () => {
+    const tekst = boek(...acht, `CODEFIX id=H3 K=43 baan=uitstap baanhash=${'d'.repeat(40)}`, 'ZONDER-UITSLAG id=H4', 'GEEN-VARIANT id=H1', vr('H2v', 49, 'poort'), vr('H5v', 50), 'VARIANTRONDE-DICHT');
+    const lb = leesLogboek(tekst), f = controleerLogboek(lb, true), r = logboekVoorRun(lb, 'H3', 'uitstap'), v = logboekVoorRun(lb, 'H5v', 'selectie');
+    return [f.length === 0 && typeof r !== 'string' && r.K === 43 && r.baanhash === 'd'.repeat(40) && r.soort === 'CODEFIX' && typeof v !== 'string' && v.K === 50 && lb.bevroren[0].sha256 === S64 && lb.bevroren[0].tak === 'looptak'
+      && lb.zonder.length === 1 && lb.geenVariant.length === 1 && lb.dicht.length === 1, { f, r, v }];
   });
   const lbWeiger: [string, string, string][] = [
     ['twee ids met dezelfde K', boek(...acht, vr('H2v', 49, 'poort'), vr('H3v', 49, 'uitstap')), 'al aan H2v gegeven'],
@@ -2877,16 +3211,51 @@ function beoordeelToetsen(): Controle[] {
     ['een CODEFIX met een andere K', boek(acht[0], `CODEFIX id=H1 K=42 baan=selectie baanhash=${H40}`), 'CODEFIX voor H1 met K = 42'],
     ['een regel in een verkeerde vorm', boek('VOOR-RUN id=H1 K=41 baan=selectie'), 'niet in de vorm'],
     ['geen regel BEVROREN', [acht[0]].join('\n'), 'regels BEVROREN'],
+    ['een regel BEVROREN zonder tak', ['BEVROREN sha256=' + S64 + ' commit=' + C40, acht[0]].join('\n'), 'tak=<naam>'],
     ['een id buiten H1 tot en met H8', boek(vr('H9', 49)), 'geen H1 tot en met H8'],
+    ['ZONDER-UITSLAG zonder VOOR-RUN', boek(acht[0], 'ZONDER-UITSLAG id=H2'), 'ZONDER-UITSLAG voor H2 zonder'],
+    ['ZONDER-UITSLAG twee keer', boek(...acht, 'ZONDER-UITSLAG id=H2', 'ZONDER-UITSLAG id=H2'), 'al een regel ZONDER-UITSLAG'],
+    ['GEEN-VARIANT voor H6', boek(...acht, 'GEEN-VARIANT id=H6'), 'niet voor H6'],
+    ['GEEN-VARIANT én een variant voor H2', boek(...acht, vr('H2v', 49, 'poort'), 'GEEN-VARIANT id=H2'), 'zowel een variant'],
+    ['GEEN-VARIANT vóór alle acht', boek(...acht.slice(0, 7), 'GEEN-VARIANT id=H1'), 'GEEN-VARIANT staat vóór'],
+    ['een variant na VARIANTRONDE-DICHT', boek(...acht, 'VARIANTRONDE-DICHT', vr('H2v', 49, 'poort')), 'na VARIANTRONDE-DICHT'],
+    ['GEEN-VARIANT na VARIANTRONDE-DICHT', boek(...acht, 'VARIANTRONDE-DICHT', 'GEEN-VARIANT id=H1'), 'na VARIANTRONDE-DICHT'],
+    ['VARIANTRONDE-DICHT twee keer', boek(...acht, 'VARIANTRONDE-DICHT', 'VARIANTRONDE-DICHT'), 'hoogstens 1'],
+    ['VARIANTRONDE-DICHT met tekst erachter', boek(...acht, 'VARIANTRONDE-DICHT nu'), 'niet in de vorm "VARIANTRONDE-DICHT"'],
   ];
   for (const [naam, tekst, deel] of lbWeiger) t(`logboek weigert: ${naam}`, () => { const f = lbFouten(tekst); return [f.some(x => x.includes(deel)), f]; });
-  t('logboek voor een run: geen regel, een andere baan, of nog niet alle acht vastgelegd weigert; een proef kijkt alleen naar Pn met K = 40 + n', () => {
+  t('logboek voor een run: geen regel of een andere baan weigert; een proef kijkt alleen naar Pn met K = 40 + n', () => {
     const lb = leesLogboek(boek(...acht.slice(0, 3)));
-    const a = logboekVoorRun(lb, 'H5', 'selectie', true), b = logboekVoorRun(lb, 'H2', 'selectie', true), c = logboekVoorRun(lb, 'H2', 'poort', true);
+    const a = logboekVoorRun(lb, 'H5', 'selectie'), b = logboekVoorRun(lb, 'H2', 'selectie'), c = logboekVoorRun(lb, 'H2', 'poort');
     const p = boek(acht[0], vr('P2', 42), vr('P3', 44));
     const pf = lbFouten(p, false), hf = lbFouten(boek(...acht, vr('P2', 41)), true);
-    return [typeof a === 'string' && a.includes('geen regel VOOR-RUN') && typeof b === 'string' && b.includes('baan poort') && typeof c === 'string' && c.includes('alle acht') &&
+    return [typeof a === 'string' && a.includes('geen regel VOOR-RUN') && typeof b === 'string' && b.includes('baan poort') && typeof c !== 'string' &&
       pf.length === 1 && pf[0].includes('P3 heeft K = 44') && hf.length === 0, { a, b, c, pf, hf }];
+  });
+  // De rondes van paragraaf 9 op gemaakte logboeken en gemaakte uitkomsten (zonder git).
+  const stand = (u: Record<string, string>, opEigen: (id: string) => boolean = () => true): RondeStand => ({ uitkomst: id => u[id], opEigen });
+  const verw = (...kand: string[]) => Object.fromEntries(acht.map((_, k) => `H${k + 1}`).map(h => [h, h === 'H6' ? 'gemeten' : kand.includes(h) ? 'kandidaat' : 'verworpen']));
+  const rondeGoed = boek(...acht, 'GEEN-VARIANT id=H1', vr('H2v', 49, 'poort'), 'GEEN-VARIANT id=H3', 'GEEN-VARIANT id=H4', 'GEEN-VARIANT id=H5', 'GEEN-VARIANT id=H7', 'VARIANTRONDE-DICHT');
+  t('rondes: H1 tot en met H8 draaien pas als alle acht regels VOOR-RUN aan de top staan; een variant met een volledige variantronde gaat door', () => {
+    const a = rondeFouten(leesLogboek(boek(...acht.slice(0, 5))), 'H2', stand({})), b = rondeFouten(leesLogboek(boek(...acht)), 'H2', stand({}));
+    const c = rondeFouten(leesLogboek(rondeGoed), 'H2v', stand(verw('H8')));
+    const d = rondeFouten(leesLogboek(rondeGoed.replace('GEEN-VARIANT id=H5', 'ZONDER-UITSLAG id=H5\nGEEN-VARIANT id=H5')), 'H2v', stand({ ...verw('H8'), H5: undefined as unknown as string }));
+    return [a.length === 1 && a[0].includes('H6, H7, H8') && b.length === 0 && c.length === 0 && d.length === 0, { a, b, c, d }];
+  });
+  const rondeWeiger: [string, string, string, RondeStand, string][] = [
+    ['een id met ZONDER-UITSLAG draait niet meer', boek(...acht, 'ZONDER-UITSLAG id=H2'), 'H2', stand({}), 'telt al'],
+    ['een variant terwijl H4 nog geen uitslag heeft', rondeGoed, 'H2v', stand({ ...verw('H8'), H4: undefined as unknown as string }), 'nog geen definitieve uitslag'],
+    ['een variant bij twee mogelijke finalisten (H7 en H8)', rondeGoed, 'H2v', stand(verw('H7', 'H8')), 'mogelijke finalisten (H7, H8)'],
+    ['een verworpen hypothese zonder variant en zonder GEEN-VARIANT (H3)', rondeGoed.replace('GEEN-VARIANT id=H3\n', ''), 'H2v', stand(verw('H8')), 'H3 is verworpen en heeft geen regel'],
+    ['GEEN-VARIANT voor een kandidaat (H8)', rondeGoed.replace('VARIANTRONDE-DICHT', 'GEEN-VARIANT id=H8\nVARIANTRONDE-DICHT'), 'H2v', stand(verw('H8')), 'H8 heeft uitkomst kandidaat'],
+    ['een variant zonder VARIANTRONDE-DICHT', rondeGoed.replace('VARIANTRONDE-DICHT', ''), 'H2v', stand(verw('H8')), 'VARIANTRONDE-DICHT'],
+    ['een variant die vastgelegd werd voordat alle acht een uitslag hadden', rondeGoed, 'H2v', stand(verw('H8'), id => id !== 'H7'), 'had H7 nog geen'],
+  ];
+  for (const [naam, tekst, id, s, deel] of rondeWeiger) t(`rondes weigeren: ${naam}`, () => { const f = rondeFouten(leesLogboek(tekst), id, s); return [f.some(x => x.includes(deel)), f]; });
+  t('rondes: H5 en H6 tellen niet als mogelijke finalist (H5 kandidaat en H8 kandidaat geeft één finalist)', () => {
+    const tekst = rondeGoed.replace('GEEN-VARIANT id=H5\n', '');
+    const f = rondeFouten(leesLogboek(tekst), 'H2v', stand(verw('H5', 'H8')));
+    return [f.length === 0, f];
   });
   t('pogingen: per id hoogstens drie uitvoerbestanden; de vierde poging weigert met paragraaf 9', () => {
     const a = volgendePoging([], 'H2'), b = volgendePoging(['H2.poging-1.uitvoer.txt', 'H3.poging-1.uitvoer.txt'], 'H2'),
@@ -3010,6 +3379,290 @@ export const HYPOTHESES: readonly Hypothese[] = [
     const d = contractOpen('# Plan zonder paragrafen\n');
     return [a.length === 2 && b.length === 1 && c.length === 0 && d.length === 2, { a, b, c, d }];
   });
+  return uit;
+}
+
+// De toetsen van fix 3, zonder marktdata: paragraaf 7, de variantcontrole met nieuwe getallen en
+// percentages, de afscherming, de diep bevroren hypothese, het git-scenario van ronde 1 en de
+// variantronde in een tijdelijke repo, het bevriezen van ingebouwde objecten en de codegeneratie in
+// een kindproces, en de weigeringen van bevriesTelling op gemaakte data.
+function harnasToetsen(): Controle[] {
+  const uit: Controle[] = [];
+  const t = (naam: string, f: () => [boolean, unknown?]) => {
+    try { const [ok, extra] = f(); uit.push({ naam, ok, extra: ok ? undefined : JSON.stringify(extra) }); }
+    catch (e) { uit.push({ naam, ok: false, extra: `onverwachte fout: ${e instanceof Error ? e.message : String(e)}` }); }
+  };
+  const gooit = (f: () => unknown, deel: string) => { try { f(); return false; } catch (e) { return e instanceof Error && e.message.includes(deel); } };
+  const melding = (f: () => unknown) => { try { f(); return 'geen fout'; } catch (e) { return e instanceof Error ? e.message : String(e); } };
+
+  // --- paragraaf 7: de instellingen van H1 tot en met H8 ---
+  const hyp = (id: string, ins: readonly Instelling[], baan: Baan = 'selectie'): Hypothese => ({ id, baan, zin: 'toets', instellingen: ins, regel: () => ({}), K: 40 + Number(id[1]) });
+  t('paragraaf 7: H1 tot en met H8 met precies de instellingen van de tabel gaan door (ook buren en procent in (0, 1])', () => {
+    const f = ACHT.flatMap(id => [...B.paragraaf7Fouten(hyp(id, B.PARAGRAAF7[id])), ...B.burenFouten(hyp(id, B.PARAGRAAF7[id]))]);
+    return [f.length === 0 && Object.keys(B.PARAGRAAF7).join() === ACHT.join(), f];
+  });
+  const p7Weiger: [string, Hypothese, string][] = [
+    ['H8 met de rem als factor 0,25 (buren 0,2 en 0,4)', hyp('H8', [{ naam: 'rem', soort: 'factor', midden: 0.25, buren: [0.2, 0.4] }], 'poort'), 'paragraaf 7 zegt procent'],
+    ['H7 met bovengrens 30%', hyp('H7', [{ naam: 'bovengrens', soort: 'procent', midden: 0.3, buren: [0.21, 0.42] }]), 'paragraaf 7 zegt'],
+    ['H5 zonder de instelling dagen', hyp('H5', [B.PARAGRAAF7.H5[0]]), 'ontbreekt'],
+    ['H1 met een extra instelling', hyp('H1', [...B.PARAGRAAF7.H1, { naam: 'ema', soort: 'aantal', midden: 200, buren: [140, 280] }]), 'staat niet in paragraaf 7'],
+    ['H4 met een andere naam (bandbreedte)', hyp('H4', [{ ...B.PARAGRAAF7.H4[0], naam: 'bandbreedte' }]), 'ontbreekt'],
+  ];
+  for (const [naam, h, deel] of p7Weiger) t(`paragraaf 7 weigert: ${naam}`, () => { const f = B.paragraaf7Fouten(h); return [f.some(x => x.includes(deel)), f]; });
+  t('percentages: alleen een fractie in (0, 1]; 25 als procent en een buur boven 1 weigeren', () => {
+    const a = B.burenFouten(hyp('H8', [{ naam: 'rem', soort: 'procent', midden: 25, buren: [18, 35] }], 'poort'));
+    const b = B.burenFouten(hyp('H1v', [{ naam: 'BTC-deel', soort: 'procent', midden: 0.8, buren: [0.56, 1.12] }]));
+    const c = B.burenFouten(hyp('H8', [{ naam: 'rem', soort: 'procent', midden: 0, buren: [0, 0] }], 'poort'));
+    return [a.some(x => x.includes('(0, 1]')) && b.some(x => x.includes('1.12')) && c.some(x => x.includes('(0, 1]')), { a, b, c }];
+  });
+
+  // --- de variantcontrole: een nieuw getal in een gewijzigde voorwaarde, en een vast percentage ---
+  const insOuder: Instelling[] = [{ naam: 'marge', soort: 'procent', midden: 0.03, buren: [0.02, 0.04] }, { naam: 'gemiddelden', soort: 'aantal', midden: [50, 100, 200], buren: [[35, 70, 140], [70, 140, 280]] },
+    { naam: 'tenMinste', soort: 'aantal', midden: 2, buren: [1, 3] }];
+  const REGEL = '*Regel*: het poortslot is "aan" als BTC bij ten minste 2 van de 3 gemiddelden (EMA50, EMA100, EMA200) meer dan 3% erboven staat (slot > gemiddelde x 1,03), en "uit" bij 0,97.';
+  const ouder: Hypothese = { id: 'H2', baan: 'poort', zin: 'ouder', instellingen: insOuder, regel: () => ({}), K: 42 };
+  const eisJa = { ja: true, getal: 0 };
+  const ouderUitslag: B.UitslagBestand = { id: 'H2', baan: 'poort', zin: 'ouder', K: 42, instellingen: insOuder,
+    beoordeling: { hoofdgetal: -1e-4, hoofdgetal2020: -1e-4, K: 42, uitkomst: 'verworpen', eisen: { a: eisJa, b: { ja: false, getal: -1 }, c: eisJa, d: eisJa, e: eisJa, f: eisJa, g: eisJa, h: eisJa, i: eisJa } } };
+  const variant = (wordt: string, extra: Instelling[]): Hypothese => ({ id: 'H2v', baan: 'poort', zin: 'variant', regel: () => ({}), K: 49, instellingen: [...insOuder, ...extra],
+    variant: { variantVan: 'H2', wijziging: { soort: 'regelonderdeel', onderdeel: 'BTC-voorwaarde', was: 'slot boven de gemiddelden', wordt }, faaleis: 'b', faalzin: 'de bear-som moet omhoog', aftekening: { voorwaarde1: true, voorwaarde2: true, voorwaarde3: true } } });
+  const vc = (h: Hypothese, o = ouder, ou = ouderUitslag, regel = REGEL) => () => B.controleerVariant(h, o, ou, regel);
+  t('variantcontrole: een gewijzigde voorwaarde met een nieuw getal en een instelling met dat midden (EMA30, buren 21 en 42) gaat door; ook een nieuw percentage (5%) als fractie', () => {
+    const a = melding(vc(variant('slot boven EMA30 en de gemiddelden', [{ naam: 'ema30', soort: 'aantal', midden: 30, buren: [21, 42] }])));
+    const b = melding(vc(variant('slot meer dan 5% boven de gemiddelden', [{ naam: 'marge5', soort: 'procent', midden: 0.05, buren: [0.04, 0.07] }])));
+    return [a === 'geen fout' && b === 'geen fout', { a, b }];
+  });
+  const nieuwWeiger: [string, Hypothese, string][] = [
+    ['een nieuw getal zonder instelling', variant('slot boven EMA30 en de gemiddelden', []), 'zonder nieuwe instelling'],
+    ['een nieuw getal met verkeerde buren (20 en 40)', variant('slot boven EMA30 en de gemiddelden', [{ naam: 'ema30', soort: 'aantal', midden: 30, buren: [20, 40] }]), 'eis f rekent'],
+    ['een nieuwe instelling zonder nieuw getal', variant('slot boven EMA100 en EMA200', [{ naam: 'extra', soort: 'aantal', midden: 30, buren: [21, 42] }]), 'zonder nieuw getal'],
+    ['een nieuw percentage als 5 in plaats van 0,05', variant('slot meer dan 5% boven de gemiddelden', [{ naam: 'marge5', soort: 'procent', midden: 5, buren: [4, 7] }]), 'zonder nieuwe instelling'],
+  ];
+  for (const [naam, h, deel] of nieuwWeiger) t(`variantcontrole weigert: ${naam}`, () => [gooit(vc(h), deel), melding(vc(h))]);
+  t('variantcontrole: een vast percentage in de regel (8% in "40%/5 = 8%") wordt als 0,08 gelezen en niet vals afgewezen', () => {
+    const r1 = '*Regel*: het mandje draait op de resterende 40%: elke plek is 40%/5 = 8% van het vermogen bij instap.';
+    const ins1: Instelling[] = [{ naam: 'BTC-deel', soort: 'procent', midden: 0.6, buren: [0.42, 0.84] }];
+    const o1: Hypothese = { id: 'H1', baan: 'selectie', zin: 'ouder', instellingen: ins1, regel: () => ({}), K: 41 };
+    const u1: B.UitslagBestand = { ...ouderUitslag, id: 'H1', baan: 'selectie', instellingen: ins1 };
+    const h1: Hypothese = { id: 'H1v', baan: 'selectie', zin: 'variant', regel: () => ({}), K: 49, instellingen: [...ins1, { naam: 'plek', soort: 'procent', midden: 0.1, buren: [0.07, 0.14] }],
+      variant: { variantVan: 'H1', wijziging: { soort: 'vast getal', onderdeel: 'plek', was: 0.08, wordt: 0.1 }, faaleis: 'b', faalzin: 'x', aftekening: { voorwaarde1: true, voorwaarde2: true, voorwaarde3: true } } };
+    const a = melding(vc(h1, o1, u1, r1));
+    const b = melding(vc({ ...h1, variant: { ...h1.variant!, wijziging: { ...h1.variant!.wijziging, was: 8 } } }, o1, u1, r1));
+    return [a === 'geen fout' && b.includes('staat niet als getal'), { a, b }];
+  });
+
+  // --- de afscherming: de omwegen van de review ---
+  const kop = "import type { Hypothese } from './loop';\n";
+  const afscherming: [string, string, boolean][] = [
+    ['toestand in een closure via een aanroep op het hoogste niveau (HYPOTHESES = maak())', `${kop}function maak(): readonly Hypothese[] { let n = 0; return [{ id: 'H4', baan: 'selectie', zin: 'x', K: 44, instellingen: [], regel: () => { n++; return {}; } }]; }\nexport const HYPOTHESES = maak();`, false],
+    ['een aanroep in een const op het hoogste niveau (const R = [1].map(...))', `${kop}const R = [1, 2].map(x => x * 2);\nexport const HYPOTHESES: readonly Hypothese[] = [];`, false],
+    ['new op het hoogste niveau', `${kop}const M = new Map<string, number>();\nexport const HYPOTHESES: readonly Hypothese[] = [];`, false],
+    ['HYPOTHESES geen letterlijke lijst', `${kop}const LIJST: readonly Hypothese[] = [];\nexport const HYPOTHESES = LIJST;`, false],
+    ['this', `${kop}export const HYPOTHESES: readonly Hypothese[] = [{ id: 'H4', baan: 'selectie', zin: 'x', K: 44, instellingen: [], regel: function () { return (this as unknown as object) && {}; } }];`, false],
+    ['with', `${kop}export const f = (o: object) => { with (o) { return 1; } };`, false],
+    ['een aanroep binnen een functielichaam op het hoogste niveau mag', `${kop}const twee = (x: number) => Math.max(x, 2);\nexport const HYPOTHESES: readonly Hypothese[] = [{ id: 'H4', baan: 'selectie', zin: 'x', K: 44, instellingen: [], regel: () => ({ bedrag: bl => twee(bl.dag) }) }];`, true],
+    // Deze twee laat de syntaxboom door; het bevriezen en de Node-optie vangen ze (kindproces hieronder).
+    ['een ingebouwd object via een alias wijzigen (const m = Math; m.log = ...) gaat door de syntaxboom', `${kop}export const HYPOTHESES: readonly Hypothese[] = [{ id: 'H4', baan: 'selectie', zin: 'x', K: 44, instellingen: [], regel: () => { const m = Math; m.log = () => 0; return {}; } }];`, true],
+    ["een berekende sleutel naar constructor (['con','structor'].join('')) gaat door de syntaxboom", `${kop}export const HYPOTHESES: readonly Hypothese[] = [{ id: 'H4', baan: 'selectie', zin: 'x', K: 44, instellingen: [], regel: () => { const k = ['con', 'structor'].join(''); const f = (() => 0)[k as 'length'] as unknown as (s: string) => () => unknown; return f('return process')() as object; } }];`, true],
+  ];
+  for (const [naam, bron, mag] of afscherming) t(`afscherming: ${naam} ${mag ? '(syntaxboom ja)' : 'wordt geweigerd'}`, () => { const f = controleerBaanBron(bron); return [mag ? f.length === 0 : f.length > 0, f]; });
+
+  // --- de diep bevroren hypothese en een nieuw bevroren object per aanroep van de regel ---
+  t('bevroren hypothese: een getter wordt één keer gelezen, alles is diep bevroren, de regel krijgt per aanroep een nieuw bevroren object en een wijziging lekt niet', () => {
+    let gelezen = 0;
+    const gezien: Readonly<Record<string, Waarde>>[] = [];
+    const ruw = {
+      id: 'H4', baan: 'selectie' as Baan, zin: 'toets', K: 44,
+      get instellingen(): Instelling[] { gelezen++; return [{ naam: 'band', soort: 'procent', midden: 0.4, buren: [0.28, 0.56] }]; },
+      regel: (w: Readonly<Record<string, Waarde>>) => { gezien.push(w); try { (w as Record<string, Waarde>).band = 0.9; } catch { /* bevroren */ } return {}; },
+    };
+    const h = bevrorenHypothese(ruw as Hypothese);
+    const ins1 = h.instellingen, ins2 = h.instellingen;
+    const diep = Object.isFrozen(h) && Object.isFrozen(h.instellingen) && Object.isFrozen(h.instellingen[0]) && Object.isFrozen(h.instellingen[0].buren);
+    const cs = [synth('A', vlak(6), { atr: 1 })];
+    const nep: Sets = { set57: cs, set148: cs, holdout: cs, btc: cs[0], datums: Array.from({ length: 6 }, (_, k) => dD(k)), markt: OPEN, kernCoins: cs };
+    const u = uitdagerVan(ruw as Hypothese, nep);
+    u.draai({ set: 'hoofd' }); u.draai({ set: 'hoofd', waarden: { band: 0.28 } }); u.draai({ set: 'hoofd' });
+    const ok = gelezen === 2 && ins1 === ins2 && diep && gezien.length === 4 && gezien.every(w => Object.isFrozen(w)) && new Set(gezien).size === 4
+      && gezien.map(w => w.band).join() === '0.4,0.4,0.28,0.4' && u.instellingen.length === 1 && u.instellingen[0].naam === 'band';
+    return [ok, { gelezen, diep, waarden: gezien.map(w => w.band) }];
+  });
+  t('bevroren hypothese: een ander soort object (een Map) wordt geweigerd', () => [gooit(() => bevrorenHypothese({ ...hyp('H4', []), extra: new Map() } as unknown as Hypothese), 'alleen gewone objecten'), null]);
+  t('codegeneratie: in het proces van de zelftoets werkt new Function, dus een run of reproductie zou weigeren', () => [!codegeneratieUit() && codegeneratieFout().length === 1 && codegeneratieFout()[0].includes(NODE_OPTIE), codegeneratieFout()]);
+
+  // --- het git-scenario van ronde 1, de pogingen over refs en de variantronde, in een tijdelijke repo ---
+  const map = mkdtempSync(join(tmpdir(), 'kader-loop-git-'));
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'toets', GIT_AUTHOR_EMAIL: 'toets@localhost', GIT_COMMITTER_NAME: 'toets',
+    GIT_COMMITTER_EMAIL: 'toets@localhost', GIT_AUTHOR_DATE: '2026-12-01T12:00:00Z', GIT_COMMITTER_DATE: '2026-12-01T12:00:00Z' };
+  const g = (...a: string[]) => execFileSync('git', a, { cwd: map, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const schrijf = (rel: string, tekst: string) => { mkdirSync(dirname(join(map, rel)), { recursive: true }); writeFileSync(join(map, rel), tekst); };
+  const voegToe = (rel: string, tekst: string) => appendFileSync(join(map, rel), tekst);
+  const commit = (b: string) => { g('add', '-A'); g('commit', '-q', '-m', b); return g('rev-parse', 'HEAD'); };
+  const naar = (c: string) => g('checkout', '-q', '--detach', c);
+  const baanVan = (n: number): Baan => (n === 2 || n === 8 ? 'poort' : n === 3 ? 'uitstap' : 'selectie');
+  const S = 'e'.repeat(64);
+  try {
+    g('init', '-q', '-b', 'looptak');
+    for (const b of BANEN) schrijf(baanRel(b), `// baan ${b}\n`);
+    schrijf('README', 'toets\n');
+    const basis = commit('basis');
+    const inv = (id: string, baan: Baan): GitInvoer => ({ cwd: map, id, baan, echt: true, tak: 'looptak', bevSha: S, bevCommit: basis, uitslagMap: join(map, UITSLAG_REL), uitslagRel: UITSLAG_REL });
+    const cg = (id: string, baan: Baan) => controleerGit(inv(id, baan));
+    schrijf(LOGBOEK_REL, `# Logboek\n\n\`\`\`\nBEVROREN sha256=${S} commit=${basis} tak=looptak\n\`\`\`\n`);
+    commit('bevriezing');
+    const eigen: Record<string, string> = {};
+    const regel = (soort: string, id: string, K: number, b: Baan) => { voegToe(LOGBOEK_REL, `\n\`\`\`\n${soort} id=${id} K=${K} baan=${b} baanhash=${g('hash-object', baanRel(b))}\n\`\`\`\n`); };
+    let voorAlleAcht: GitUitkomst | undefined;
+    for (let n = 1; n <= 8; n++) {
+      voegToe(baanRel(baanVan(n)), `// H${n}\n`);
+      regel('VOOR-RUN', `H${n}`, 40 + n, baanVan(n));
+      eigen[`H${n}`] = commit(`H${n}, commit vóór de run`);
+      if (n === 3) voorAlleAcht = cg('H3', 'uitstap');
+    }
+    t('git, ronde 1: een run weigert zolang aan de top nog niet alle acht regels VOOR-RUN staan (H3 op zijn eigen commit, top bij H3)', () =>
+      [voorAlleAcht!.fouten.length === 1 && voorAlleAcht!.fouten[0].includes('nog geen regel VOOR-RUN voor H4, H5, H6, H7, H8'), voorAlleAcht!.fouten]);
+    t('git, ronde 1: elk van de acht ids komt op zijn eigen commit door de controles, ook waar latere commits het gedeelde baanbestand veranderen', () => {
+      const r = ACHT.map((id, k) => { naar(eigen[id]); const u = cg(id, baanVan(k + 1)); return { id, fouten: u.fouten, eigenOk: u.eigen === eigen[id], poging: u.poging }; });
+      return [r.every(x => x.fouten.length === 0 && x.eigenOk && x.poging === 1), r];
+    });
+    t('git, ronde 1: een id op de commit van een ander id weigert (H1 op de commit van H2: nakomeling met andere wijzigingen; H5 op de commit van H4: geen nakomeling en een andere baanhash)', () => {
+      naar(eigen.H2); const a = cg('H1', 'selectie');
+      naar(eigen.H4); const b = cg('H5', 'selectie');
+      return [a.fouten.some(f => f.includes('met andere wijzigingen')) && b.fouten.some(f => f.includes('ook geen nakomeling')) && b.fouten.some(f => f.includes('op schijf is')), { a: a.fouten, b: b.fouten }];
+    });
+    naar(eigen.H2);
+    schrijf(`${UITSLAG_REL}/H2.poging-1.uitvoer.txt`, 'poging 1 technisch mislukt\n');
+    const herhaling = commit('H2 poging 1 mislukt');
+    t('git, herhaling: op een nakomeling van de eigen commit met alleen een uitvoerbestand van H2 gaat de run door, als poging 2', () => {
+      const u = cg('H2', 'poort');
+      return [u.fouten.length === 0 && u.eigen === eigen.H2 && u.head === herhaling && u.poging === 2, u];
+    });
+    voegToe('README', 'iets anders\n');
+    commit('een andere wijziging');
+    t('git, herhaling: een nakomeling met een andere wijziging (README) weigert', () => { const u = cg('H2', 'poort'); return [u.fouten.some(f => f.includes('README')), u.fouten]; });
+    g('branch', 'zij', herhaling);
+    naar(eigen.H2);
+    t('git, pogingen: een pogingbestand dat alleen in een andere ref staat (zij) telt mee; deze poging is 2', () => { const u = cg('H2', 'poort'); return [u.fouten.length === 0 && u.poging === 2, u]; });
+    g('checkout', '-q', 'zij');
+    schrijf(`${UITSLAG_REL}/H2.json`, '{}\n');
+    commit('H2 uitslag op een zijtak');
+    naar(eigen.H2);
+    t('git, pogingen: een uitslag/H2.json in een andere ref weigert (bestaat al)', () => { const u = cg('H2', 'poort'); return [u.fouten.some(f => f.includes('H2.json bestaat al')), u.fouten]; });
+    naar(eigen.H3);
+    schrijf('los.txt', 'niet gecommit\n');
+    t('git: een werkmap die niet schoon is weigert', () => { const u = cg('H3', 'uitstap'); return [u.fouten.some(f => f.includes('niet schoon')), u.fouten]; });
+    rmSync(join(map, 'los.txt'));
+    g('branch', '-D', 'zij');   // de zijtak weg: zijn commits zijn daarna in geen ref meer
+    // Een codefix op de top: alleen het baanbestand, met een regel CODEFIX; die commit is daarna de eigen commit van H2.
+    g('checkout', '-q', 'looptak');
+    voegToe(baanRel('poort'), '// H2 codefix\n');
+    regel('CODEFIX', 'H2', 42, 'poort');
+    const codefix = commit('H2 codefix');
+    t('git, codefix: de codefix-commit wordt de eigen commit van H2; de oude commit vóór de run weigert; H8 op zijn eigen commit gaat nog door', () => {
+      naar(codefix); const a = cg('H2', 'poort');
+      naar(eigen.H2); const b = cg('H2', 'poort');
+      naar(eigen.H8); const c = cg('H8', 'poort');
+      return [a.fouten.length === 0 && a.eigen === codefix && b.fouten.some(f => f.includes('niet de eigen commit')) && c.fouten.length === 0, { a: a.fouten, b: b.fouten, c: c.fouten }];
+    });
+    // De variantronde: uitslagen aan de top (H8 kandidaat, H6 gemeten, de rest verworpen), H2v, GEEN-VARIANT voor de rest.
+    g('checkout', '-q', 'looptak');
+    for (const id of ACHT) schrijf(`${UITSLAG_REL}/${id}.json`, JSON.stringify({ id, beoordeling: { uitkomst: id === 'H8' ? 'kandidaat' : id === 'H6' ? 'gemeten' : 'verworpen' } }) + '\n');
+    commit('de uitslagen van ronde 1');
+    voegToe(LOGBOEK_REL, '\n```\nGEEN-VARIANT id=H1\n```\n');
+    voegToe(baanRel('poort'), '// H2v\n');
+    regel('VOOR-RUN', 'H2v', 49, 'poort');
+    const eigenH2v = commit('H2v, commit vóór de run');
+    voegToe(LOGBOEK_REL, '\n```\nGEEN-VARIANT id=H3\nGEEN-VARIANT id=H4\nGEEN-VARIANT id=H5\nGEEN-VARIANT id=H7\n```\n');
+    commit('de rest van de variantronde');
+    naar(eigenH2v);
+    const zonderDicht = cg('H2v', 'poort');
+    g('checkout', '-q', 'looptak');
+    voegToe(LOGBOEK_REL, '\n```\nVARIANTRONDE-DICHT\n```\n');
+    commit('variantronde dicht');
+    naar(eigenH2v);
+    const metDicht = cg('H2v', 'poort');
+    t('git, variantronde: H2v weigert zonder VARIANTRONDE-DICHT aan de top en gaat door als de ronde dicht is', () =>
+      [zonderDicht.fouten.length === 1 && zonderDicht.fouten[0].includes('VARIANTRONDE-DICHT') && metDicht.fouten.length === 0 && metDicht.eigen === eigenH2v, { zonderDicht: zonderDicht.fouten, metDicht: metDicht.fouten }]);
+    // Als laatste: een commit die een bestaande regel van het logboek wijzigt houdt elke run tegen.
+    g('checkout', '-q', 'looptak');
+    voegToe(LOGBOEK_REL, '\nvrije tekst\n');
+    commit('vrije tekst');
+    writeFileSync(join(map, LOGBOEK_REL), readFileSync(join(map, LOGBOEK_REL), 'utf8').replace('\nvrije tekst\n', '\nandere tekst\n'));
+    commit('een regel gewijzigd');
+    naar(eigen.H8);
+    t('git: een commit die een bestaande regel van het logboek wijzigt houdt een run tegen (het logboek groeit alleen)', () => { const u = cg('H8', 'poort'); return [u.fouten.some(f => f.includes('geen prefix')), u.fouten]; });
+  } catch (e) {
+    uit.push({ naam: 'git-scenario in een tijdelijke repo', ok: false, extra: e instanceof Error ? e.message : String(e) });
+  } finally {
+    rmSync(map, { recursive: true, force: true });
+  }
+
+  // --- kindprocessen: het bevriezen van ingebouwde objecten en de codegeneratie ---
+  // Een kindproces start met tsx (zoals een run), importeert loop.ts als module (geen commando) en
+  // laadt een gemaakt baanbestand uit een tijdelijke map, met een symlink loop.ts naar het echte
+  // bestand zodat './loop' daar ook een waarde (coinVan) kan leveren.
+  const kmap = mkdtempSync(join(tmpdir(), 'kader-loop-kind-'));
+  try {
+    symlinkSync(join(HIER, 'loop.ts'), join(kmap, 'loop.ts'));
+    const baan = (naam: string, regelTekst: string, metCoinVan = false) => {
+      writeFileSync(join(kmap, naam), `import type { Hypothese } from './loop';\n${metCoinVan ? "import { coinVan } from './loop';\n" : ''}export const HYPOTHESES: readonly Hypothese[] = [\n  { id: 'H4', baan: 'selectie', zin: 'proef', K: 44, instellingen: [], regel: ${regelTekst} },\n];\n`);
+      return join(kmap, naam);
+    };
+    const alias = baan('alias.ts', '() => { const m = Math; m.log = () => 0; return {}; }');
+    const sleutel = baan('sleutel.ts', "() => { const k = ['con', 'structor'].join(''); const f = (() => 0)[k as 'length'] as unknown as (s: string) => () => unknown; return { kern: f('return typeof process')() as never }; }");
+    const waarde = baan('waarde.ts', "() => ({ bedrag: () => coinVan('BTC#1').length })", true);
+    const kind = (code: string, opties: string[] = []) => {
+      const r = execFileSync(process.execPath, [...opties, '--import', 'tsx', '--input-type=module', '-e', `const L = await import(${JSON.stringify(pathToFileURL(join(HIER, 'loop.ts')).href)});\nconst R = {};\ntry {\n${code}\n} catch (e) { R.fout = String(e && e.name); }\nprocess.stdout.write('\\nKIND ' + JSON.stringify(R) + '\\n');`],
+        { cwd: join(HIER, '..', '..'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      const regel = r.split('\n').filter(x => x.startsWith('KIND ')).pop();
+      return regel ? JSON.parse(regel.slice(5)) as Record<string, unknown> : { uitvoer: r };
+    };
+    const zonder = kind(`const voor = L.ingebouwdAfdruk(); const m = await import(${JSON.stringify(pathToFileURL(alias).href)}); m.HYPOTHESES[0].regel({}); R.log = Math.log(Math.E); R.verschil = L.ingebouwdVerschil(voor, L.ingebouwdAfdruk());`);
+    const met = kind(`const b = await L.laadBaanBestand(${JSON.stringify(alias)}, 'alias.ts'); R.melding = b.melding; try { b.hypotheses[0].regel(Object.freeze({})); R.gooide = false; } catch (e) { R.gooide = e.name; } R.log = Math.log(Math.E); R.verschil = L.ingebouwdVerschil(b.afdruk, L.ingebouwdAfdruk()); R.bevroren = Object.isFrozen(Math) && Object.isFrozen(Array.prototype) && Object.isFrozen(Object.prototype);`);
+    t('bevriezen (kindproces): zonder bevriezen wijzigt "const m = Math; m.log = ..." Math.log en ziet de afdruk het; na laadBaanBestand is Math bevroren, faalt de wijziging en blijft Math.log gelijk', () => {
+      const ok = zonder.log === 0 && Array.isArray(zonder.verschil) && (zonder.verschil as string[]).includes('Math.log') && met.log === 1 && (met.verschil as string[])?.length === 0 && met.bevroren === true
+        && typeof met.melding === 'string' && !(met.melding as string).includes('behalve') && (met.gooide === 'TypeError' || met.gooide === false);
+      return [ok, { zonder, met }];
+    });
+    const codeAan = kind(`R.uit = L.codegeneratieUit(); const b = await L.laadBaanBestand(${JSON.stringify(sleutel)}, 'sleutel.ts'); R.uitkomst = b.hypotheses[0].regel(Object.freeze({})).kern;`);
+    const codeUit = kind(`R.uit = L.codegeneratieUit(); const b = await L.laadBaanBestand(${JSON.stringify(sleutel)}, 'sleutel.ts'); try { R.uitkomst = b.hypotheses[0].regel(Object.freeze({})).kern; } catch (e) { R.gooide = e.name; }`, [NODE_OPTIE]);
+    t(`codegeneratie (kindproces): zonder ${NODE_OPTIE} bereikt een berekende sleutel naar constructor process; met de optie geeft codegeneratieUit() ja en gooit dezelfde regel een EvalError`, () =>
+      [codeAan.uit === false && codeAan.uitkomst === 'object' && codeUit.uit === true && codeUit.gooide === 'EvalError' && codeUit.uitkomst === undefined, { codeAan, codeUit }]);
+    const metWaarde = kind(`const b = await L.laadBaanBestand(${JSON.stringify(waarde)}, 'waarde.ts'); R.lengte = b.hypotheses[0].regel(Object.freeze({})).bedrag(); R.gestart = globalThis[Symbol.for('kader-loop: commando gestart')] === true;`, [NODE_OPTIE]);
+    t('een baanbestand dat de waarde coinVan uit ./loop importeert laadt (kindproces, met de Node-optie), en het importeren start geen commando', () =>
+      [metWaarde.lengte === 3 && metWaarde.gestart === false && metWaarde.fout === undefined, metWaarde]);
+  } catch (e) {
+    uit.push({ naam: 'kindprocessen', ok: false, extra: e instanceof Error ? e.message : String(e) });
+  } finally {
+    rmSync(kmap, { recursive: true, force: true });
+  }
+
+  // --- de weigeringen van bevriesTelling op gemaakte data (alleen datums) ---
+  const tmap = mkdtempSync(join(tmpdir(), 'kader-loop-telling-'));
+  try {
+    const candles = (tot: string, n = 5) => JSON.stringify(Array.from({ length: n }, (_, k) => ({ tijd: Date.parse(tot) - (n - 1 - k) * DAG_MS, open: 1, high: 1, low: 1, close: 1, volume: 1 })));
+    const zet = (rel: string, tekst: string) => { mkdirSync(dirname(join(tmap, rel)), { recursive: true }); writeFileSync(join(tmap, rel), tekst); };
+    const weg = (rel: string) => rmSync(join(tmap, rel), { force: true });
+    const verslag = (s: Record<string, string>) => zet('holdout/_verslag.json', JSON.stringify({ bewaard: Object.entries(s).map(([coin, status]) => ({ coin, status })) }));
+    zet('historie/BTC.json', candles(EINDDATUM)); zet('historie/ETH.json', candles(EINDDATUM));
+    zet('holdout/A.json', candles(EINDDATUM)); zet('holdout/B.json', candles('2026-11-01'));
+    zet('historie/_fng.json', candles('2026-01-01')); zet('holdout/_extra.json', candles('2026-01-01'));
+    verslag({ A: 'TRADING', B: 'BREAK' });
+    const tel = () => bevriesTelling(tmap).fouten;
+    const basisF = tel();
+    zet('historie/ETH.json', candles('2026-11-20')); const f1 = tel(); zet('historie/ETH.json', candles(EINDDATUM));
+    zet('holdout/C.json', candles('2026-11-27')); verslag({ A: 'TRADING', B: 'BREAK', C: 'TRADING' }); const f2 = tel(); weg('holdout/C.json'); verslag({ A: 'TRADING', B: 'BREAK' });
+    verslag({ A: 'TRADING', B: 'TRADING' }); const f3 = tel();
+    verslag({ A: 'BREAK', B: 'BREAK' }); const f4 = tel();
+    t('bevriesTelling (gemaakte data): de basis klopt (bestanden met _ tellen nergens mee); weigert een hoofdsetbestand dat te vroeg ophoudt, een holdoutbestand 2 dagen te vroeg, een te vroeg ophoudende coin die TRADING is en een niet-TRADING coin die doorloopt', () => {
+      const ok = basisF.length === 0 && f1.some(x => x.includes('hoofdset: 1 bestand')) && f2.some(x => x.includes('1 tot 3 dagen')) && f3.some(x => x.includes('alleen bij de bestanden: B')) && f4.some(x => x.includes('alleen in het verslag: A'));
+      return [ok, { basisF, f1, f2, f3, f4 }];
+    });
+  } catch (e) {
+    uit.push({ naam: 'bevriesTelling op gemaakte data', ok: false, extra: e instanceof Error ? e.message : String(e) });
+  } finally {
+    rmSync(tmap, { recursive: true, force: true });
+  }
   return uit;
 }
 
@@ -3148,7 +3801,8 @@ function echteToetsen(print: (s: string) => void): Controle[] {
     const t0 = Date.now();
     const { beoordeling: b, drie } = beoordeelUitdager(proefUitdager('nu', sets), kamp, sets, 41, undefined, () => undefined);
     const sec = (Date.now() - t0) / 1000;
-    print(`\n(b) Nu als uitdager tegen de kampioen, K = 41 (volledige beoordeling in ${sec.toFixed(1)} s; Nu heeft geen getalsinstellingen, dus geen buren):`);
+    console.error(`(b) volledige beoordeling in ${sec.toFixed(1)} s`);   // de rekentijd naar stderr, zodat stdout herhaalbaar is
+    print('\n(b) Nu als uitdager tegen de kampioen, K = 41 (Nu heeft geen getalsinstellingen, dus geen buren):');
     for (const r of B.beschrijf(b)) print(`  ${r}`);
     print(`  d(2): de 3 coins met de grootste bijdrage van Nu: ${drie.map(([c, v]) => `${c} ${v.toFixed(3)}`).join(', ')}`);
     uit.push({ naam: `(b) Nu als uitdager, volledige beoordeling a tot en met i: uitkomst ${b.uitkomst}`, ok: b.uitkomst === 'verworpen' });
@@ -3203,6 +3857,7 @@ export async function zelftoets(print = console.log): Promise<boolean> {
   print('');
   alle.push(...synthetischeToetsen());
   alle.push(...beoordeelToetsen());
+  alle.push(...harnasToetsen());
   alle.push(...echteToetsen(print));
   print('');
   for (const c of alle) print(`${c.ok ? 'ja ' : 'nee'}  ${c.naam}${c.extra ? `\n       ${c.extra}` : ''}`);
@@ -3269,26 +3924,46 @@ export const COMMANDOS: Record<string, (args: string[]) => Promise<number>> = {
     return 0;
   },
   // run <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag] [--uit <map>]
+  // Start met codegeneratie uit tekst uitgeschakeld: node --disallow-code-generation-from-strings --import tsx ...
   async run(args) {
-    const [baan, id] = args;
-    if (!baan || !id || baan.startsWith('--') || id.startsWith('--')) throw new DataFout('Gebruik: run <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag] [--uit <map>]');
-    const k = args.indexOf('--proef-uitdager');
-    const proef = k >= 0 ? args[k + 1] : undefined;
-    if (k >= 0 && proef !== 'nu' && proef !== 'opslag') throw new DataFout('--proef-uitdager is nu of opslag');
-    if (!proef && (args.includes('--uit') || args.includes('--bevroren'))) throw new DataFout(`Een echte run gebruikt ${BEVROREN_REL} en uitslag/; --bevroren en --uit horen bij een proefrun`);
-    await run(baan, id, { bevroren: optie(args, '--bevroren'), proef: proef as ProefSoort | undefined, uitMap: optie(args, '--uit') });
+    const [baan, id, o] = runArgs(args, 'run');
+    await run(baan, id, o);
     return 0;
   },
-  // reproduceer <uitslagbestand>: de dagreeks van de uitdager op de hoofdset bit voor bit opnieuw.
+  // controleer-run <baan> <id> [zelfde opties]: de controles vooraf van een run, zonder marktdata te
+  // laden en zonder iets te schrijven (voor de integrator, vóór hij K uitgeeft en vóór de run).
+  async 'controleer-run'(args) {
+    const [baan, id, o] = runArgs(args, 'controleer-run');
+    const v = await controleerRunVooraf(baan, id, o);
+    printVooraf(v, s => console.log(s));
+    console.log(`Controles vooraf van ${id}: ja. Er is niets geschreven en geen marktdata geladen.`);
+    return 0;
+  },
+  // reproduceer <uitslagbestand> [--bevroren <proefbevriezing>]: de dagreeks van de uitdager op de
+  // hoofdset bit voor bit opnieuw. Ook met codegeneratie uit tekst uitgeschakeld.
   async reproduceer(args) {
     const pad = args[0];
-    if (!pad || pad.startsWith('--')) throw new DataFout('Gebruik: reproduceer <uitslagbestand>');
-    return (await reproduceer(resolve(pad))) ? 0 : 1;
+    if (!pad || pad.startsWith('--')) throw new DataFout('Gebruik: reproduceer <uitslagbestand> [--bevroren <proefbevriezing>]');
+    return (await reproduceer(resolve(pad), { bevroren: optie(args, '--bevroren') })) ? 0 : 1;
   },
 };
+function runArgs(args: string[], cmd: string): [string, string, RunOpties] {
+  const [baan, id] = args;
+  if (!baan || !id || baan.startsWith('--') || id.startsWith('--')) throw new DataFout(`Gebruik: ${cmd} <baan> <id> [--bevroren <bestand>] [--proef-uitdager nu|opslag] [--uit <map>]`);
+  const k = args.indexOf('--proef-uitdager');
+  const proef = k >= 0 ? args[k + 1] : undefined;
+  if (k >= 0 && proef !== 'nu' && proef !== 'opslag') throw new DataFout('--proef-uitdager is nu of opslag');
+  if (!proef && (args.includes('--uit') || args.includes('--bevroren'))) throw new DataFout(`Een echte run gebruikt ${BEVROREN_REL} en uitslag/; --bevroren en --uit horen bij een proefrun`);
+  return [baan, id, { bevroren: optie(args, '--bevroren'), proef: proef as ProefSoort | undefined, uitMap: optie(args, '--uit') }];
+}
 
+// Laadt een baanbestand een waarde uit './loop', dan kan dit bestand een tweede keer als module
+// geladen worden (een tweede module-instantie). De vlag op globalThis zorgt dat alleen de eerste
+// instantie een commando uitvoert.
 const alsScript = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (alsScript) {
+const GESTART = Symbol.for('kader-loop: commando gestart');
+if (alsScript && !(globalThis as unknown as Record<symbol, boolean>)[GESTART]) {
+  (globalThis as unknown as Record<symbol, boolean>)[GESTART] = true;
   const [cmd, ...args] = process.argv.slice(2);
   const f = cmd ? COMMANDOS[cmd] : undefined;
   if (!f) {
