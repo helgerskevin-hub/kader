@@ -394,3 +394,29 @@ GEEN-VARIANT id=H4
 - Bron van het getal: app/scripts/loop/uitslag/H5.poging-1.uitvoer.txt (eis h).
 
 GEEN-VARIANT id=H5
+
+### H7v (baan selectie), commit vóór de run
+
+- Id: H7v, variant van H7 (gewicht naar rust, contract paragraaf 7), baan selectie, K 49.
+- Besluit van de eigenaar (Thom), 1 dec 2026, na een analyse en een onafhankelijke kritiek: de variantronde heeft precies deze ene variant. H1, H2, H3, H4, H5 en H8 krijgen geen variant; H6 kan geen variant krijgen.
+- Gewijzigd onderdeel (één regelonderdeel uit de regel-alinea van H7: de definitie van natr):
+  - was: "met `natr` = ATR/koers van de coin op het slot van de signaaldag"
+  - wordt: "met `natr` = (ATR/koers)^2 van de coin op het slot van de signaaldag"
+- Hypothese in één zin: het bedrag van een nieuwe instap naar rust, met natr in het kwadraat: vermogen x min(35%; (1/natr) / S), met natr = (ATR/koers)^2 en S de som van 1/natr over de 5 rustigste coins van de signaaldag.
+- Mechanisme: een gewicht evenredig met 1/variantie is de klassieke minimum-variantieweging; H7 woog met 1/volatiliteit (natr = ATR/koers). Met (ATR/koers)^2 als maat legt de macht meer gewicht op de rustigste coins en minder op de onrustigste.
+- Voorwaarde 1 (precies één onderdeel gewijzigd): ja. Alleen de definitie van natr verandert; de rest van de regel is letterlijk die van H7. Het nieuwe getal 2 stond niet in de regel-alinea van H7 en is daarom voor deze variant een getalsinstelling `macht` (soort factor, midden 2, buren 1,4 en 2,8) die eis f moet halen (contract paragraaf 6 en eis f). De instelling bovengrens blijft gelijk aan die van H7: 35%, buren 25% en 49%. Na de afronding van eis f valt geen buur samen met het midden.
+- Voorwaarde 2 (geen al gemeten waarde als nieuw midden): n.v.t., want het is een regelonderdeel (contract paragraaf 6). In het baanbestand staat voor deze voorwaarde `true`, omdat de code alleen ja of nee kent.
+- Voorwaarde 3 (de eis waarop H7 faalde): ja. Faaleis a: in de commit na de run van H7 staat eis a als nee, met aantal 2669 van 20000, p 0.13345, a-K (K = 47) nee en a-0,05 nee. a-0,05 klopte niet, dus eis a mag genoemd worden (contract paragraaf 6, voorwaarde 3). De zin: "Het aantal trekkingen met een gemiddeld verschil van nul of lager (2669 van 20000, p 0,133) moet dalen doordat het gewicht sterker naar de rustigste coins gaat."
+- Aftekening: de integrator controleerde de drie voorwaarden tegen dit logboek (de inzending na de run van H7) en tegen app/scripts/loop/uitslag/H7.json en H7.poging-1.uitvoer.txt aan de top (commit c4cedaf97f4f56933ff8973b36eb293e148d9d12).
+- Instellingen met buren: bovengrens 35% (buren 25% en 49%); macht 2 (buren 1,4 en 2,8).
+- Verwachting vooraf (richting en grootte): het hoofdgetal positief, ruwweg +3e-5 tot +1e-4 per dag (H7: 5.4250e-5). Eis a-0,05 wordt naar verwachting niet gehaald. Eis c (bij H7 0,520 tegen 0,541 voor de kampioen) wordt naar verwachting eerder slechter dan beter. Eis f is onzeker: bij macht 2,8 en bij bovengrens 25% blijft meer geld in cash, en een buur van de bovengrens die bit voor bit gelijk is aan het midden telt als nee. De kans op uitkomst kandidaat is ongeveer 1% of minder.
+- Lezing: de macht geldt voor de term van de kandidaat en voor elke term van S.
+- Lezing: de rangorde, en dus de keuze van de 5, blijft op de echte ATR/koers.
+- Lezing: zijn er minder dan 5 coins, dan loopt S over de coins die er zijn, zonder de coins die eis d(2) uitsluit (contract lezing 10).
+- Lezing: het vermogen is het slotvermogen van gisteren.
+- Lezing: de rekenvorm is `Math.pow(natr, macht)`.
+- Code: app/scripts/loop/baan-selectie.ts, byte voor byte het gereviewde concept (commit 4d1daba, blob 124f24e60365545d6fe37c0047f93ddf1429a604); alleen regels toegevoegd (71 erbij, 0 eraf), H1 tot en met H7 ongewijzigd. Het toetsbestand van het concept is niet meegenomen.
+- Handmatige controle van het baanbestand (handleiding, een run, stap 3): alleen namen uit `TOEGESTAAN_UIT_LOOP`; geen toestand tussen runs; niets naar het scherm; de regel leest alleen via de Blik; geen toewijzing aan een naam van buiten de functie of aan een eigenschap van een functie; beide instellingen (bovengrens en macht) komen uit het waardenobject; het enige vaste getal is de 5 uit "de 5 rustigste coins" van de regel-alinea; de regel is die van H7 met alleen de gewijzigde definitie van natr.
+- K: 49
+
+VOOR-RUN id=H7v K=49 baan=selectie baanhash=124f24e60365545d6fe37c0047f93ddf1429a604

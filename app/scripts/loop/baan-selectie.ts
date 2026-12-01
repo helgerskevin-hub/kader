@@ -252,6 +252,54 @@ function h7Regel(w: Readonly<Record<string, Waarde>>): Haken {
   };
 }
 
+// --- H7v. Gewicht naar rust, met natr in het kwadraat (variant van H7, contract paragraaf 6) --------
+//
+// De variant wijzigt één regelonderdeel van de regel-alinea van H7: "met natr = ATR/koers van de coin op
+// het slot van de signaaldag" wordt "met natr = (ATR/koers)^2 van de coin op het slot van de signaaldag".
+// Het nieuwe getal 2 stond niet in de regel en is daarom voor deze variant een getalsinstelling `macht`
+// (soort factor, midden 2, buren 1,4 en 2,8; paragraaf 6 en eis f). De rest van de regel is die van H7:
+//   "bij een nieuwe instap is het bedrag vermogen x min(0,35; (1/natr) / S)": de bedraghaak in h7vRegel
+//   (alleen aangeroepen bij een nieuwe mandjepositie), met 0,35 uit de instelling bovengrens en als
+//   vermogen het slotvermogen van gisteren uit de Blik (zoals de kampioen zijn 1/5 rekent).
+//   "met natr = (ATR/koers)^2 van de coin op het slot van de signaaldag": BarBlik.natr van de kandidaat
+//   (ATR/koers op het slot van de signaaldag, dezelfde waarde waarop de kampioen rangschikt), tot de macht
+//   `macht` uit het waardenobject.
+//   "en S de som van 1/natr over de 5 rustigste coins van die signaaldag (ook als sommige al gehouden
+//   worden)": h7vSom over de eerste 5 van bl.standaard(), de bars van de signaaldag op de rangorde van
+//   de kampioen (rustigste eerst, op de echte ATR/koers), zonder de coins die eis d(2) uitsluit (contract
+//   lezing 10). Al gehouden coins staan in standaard() en tellen dus mee. Elke term in S gebruikt dezelfde
+//   macht als de kandidaat.
+//   "De selectie van de 5 en de uitstap zijn die van de kampioen": geen dag-, poort- of deelhaak; de
+//   rangorde wordt niet opnieuw gemaakt, alleen het bedrag verandert.
+//   "Wat door de begrenzing op 35% overblijft, blijft cash": niets te doen, het niet bestede deel blijft
+//   in de kas.
+//   "Het bedrag blijft begrensd door de kas, zoals in het harnas": de simulator neemt het minimum met de
+//   kas.
+// Lezing (zoals bij H7): heeft de signaaldag minder dan 5 coins in standaard(), dan is S de som over de
+// coins die er zijn.
+// Rekenvorm: Math.pow(natr, macht). Voor macht 1 geeft Math.pow precies natr terug (dan rekent h7vRegel
+// bit voor bit als h7Regel), voor macht 2 hetzelfde als natr x natr binnen de rekennauwkeurigheid, en
+// voor de buren 1,4 en 2,8 werkt het ook met een macht die geen heel getal is (natr is altijd positief).
+// Eigen namen met het voorvoegsel h7v/H7V_: H7v deelt geen functie of constante met H7.
+
+// Het aantal coins in S: de 5 in "de 5 rustigste coins", een vast getal uit de regel-alinea.
+const H7V_AANTAL = 5;
+
+function h7vSom(h7vLijst: readonly BarBlik[], h7vMacht: number): number {
+  return h7vLijst.slice(0, H7V_AANTAL).reduce((h7vTotaal, h7vBar) => h7vTotaal + 1 / Math.pow(h7vBar.natr, h7vMacht), 0);
+}
+
+function h7vRegel(w: Readonly<Record<string, Waarde>>): Haken {
+  const h7vGrens = w.bovengrens as number;
+  const h7vMacht = w.macht as number;
+  return {
+    bedrag: (bl: Blik, h7vKandidaat: BarBlik) => {
+      const h7vVermogen = bl.vermogen();
+      return h7vVermogen[h7vVermogen.length - 1] * Math.min(h7vGrens, (1 / Math.pow(h7vKandidaat.natr, h7vMacht)) / h7vSom(bl.standaard(), h7vMacht));
+    },
+  };
+}
+
 export const HYPOTHESES: readonly Hypothese[] = [
   {
     id: 'H1',
@@ -299,5 +347,28 @@ export const HYPOTHESES: readonly Hypothese[] = [
     instellingen: [{ naam: 'bovengrens', soort: 'procent', midden: 0.35, buren: [0.25, 0.49] }],
     regel: h7Regel,
     K: 47,
+  },
+  {
+    id: 'H7v',
+    baan: 'selectie',
+    zin: 'Het bedrag van een nieuwe instap naar rust met natr in het kwadraat: vermogen x min(35%; (1/natr) / S), met natr = (ATR/koers)^2 en S de som van 1/natr over de 5 rustigste coins van de signaaldag.',
+    instellingen: [
+      { naam: 'bovengrens', soort: 'procent', midden: 0.35, buren: [0.25, 0.49] },
+      { naam: 'macht', soort: 'factor', midden: 2, buren: [1.4, 2.8] },
+    ],
+    regel: h7vRegel,
+    K: 49,
+    variant: {
+      variantVan: 'H7',
+      wijziging: {
+        soort: 'regelonderdeel',
+        onderdeel: 'natr',
+        was: 'met `natr` = ATR/koers van de coin op het slot van de signaaldag',
+        wordt: 'met `natr` = (ATR/koers)^2 van de coin op het slot van de signaaldag',
+      },
+      faaleis: 'a',
+      faalzin: 'Het aantal trekkingen met een gemiddeld verschil van nul of lager (2669 van 20000, p 0,133) moet dalen doordat het gewicht sterker naar de rustigste coins gaat.',
+      aftekening: { voorwaarde1: true, voorwaarde2: true, voorwaarde3: true },
+    },
   },
 ];
