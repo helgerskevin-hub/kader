@@ -214,6 +214,44 @@ function h6Besluit(bl: Blik, coins: number, dagen: number): DagBesluit {
   return { kandidaten: opOmzet.slice(0, coins) };
 }
 
+// --- H7. Gewicht naar rust (contract paragraaf 7) -----------------------------------------------
+//
+// Regel-alinea, zin voor zin, en waar hij staat:
+//   "bij een nieuwe instap is het bedrag vermogen x min(0,35; (1/natr) / S)": de bedraghaak in
+//   h7Regel (alleen aangeroepen bij een nieuwe mandjepositie), met 0,35 uit de instelling bovengrens
+//   en als vermogen het slotvermogen van gisteren uit de Blik (zoals de kampioen zijn 1/5 rekent).
+//   "met natr = ATR/koers van de coin op het slot van de signaaldag": BarBlik.natr van de kandidaat,
+//   dezelfde natr waarop de kampioen rangschikt.
+//   "en S de som van 1/natr over de 5 rustigste coins van die signaaldag (ook als sommige al gehouden
+//   worden)": h7Som over de eerste 5 van bl.standaard(), de bars van de signaaldag op de rangorde van
+//   de kampioen (rustigste eerst), zonder de coins die eis d(2) uitsluit (contract lezing 10,
+//   handleiding lezing 43). Al gehouden coins staan in standaard() en tellen dus mee.
+//   "De selectie van de 5 en de uitstap zijn die van de kampioen": geen dag-, poort- of
+//   deelhaak; alleen het bedrag verandert.
+//   "Wat door de begrenzing op 35% overblijft, blijft cash": niets te doen, het niet bestede deel
+//   blijft in de kas.
+//   "Het bedrag blijft begrensd door de kas, zoals in het harnas": de simulator neemt het minimum met
+//   de kas.
+// Lezing (gemarkeerd, zie het rapport): heeft de signaaldag minder dan 5 coins in standaard(), dan is
+// S de som over de coins die er zijn.
+
+// Het aantal coins in S: de 5 in "de 5 rustigste coins", een vast getal uit de regel-alinea.
+const H7_AANTAL = 5;
+
+function h7Som(h7Lijst: readonly BarBlik[]): number {
+  return h7Lijst.slice(0, H7_AANTAL).reduce((h7Totaal, h7Bar) => h7Totaal + 1 / h7Bar.natr, 0);
+}
+
+function h7Regel(w: Readonly<Record<string, Waarde>>): Haken {
+  const h7Grens = w.bovengrens as number;
+  return {
+    bedrag: (bl: Blik, h7Kandidaat: BarBlik) => {
+      const h7Vermogen = bl.vermogen();
+      return h7Vermogen[h7Vermogen.length - 1] * Math.min(h7Grens, (1 / h7Kandidaat.natr) / h7Som(bl.standaard()));
+    },
+  };
+}
+
 export const HYPOTHESES: readonly Hypothese[] = [
   {
     id: 'H1',
@@ -253,5 +291,13 @@ export const HYPOTHESES: readonly Hypothese[] = [
     regel: w => ({ dag: () => bl => h6Besluit(bl, w.coins as number, w.dagen as number) }),
     K: 46,
     controle: { vraag: 'Is rustig gewoon groot? Ja als het hoofdgetal van H6 groter dan of gelijk aan nul is, anders nee (contract paragraaf 7, H6).' },
+  },
+  {
+    id: 'H7',
+    baan: 'selectie',
+    zin: 'Het bedrag van een nieuwe instap naar rust: vermogen x min(35%; (1/natr) / S), met S de som van 1/natr over de 5 rustigste coins van de signaaldag.',
+    instellingen: [{ naam: 'bovengrens', soort: 'procent', midden: 0.35, buren: [0.25, 0.49] }],
+    regel: h7Regel,
+    K: 47,
   },
 ];

@@ -110,3 +110,15 @@ VOOR-RUN id=H5 K=45 baan=selectie baanhash=93de161cc1bfb51e6226c2c0c93713e7b61ce
 - K: 46
 
 VOOR-RUN id=H6 K=46 baan=selectie baanhash=c02ba6ca662bf14aad8d422c29b6873b126d4ded
+
+### H7 (baan selectie), commit vóór de run
+
+- Id: H7, gewicht naar rust (contract paragraaf 7).
+- Hypothese in één zin: het bedrag van een nieuwe instap naar rust: vermogen x min(35%; (1/natr) / S), met S de som van 1/natr over de 5 rustigste coins van de signaaldag.
+- Mechanisme: een rustige coin schommelt minder; evenveel geld in elke coin geeft de rustigste de kleinste bijdrage aan risico. Gewicht naar rust laat het risico per coin gelijker zijn.
+- Verwachting (richting en grootte): het hoofdgetal licht positief of nul (ruwweg -0,02% tot +0,03% per dag) en een iets kleinere terugval. Maar de rustigste coin (BTC) krijgt de meeste weging: de afhankelijkheid van BTC neemt toe.
+- Instellingen met buren: bovengrens 35% (buren 25% en 49%).
+- Lezing: S wordt gerekend over de coins die er op de signaaldag zijn, zonder de coins die eis d(2) uitsluit (contract lezing 10); dat kunnen er minder dan 5 zijn in de tijdkluis. Het vermogen is het slotvermogen van gisteren.
+- K: 47
+
+VOOR-RUN id=H7 K=47 baan=selectie baanhash=a00db1fef9c2f79591435abe8ddca437d971e842
