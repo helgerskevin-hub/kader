@@ -420,3 +420,12 @@ GEEN-VARIANT id=H5
 - K: 49
 
 VOOR-RUN id=H7v K=49 baan=selectie baanhash=124f24e60365545d6fe37c0047f93ddf1429a604
+
+### Variantronde, geen variant voor H8
+
+- Id: H8 (baan poort), noodrem op de portefeuille; uitkomst verworpen, K 48.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H8 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: het enige positieve gemeten punt is de buur rem 0,35 (1.7190e-4); een nieuw midden steunt dan alleen op die buur, en de hypothese faalt naast eis a ook op b, d, f, h en i.
+- Bron van het getal: app/scripts/loop/uitslag/H8.poging-1.uitvoer.txt (eis f).
+
+GEEN-VARIANT id=H8
