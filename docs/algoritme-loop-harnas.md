@@ -66,9 +66,11 @@ De zelftoets start ZONDER de Node-optie `--disallow-code-generation-from-strings
 leest de generator uit `meting-algoritme.ts` met `new Function`, en de toetsen van de optie zelf draaien
 in een kindproces dat wel met de optie start.
 
-261 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt. Stdout is bij twee runs byte voor byte
-gelijk (de rekentijd van zelfcontrole (b) gaat naar stderr). Bewijs: `/home/thom/dev/Kader-loop-bewijs/fix3/zelftoets.out`,
-`.err`, `.rc`, de tweede run `zelftoets-2.*` en `zelftoets.cmp`. Op marktdata draaien alleen de kampioen,
+266 controles, elk met `ja` of `nee`; exitcode 1 als er één faalt. Stdout is bij twee runs byte voor byte
+gelijk (de rekentijd van zelfcontrole (b) gaat naar stderr). Bewijs (266 van 266 controles ja, exitcode 0):
+`/home/thom/dev/Kader-loop-bewijs/fix4/` (`zelftoets-1.*` en `zelftoets-2.*`: stdout, stderr en exitcode van
+twee runs) en `/home/thom/dev/Kader-loop-bewijs/verif5/` (de onafhankelijke run van de verifier, `z1.out`,
+`z1.err` en `z1.rc`). Op marktdata draaien alleen de kampioen,
 Nu, de ijklijnen, haken die exact de kampioen opleveren en de proefuitdager Nu; alles wat nieuw is, is
 getoetst op gemaakte reeksen, posities, candles, teksten, tijdelijke git-repo's en kindprocessen, met een
 met de hand uitgerekende uitkomst (de som staat in het commentaar).
@@ -255,6 +257,8 @@ elke soort fout betekent (nagegaan in `controleerLogboek`, `rondeFouten` en `con
 | een regel `BEVROREN` die niet past bij `bevroren.json` (SHA-256, commit of tak) | elke run weigert; een nieuwe bevriezing kan niet (`bevries` weigert als het bestand bestaat) | nee |
 | `GEEN-VARIANT` voor H6, voor een id buiten H1 tot en met H8, een tweede keer voor hetzelfde id, of vóór alle acht regels `VOOR-RUN` | `controleerLogboek`: fout voor elke latere run | nee |
 | `GEEN-VARIANT` voor een hypothese met uitkomst kandidaat, bewezen of gemeten | `rondeFouten` weigert elke variant (H1v tot en met H8v); de runs van H1 tot en met H8 niet | nee, de variantronde is dan geblokkeerd |
+| een regel `VOOR-RUN` voor een variant van een id met `ZONDER-UITSLAG` zonder uitslagbestand, of van een id met uitkomst kandidaat, bewezen of gemeten | `rondeFouten` weigert elke variant (H1v tot en met H8v), ook die van andere ids, met "<h> heeft een regel ZONDER-UITSLAG en geen uitslagbestand: deze run is verworpen en krijgt geen variant, ..." of "<h> heeft uitkomst <u> en krijgt geen variant en geen regel GEEN-VARIANT ..."; de runs van H1 tot en met H8 niet | nee, de variantronde is dan geblokkeerd |
+| `ZONDER-UITSLAG` voor een id dat (later) toch een uitslagbestand heeft | de rondes volgen het bestand: is de uitkomst verworpen, dan is alsnog precies één van een variant of `GEEN-VARIANT` nodig; bij kandidaat, bewezen of gemeten mag het id geen van beide hebben. Het id zelf draait niet meer (`rondeFouten`, en "bestaat al") | hangt af van de uitkomst; de enige echte bescherming is vooraf: schrijf `ZONDER-UITSLAG` alleen als er in geen enkele ref een `<id>.json` staat. Ga dat na met `git log --all --name-only -- app/scripts/loop/uitslag/<id>.json`: de uitvoer moet leeg zijn |
 | `VARIANTRONDE-DICHT` te vroeg (een variant of `GEEN-VARIANT` die er nog niet is, of een variant die er daarna alsnog komt) | wat nog ontbreekt kan niet meer worden toegevoegd (een variant of `GEEN-VARIANT` na de regel is een fout voor elke run), en `rondeFouten` mist dan een van de twee | nee |
 | een invoeging in het midden, of een gewijzigde of verwijderde regel | het logboek in een eerdere commit is geen prefix meer van de top | nee, voor elke latere run en elke reproductie |
 | een verkeerde `baanhash` in `VOOR-RUN` of `CODEFIX` | alleen dat id draait niet (de hash van het baanbestand op schijf wijkt af) | ja, alleen dat id: een nieuwe regel `CODEFIX` met dezelfde `K` en baan en de juiste hash; die commit is dan de eigen commit van het id (zie "Een codefix"). Het contract kent een codefix alleen na een mislukte poging (paragraaf 6): zeg in de kop dat het een herstel van een baanhash is en meld het aan Thom |
@@ -272,9 +276,11 @@ Dit is verplicht voor ELKE commit die het logboek raakt: de bevriezingscommit, e
 elke commit na de run, `CODEFIX`, `ZONDER-UITSLAG`, `GEEN-VARIANT`, de varianten en `VARIANTRONDE-DICHT`.
 De commit wordt eerst in een wegwerpkloon gemaakt en getoetst; pas daarna komt dezelfde commit op de echte top.
 
-1. Een kloon buiten alle worktrees:
-   `KLOON=$(mktemp -d) && git clone /home/thom/dev/Kader "$KLOON/repo" && cd "$KLOON/repo"`.
-2. `git checkout <looptak>`. Een kloon heeft alleen de hoofdtak als lokale tak; de controle leest
+1. Een kloon buiten alle worktrees, uit de repo: de hoofdmap of een worktree ervan (dezelfde
+   objectenopslag en dezelfde takken, dus het maakt niet uit welke):
+   `KLOON=$(mktemp -d) && git clone <repo> "$KLOON/repo" && cd "$KLOON/repo"`, met voor `<repo>`
+   bijvoorbeeld `/home/thom/dev/Kader` of de worktree van de looptak.
+2. `git checkout <looptak>`. Een kloon heeft alleen de tak van de bron als lokale tak; de controle leest
    `refs/heads/<looptak>`, dus de top moet daar een lokale tak zijn (`git checkout` maakt hem uit
    `origin/<looptak>`). Controleer met `git rev-parse HEAD` dat de kloon dezelfde HEAD heeft als de echte top.
 3. `cd app && npm ci --ignore-scripts` (een echte map `node_modules`; met dezelfde Node-versie als bij de bevriezing).
@@ -282,11 +288,24 @@ De commit wordt eerst in een wegwerpkloon gemaakt en getoetst; pas daarna komt d
    bevriezing: kopieer eerst `app/scripts/loop/bevroren.json` uit de echte werkmap naar de kloon.
 5. In `app/` van de kloon: `node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts controleer-run <baan> <id>`,
    met een id waarvan de foutmeldingen tellen (zie de tabel hieronder). `controleer-run` laadt geen
-   marktdata en schrijft niets.
+   marktdata en schrijft niets. De controle eist dat HEAD de eigen commit van het id is (of een nakomeling
+   met alleen pogingbestanden van dat id). Staat de nieuwe commit bovenop de eigen commit van het id, wat
+   bij elke commit na de run, `ZONDER-UITSLAG` en `GEEN-VARIANT` zo is (en bij elke variant waarna nog een commit komt),
+   dan is HEAD op de top een nakomeling met andere wijzigingen en geeft `controleerGit` altijd de melding
+   "HEAD is een nakomeling van de eigen commit van <id> (<hash>) met andere wijzigingen dan uitvoerbestanden
+   van <id>: <bestanden>", vaak plus een melding over de baanhash. Toets dan eerst
+   `git checkout --detach <eigen commit van het id>` (de top wordt gelezen uit `refs/heads/<looptak>`, dus de
+   nieuwe commit blijft de top terwijl HEAD op de eigen commit staat), draai daar `controleer-run`, en ga
+   daarna terug met `git checkout <looptak>`. De tabel zegt per soort commit wat er verwacht wordt.
+   Een proefid (P1, P2, ...) heeft extra vlaggen, zie "Proefrun".
 6. Pas als dat de verwachte uitkomst geeft komt dezelfde commit op de echte top: in de werkmap van de
    looptak `git fetch "$KLOON/repo" <looptak>` en `git merge --ff-only FETCH_HEAD`. Dat is dezelfde commit
    (dezelfde hash) en herschrijft niets. (Een `git cherry-pick` van de commit uit de kloon mag ook, maar maakt
    een nieuwe commit; kies één van de twee en toets na afloop in de echte werkmap nog eens met `controleer-run`.)
+   Mislukt `--ff-only` omdat de top intussen verder is dan de kloon: doe GEEN gewone merge en GEEN rebase.
+   Zet de kloon gelijk met de top (kloon opnieuw maken, of in de kloon `git fetch <echte werkmap> <looptak>`
+   en `git reset --hard FETCH_HEAD`, IN DE KLOON, nooit op de echte tak), maak de commit opnieuw en toets
+   opnieuw.
    Bij de bevriezingscommit staan `bevroren.json` en het logboek niet in de echte werkmap (zie de checklist
    "Bevriezen": haal `bevroren.json` weg uit de echte werkmap vóór de `merge`, want een niet-gevolgd bestand
    met dezelfde naam laat de `merge` mislukken, en controleer erna dat zijn hash gelijk is aan de bewaarde kopie).
@@ -305,11 +324,11 @@ Wat `controleer-run` in de kloon moet geven:
 | alleen de bevriezing | `controleer-run poort H2` (een willekeurig geldig id) | geweigerd met precies één logboekmelding: "logboek: het logboek aan de top heeft geen regel VOOR-RUN voor H2". De logboekfouten komen vóór die melding, dus elke regel "logboek aan de top: ..." is een fout in de bevriezingscommit |
 | een commit vóór de run in ronde 1, nog niet de achtste | `controleer-run <baan> <id>` van de nieuwe regel | geweigerd met precies één melding: "ronde: aan de top staat nog geen regel VOOR-RUN voor ..." (de ids die nog moeten komen) |
 | de achtste commit vóór de run | voor elk van H1 tot en met H8: eerst `git checkout --detach <eigen commit van het id>`, dan `controleer-run <baan> <id>`; daarna `git checkout <looptak>` | "Controles vooraf van <id>: ja" voor alle acht |
-| een commit na de run (uitslag, logboektekst) | `controleer-run <baan> <id>` voor een id dat nog moet draaien (op zijn eigen commit); is er geen meer, voor hetzelfde id | geen enkele melding "logboek aan de top" en geen "geen prefix"; voor hetzelfde id alleen de melding dat `<id>.json` al bestaat |
-| `ZONDER-UITSLAG id=<id>` | `controleer-run <baan> <id>` | alleen de melding dat het id een regel `ZONDER-UITSLAG` heeft. Dit bevestigt de vorm en de volgorde, NIET dat het het juiste id is: controleer dat met de hand |
-| een variant (`VOOR-RUN` voor `<id>v`) | `controleer-run <baan> <id>v` | geen melding "logboek aan de top"; wat overblijft zijn rondemeldingen over wat nog moet komen, en de melding dat `VARIANTRONDE-DICHT` nog ontbreekt |
-| `GEEN-VARIANT id=<Hn>` | `controleer-run <baan> <id>v` van een variant die al staat | idem. Staat er nog geen enkele variant, dan ziet de toets de rondefouten niet (zonder eigen regel stopt `controleer-run` bij "geen regel VOOR-RUN voor <id>v" vóór de rondecontrole): toets dan alleen dat er geen melding "logboek aan de top" is, en controleer de rondes met de hand: elke verworpen hypothese heeft precies één van een regel `VOOR-RUN` voor haar variant en `GEEN-VARIANT`, en een hypothese met uitkomst kandidaat, bewezen of gemeten heeft geen van beide |
-| `VARIANTRONDE-DICHT` | voor ELKE variant: `git checkout --detach <eigen commit van de variant>`, dan `controleer-run <baan> <id>v` | "Controles vooraf van <id>v: ja" voor elke variant. Dit toont ook dat de ouder een uitslagbestand heeft (de variantcontrole weigert anders) |
+| een commit na de run (uitslag, logboektekst) | eerst `git checkout --detach <eigen commit van het id>`, dan `controleer-run <baan> <id>`. Voor een id dat nog moet draaien (zijn eigen commit staat vóór de nieuwe commit); is er geen meer, voor hetzelfde id als de run. Daarna `git checkout <looptak>` | voor een id dat nog moet draaien: "Controles vooraf van <id>: ja", dus geen enkele melding. Voor hetzelfde id als de run: alleen de melding "<id>.json bestaat al (op schijf of in een ref): deze run is gedaan en definitief" (daarbij hoort GEEN melding "logboek aan de top: ...", "ronde: ..." of over een nakomeling of de baanhash). Slaagde de run pas in poging 3, dan komt er ook de melding "<id> heeft al 3 technisch mislukte pogingen. ..." bij (het uitvoerbestand van de geslaagde poging telt mee) |
+| `ZONDER-UITSLAG id=<id>` | eerst `git checkout --detach <eigen commit van het id>`, dan `controleer-run <baan> <id>`; daarna `git checkout <looptak>` | alleen "ronde: <id> heeft een regel ZONDER-UITSLAG: deze run telt al als run zonder uitslagbestand (paragraaf 9)". Waren er al drie uitvoerbestanden van het id, dan komt er ook de melding "<id> heeft al 3 technisch mislukte pogingen. Volgens contract paragraaf 9 telt deze run als run zonder uitslagbestand: verworpen, elke eis nee, geen variant. Zet de regel ZONDER-UITSLAG id=<id> in het logboek." bij. Dit bevestigt de vorm en de volgorde, NIET dat het het juiste id is: controleer dat met de hand. Komt er ook de melding "<id>.json bestaat al (op schijf of in een ref): ..." bij, dan heeft het id een uitslagbestand en hoort er geen `ZONDER-UITSLAG` voor |
+| een variant (`VOOR-RUN` voor `<id>v`), de nieuwe commit is de top | `controleer-run <baan> <id>v` (HEAD is de eigen commit van de variant, dus zonder `--detach`). Staat er na de variant al een andere commit, dan eerst `git checkout --detach <eigen commit van de variant>` | geen melding "logboek aan de top: ...". Goed zijn alleen deze rondemeldingen: "ronde: <h> is verworpen en heeft geen regel VOOR-RUN voor <h>v en geen regel GEEN-VARIANT; de variantronde legt voor elke verworpen hypothese precies één van beide vast (paragraaf 9 punt 3)" voor ids <h> die NOG KOMEN, en "ronde: aan de top staat geen regel VARIANTRONDE-DICHT; de variantronde wordt eerst helemaal vastgelegd, dan pas draait de eerste variant (paragraaf 9 punt 3)". Elke andere rondemelding betekent: niet op de top zetten. Voorbeelden: "... heeft nog geen definitieve uitslag", "er zijn N mogelijke finalisten", "<h> heeft een regel ZONDER-UITSLAG en geen uitslagbestand: ...", "<h> heeft uitkomst <u> en krijgt geen variant ...", "... zowel een variant als GEEN-VARIANT" en "op de commit vóór de run van <id>v had ... nog geen definitieve uitslag" |
+| `GEEN-VARIANT id=<Hn>` | als er al een variant staat: eerst `git checkout --detach <eigen commit van die variant>`, dan `controleer-run <baan> <id>v`; daarna `git checkout <looptak>`. De nieuwe regel staat dan op de top, voorbij HEAD | idem als bij een variant: alleen rondemeldingen over wat nog moet komen (de melding "... is verworpen en heeft geen regel VOOR-RUN voor <h>v en geen regel GEEN-VARIANT; ..." voor ids die nog komen) en het ontbrekende `VARIANTRONDE-DICHT`. Het id waarvoor de regel net kwam hoort niet meer in die lijst. Staat er nog geen enkele variant, dan ziet de toets de rondefouten niet (zonder eigen regel stopt `controleer-run` bij "logboek: het logboek aan de top heeft geen regel VOOR-RUN voor <id>v" vóór de rondecontrole, en `<id>v` mag dan elke id van de vorm H1v tot en met H8v zijn): toets dan alleen dat er geen melding is die met "logboek aan de top:" begint, en controleer de rondes met de hand: elke hypothese met een uitslagbestand met uitkomst verworpen heeft precies één van een regel `VOOR-RUN` voor haar variant en `GEEN-VARIANT`; een hypothese met uitkomst kandidaat, bewezen of gemeten heeft geen van beide; een id met `ZONDER-UITSLAG` zonder uitslagbestand heeft geen variant (en volgens deze handleiding `GEEN-VARIANT`, behalve H6); voor H6 nooit `GEEN-VARIANT` (zie "De variantronde en de finalisten") |
+| `VARIANTRONDE-DICHT` | voor ELKE variant: `git checkout --detach <eigen commit van de variant>`, dan `controleer-run <baan> <id>v`; daarna `git checkout <looptak>` | "Controles vooraf van <id>v: ja" voor elke variant. Dit toont ook dat de ouder een uitslagbestand heeft (de variantcontrole weigert anders) |
 
 Draai `controleer-run` altijd met de Node-optie: zonder voegt het een melding over codegeneratie uit tekst toe
 aan elke uitkomst, en dan zijn de verwachte uitkomsten hierboven niet meer te herkennen.
@@ -563,6 +582,9 @@ npx tsx scripts/loop/loop.ts controleer                               # 502 van 
 node --disallow-code-generation-from-strings --import tsx scripts/loop/loop.ts reproduceer scripts/loop/uitslag/H2.json
 ```
 
+Voor een proefuitslag (P-id) is het uitslagbestand `scripts/loop/uitslag-proef/P1.json` en eindigt het
+laatste commando op `reproduceer scripts/loop/uitslag-proef/P1.json --bevroren <proefbevriezing>` (zie "Proefrun").
+
 Wijzig in die worktree niets (een niet-schone werkmap weigert), en commit er niets anders dan de
 `cherry-pick`. De `git worktree remove` daarna is veilig: de cherry-pick-commit is alleen een kopie van
 een commit die al op de top staat.
@@ -586,7 +608,17 @@ marktdata draaien buiten een run).
 **Proefrun.** `run <baan> P<n> --bevroren <proefbevriezing> --proef-uitdager nu|opslag [--uit <map>]`
 draait Nu of de kampioen plus 0,0001 per dag als uitdager, alleen tegen een proefbevriezing, met een id
 P1, P2, ... (Pn heeft `K` = 40 + n in het logboek), en schrijft naar `uitslag-proef/` (nooit naar
-`uitslag/`). Hetzelfde protocol: een regel `BEVROREN` met de SHA-256, commit en tak van de
+`uitslag/`). Een P-id werkt alleen met die vlaggen, ook bij `controleer-run`: `controleer-run <baan> P1
+--bevroren <proefbevriezing> --proef-uitdager nu|opslag [--uit <map>]` (de map is standaard
+`app/scripts/loop/uitslag-proef/`). Zonder `--proef-uitdager` telt het als een echte run: met alleen een
+P-id komt "Ongeldig id P1: een echte run is H1 tot en met H8 of H1v tot en met H8v", en met `--bevroren` of
+`--uit` maar zonder `--proef-uitdager` komt "Een echte run gebruikt app/scripts/loop/bevroren.json en
+uitslag/; --bevroren en --uit horen bij een proefrun". Met `--proef-uitdager` maar zonder `--bevroren` leest
+het commando de echte `bevroren.json` en weigert met "een proefuitdager draait alleen tegen een
+proefbevriezing". `reproduceer` kent geen `--proef-uitdager`: voor een proefuitslag (pad
+`scripts/loop/uitslag-proef/P1.json`, ook die moet gecommit zijn en gelijk aan HEAD of de top) is alleen
+`--bevroren <proefbevriezing>` nodig; zonder die vlag weigert het met onder meer "id P1: een echte
+reproductie is H1 tot en met H8v (een proefuitslag vraagt --bevroren)". Hetzelfde protocol: een regel `BEVROREN` met de SHA-256, commit en tak van de
 proefbevriezing, een regel `VOOR-RUN` voor het proef-id, de eigen commit, de top en de Node-optie; de
 rondes van paragraaf 9 gelden niet voor een proef. Een echte run telt alleen H-ids en een proef alleen
 P-ids. Het bewijs (in een tijdelijke kloon buiten de repo): `/home/thom/dev/Kader-loop-bewijs/fix3/proefrun.sh`
@@ -635,10 +667,14 @@ en de keuze na de variantronde komen in de code niet voor.
    van beide; H6 krijgt nooit `GEEN-VARIANT`.
 2. **Een id met `ZONDER-UITSLAG` is verworpen en krijgt GEEN variant** (contract paragraaf 9 punt 1): leg
    er nooit een variant voor vast. De code dwingt dat af: `rondeFouten` weigert elke variant zolang er een
-   regel `VOOR-RUN` voor `<id>v` staat bij een id met `ZONDER-UITSLAG` en zonder uitslagbestand. Een regel
-   `GEEN-VARIANT` is voor zo'n id niet nodig (de regel `ZONDER-UITSLAG` zegt het al); staat hij er voor
-   H1 tot en met H5, H7 of H8 toch, dan is dat geen fout. Voor H6 blijft `GEEN-VARIANT` een fout, en
-   `ZONDER-UITSLAG id=H6` laat de variantronde niet vastlopen (zie de opmerking bij de tabel met fouten).
+   regel `VOOR-RUN` voor `<id>v` staat bij een id met `ZONDER-UITSLAG` en zonder uitslagbestand. De code
+   eist `GEEN-VARIANT` voor zo'n id niet (staat hij er toch, dan is dat geen fout), maar contract
+   paragraaf 9 punt 3 vraagt voor elke verworpen hypothese een variant of "geen variant voor Hx", en een run
+   zonder uitslagbestand is volgens punt 1 verworpen. Schrijf daarom voor een id met `ZONDER-UITSLAG` zonder
+   uitslagbestand uit H1 tot en met H5, H7 en H8 WEL een regel `GEEN-VARIANT` (het kan geen kwaad en dekt
+   het contract letterlijk). Voor H6 nooit: `GEEN-VARIANT id=H6` is een fout in `controleerLogboek` die niet
+   te herstellen is, en `ZONDER-UITSLAG id=H6` laat de variantronde niet vastlopen (zie de opmerking bij de
+   tabel met fouten).
 3. Elke regel is een eigen commit onderaan het logboek, getoetst in een kloon, met een kop als
    `### H3v (baan uitstap), commit vóór de run` of `### Variantronde, geen variant voor H1`. De variant
    wordt pas gemaakt als alle acht een definitieve uitslag hebben (de code toetst dat op de eigen commit van
