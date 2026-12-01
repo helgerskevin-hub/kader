@@ -211,3 +211,29 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal licht positief of nul, zonder getallenbereik; het hoofdgetal is -1.4306e-4 per dag. Binnen de verwachte richting: nee (negatief).
 - Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
+
+### H4 (baan selectie), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: a29ca02d0bbb4a10223e56815801b4bb24174b3a; commit op de top (cherry-pick -x): e44d1a003aac7cc183cd28ca5b323c666c3d3cab.
+- Dagreeks van de uitdager op de hoofdset: sha256 e429b3eddb8ded57ebbe5ec22ba3785cbe00627cab58d6cb2ca8fd945b636a53.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H4.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal -1.0650e-3 per dag; over 1 jan 2020 t/m de einddatum -1.0844e-3
+  a  nee aantal 19839 van 20000, p 0.99195; a-K (K = 44) nee, a-0,05 nee
+  b  nee bear: uitdager -2.3145e-1, kampioen 5.5562e-2; bull: uitdager 1.5769e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager -9.8219e-2, kampioen 5.4110e-1
+  d  nee d(1) zonder 2022: -1.3456e-3; d(2) zonder BNB, FIL, TRX: -1.4872e-3
+  e  ja  terugval uitdager -58.9%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -1.0650e-3, midden -1.0650e-3; band=0.28: -1.0650e-3 (bit voor bit gelijk aan het midden); band=0.56: -1.0650e-3 (bit voor bit gelijk aan het midden)
+  g  ja  110 trades
+  h  nee hoofdgetal op de holdout -3.1151e-5
+  i  ja  hoofdgetal op de holdout met delisting op -90% 2.9314e-5
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen -0,02% en +0,03% per dag; het hoofdgetal is -1.0650e-3 per dag. Binnen het verwachte bereik: nee (lager).
+- Aantekening: beide buren van de band (0.28 en 0.56) zijn bit voor bit gelijk aan het midden; het harnas meldt dat zelf in regel f. Een band van 28%, 40% of 56% gaf in deze periode dus overal dezelfde beslissing.
+- Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
