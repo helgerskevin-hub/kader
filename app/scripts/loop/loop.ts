@@ -1376,8 +1376,9 @@ export function logboekVoorRun(lb: Logboek, id: string, baan: string): { K: numb
 //   - H1 tot en met H8: alle acht regels VOOR-RUN staan er (volgorde en K controleert controleerLogboek).
 //   - Een variant: elk van de acht heeft een uitslagbestand of ZONDER-UITSLAG; minder dan twee
 //     mogelijke finalisten (kandidaat of bewezen, zonder H6 en H5: H5 is een kandidaat zonder
-//     kluistoets); elke verworpen hypothese heeft precies één van VOOR-RUN voor haar variant of
-//     GEEN-VARIANT, een andere geen van beide; VARIANTRONDE-DICHT staat er; en op de eigen commit van
+//     kluistoets); elke verworpen hypothese met uitslagbestand heeft precies één van VOOR-RUN voor haar
+//     variant of GEEN-VARIANT, een id met ZONDER-UITSLAG zonder uitslagbestand geen variant (GEEN-VARIANT
+//     mag, hoeft niet), een andere geen van beide; VARIANTRONDE-DICHT staat er; en op de eigen commit van
 //     de variant hadden alle acht al een definitieve uitslag.
 //   - Een id met een regel ZONDER-UITSLAG draait niet meer.
 export interface RondeStand { uitkomst(id: string): string | undefined; opEigen(id: string): boolean }
@@ -1399,7 +1400,8 @@ export function rondeFouten(lb: Logboek, id: string, stand: RondeStand): string[
   const geen = new Set(lb.geenVariant.map(g => g.id));
   for (const h of ACHT) {
     const u = uit.get(h);
-    const verworpen = u === 'verworpen' || (u === undefined && zonder.has(h));
+    const verworpen = u === 'verworpen';
+    if (u === undefined && zonder.has(h) && voor.has(`${h}v`)) f.push(`${h} heeft een regel ZONDER-UITSLAG en geen uitslagbestand: deze run is verworpen en krijgt geen variant, dus geen regel VOOR-RUN voor ${h}v (paragraaf 9 punt 1)`);
     const n = (voor.has(`${h}v`) ? 1 : 0) + (geen.has(h) ? 1 : 0);
     if (verworpen && n !== 1) f.push(`${h} is verworpen en heeft ${n === 0 ? `geen regel VOOR-RUN voor ${h}v en geen regel GEEN-VARIANT` : 'zowel een variant als GEEN-VARIANT'}; de variantronde legt voor elke verworpen hypothese precies één van beide vast (paragraaf 9 punt 3)`);
     if (!verworpen && n > 0 && u !== undefined) f.push(`${h} heeft uitkomst ${u} en krijgt geen variant en geen regel GEEN-VARIANT (paragraaf 9 punt 3)`);
@@ -3250,8 +3252,23 @@ function beoordeelToetsen(): Controle[] {
     ['GEEN-VARIANT voor een kandidaat (H8)', rondeGoed.replace('VARIANTRONDE-DICHT', 'GEEN-VARIANT id=H8\nVARIANTRONDE-DICHT'), 'H2v', stand(verw('H8')), 'H8 heeft uitkomst kandidaat'],
     ['een variant zonder VARIANTRONDE-DICHT', rondeGoed.replace('VARIANTRONDE-DICHT', ''), 'H2v', stand(verw('H8')), 'VARIANTRONDE-DICHT'],
     ['een variant die vastgelegd werd voordat alle acht een uitslag hadden', rondeGoed, 'H2v', stand(verw('H8'), id => id !== 'H7'), 'had H7 nog geen'],
+    ['een variant voor een id met ZONDER-UITSLAG (H3v na ZONDER-UITSLAG id=H3)', rondeGoed.replace('GEEN-VARIANT id=H1', 'ZONDER-UITSLAG id=H3\nGEEN-VARIANT id=H1').replace('GEEN-VARIANT id=H3', vr('H3v', 50, 'uitstap')), 'H2v', stand({ ...verw('H8'), H3: undefined as unknown as string }, id => id !== 'H3'), 'H3 heeft een regel ZONDER-UITSLAG en geen uitslagbestand'],
+    ['een verworpen hypothese met uitslagbestand zonder variant en zonder GEEN-VARIANT (H7)', rondeGoed.replace('GEEN-VARIANT id=H7\n', ''), 'H2v', stand(verw('H8')), 'H7 is verworpen en heeft geen regel'],
   ];
   for (const [naam, tekst, id, s, deel] of rondeWeiger) t(`rondes weigeren: ${naam}`, () => { const f = rondeFouten(leesLogboek(tekst), id, s); return [f.some(x => x.includes(deel)), f]; });
+  // Een id met ZONDER-UITSLAG en zonder uitslagbestand krijgt geen variant; GEEN-VARIANT is dan niet nodig
+  // (en voor H6 niet toegestaan), zodat de variantronde van de andere hypotheses niet vastloopt.
+  const zonderVoor = (id: string, tekst = rondeGoed) => tekst.replace('GEEN-VARIANT id=H1', `ZONDER-UITSLAG id=${id}\nGEEN-VARIANT id=H1`);
+  const zonderToets: [string, string, string][] = [
+    ['ZONDER-UITSLAG id=H6, de andere zeven met een uitslagbestand: de variantrun van H2v gaat door', zonderVoor('H6'), 'H6'],
+    ['ZONDER-UITSLAG id=H3 zonder GEEN-VARIANT id=H3: geen fout voor de variant H2v', zonderVoor('H3', rondeGoed.replace('GEEN-VARIANT id=H3\n', '')), 'H3'],
+    ['ZONDER-UITSLAG id=H3 met GEEN-VARIANT id=H3: geen fout', zonderVoor('H3'), 'H3'],
+  ];
+  for (const [naam, tekst, z] of zonderToets) t(`rondes: ${naam}`, () => {
+    const lb = leesLogboek(tekst), l = controleerLogboek(lb, true);
+    const f = rondeFouten(lb, 'H2v', stand({ ...verw('H8'), [z]: undefined as unknown as string }, id => id !== z));
+    return [lb.zonder.length === 1 && l.length === 0 && f.length === 0, { l, f }];
+  });
   t('rondes: H5 en H6 tellen niet als mogelijke finalist (H5 kandidaat en H8 kandidaat geeft één finalist)', () => {
     const tekst = rondeGoed.replace('GEEN-VARIANT id=H5\n', '');
     const f = rondeFouten(leesLogboek(tekst), 'H2v', stand(verw('H5', 'H8')));

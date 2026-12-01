@@ -258,12 +258,13 @@ elke soort fout betekent (nagegaan in `controleerLogboek`, `rondeFouten` en `con
 | `VARIANTRONDE-DICHT` te vroeg (een variant of `GEEN-VARIANT` die er nog niet is, of een variant die er daarna alsnog komt) | wat nog ontbreekt kan niet meer worden toegevoegd (een variant of `GEEN-VARIANT` na de regel is een fout voor elke run), en `rondeFouten` mist dan een van de twee | nee |
 | een invoeging in het midden, of een gewijzigde of verwijderde regel | het logboek in een eerdere commit is geen prefix meer van de top | nee, voor elke latere run en elke reproductie |
 | een verkeerde `baanhash` in `VOOR-RUN` of `CODEFIX` | alleen dat id draait niet (de hash van het baanbestand op schijf wijkt af) | ja, alleen dat id: een nieuwe regel `CODEFIX` met dezelfde `K` en baan en de juiste hash; die commit is dan de eigen commit van het id (zie "Een codefix"). Het contract kent een codefix alleen na een mislukte poging (paragraaf 6): zeg in de kop dat het een herstel van een baanhash is en meld het aan Thom |
-| `ZONDER-UITSLAG` voor het verkeerde id (een geldig id met een eerdere `VOOR-RUN`) | dat id draait nooit meer (`rondeFouten`) en telt in de variantronde als verworpen zonder uitslagbestand; het script geeft hier GEEN fout, dus de toets in de kloon ziet het NIET | nee: de integrator controleert het id met de hand vóór de commit |
+| `ZONDER-UITSLAG` voor het verkeerde id (een geldig id met een eerdere `VOOR-RUN`) | dat id draait nooit meer (`rondeFouten`) en telt in de variantronde als verworpen zonder uitslagbestand, zonder variant; het script geeft hier GEEN fout, dus de toets in de kloon ziet het NIET | nee: de integrator controleert het id met de hand vóór de commit |
 
-Een bijzonder geval: `ZONDER-UITSLAG` voor H6. `rondeFouten` telt H6 dan als verworpen en eist voor H6 een
-regel `VOOR-RUN` voor H6v of een `GEEN-VARIANT` voor H6; de eerste kan niet draaien (de variantcontrole
-weigert H6 als ouder) en de tweede weigert `controleerLogboek`. Schrijf `ZONDER-UITSLAG id=H6` dus nooit
-zonder dit eerst aan Thom voor te leggen.
+Een bijzonder geval: `ZONDER-UITSLAG` voor H6. Sinds fix 4 laat dat de variantronde niet meer vastlopen:
+een id met `ZONDER-UITSLAG` en zonder uitslagbestand krijgt geen variant en heeft geen `GEEN-VARIANT`
+nodig, dus `rondeFouten` eist voor H6 niets (een `GEEN-VARIANT` voor H6 blijft een fout in
+`controleerLogboek`, een `VOOR-RUN` voor H6v een fout in `rondeFouten`). De varianten van de andere
+hypotheses kunnen dan gewoon draaien.
 
 ### Een logboekcommit maken en toetsen
 
@@ -347,9 +348,10 @@ En voor een run (de rondes van paragraaf 9, aan de top):
 - **H1 tot en met H8**: alle acht regels `VOOR-RUN` staan er; het id heeft geen `ZONDER-UITSLAG`.
 - **Een variant**: elk van de acht heeft aan de top een uitslagbestand `uitslag/<Hn>.json` of een regel
   `ZONDER-UITSLAG`; er zijn minder dan twee mogelijke finalisten (uitkomst kandidaat of bewezen, H6 en H5
-  niet meegeteld); elke verworpen hypothese (uitkomst verworpen, of `ZONDER-UITSLAG` zonder uitslagbestand)
-  heeft precies één van een regel `VOOR-RUN` voor haar variant of `GEEN-VARIANT`, een hypothese met een
-  andere uitkomst geen van beide; `VARIANTRONDE-DICHT` staat er; en in de eigen commit van de variant
+  niet meegeteld); elke verworpen hypothese met uitslagbestand (uitkomst verworpen) heeft precies één van
+  een regel `VOOR-RUN` voor haar variant of `GEEN-VARIANT`; een id met `ZONDER-UITSLAG` zonder
+  uitslagbestand heeft geen variant (`GEEN-VARIANT` mag, behalve voor H6, maar hoeft niet); een hypothese
+  met een andere uitkomst geen van beide; `VARIANTRONDE-DICHT` staat er; en in de eigen commit van de variant
   hadden alle acht al een uitslagbestand (of een eerdere `ZONDER-UITSLAG`). De code telt alleen H5 en H6 niet
   mee bij de stop na ronde 1 (zie "De variantronde en de finalisten" voor de keuze van de finalisten).
 
@@ -631,12 +633,12 @@ en de keuze na de variantronde komen in de code niet voor.
    precies één van twee vast: een variant (`VOOR-RUN` voor `<id>v`, `K` vanaf 49 in de volgorde H1v tot en met
    H8v zonder gat) of `GEEN-VARIANT id=<id>`. Een hypothese met uitkomst kandidaat of bewezen krijgt geen
    van beide; H6 krijgt nooit `GEEN-VARIANT`.
-2. **Een id met `ZONDER-UITSLAG` is verworpen en krijgt GEEN variant** (contract paragraaf 9 punt 1): schrijf
-   voor elk zo'n id `GEEN-VARIANT` en leg nooit een variant vast. De code dwingt dat niet af
-   (`rondeFouten` telt zo'n id als verworpen en laat zowel een variant als `GEEN-VARIANT` toe). De toets in de
-   kloon vangt een vergissing wel: `controleer-run` voor die variant weigert, omdat de variantcontrole
-   geen uitslagbestand van de ouder vindt. (Voor H6 met `ZONDER-UITSLAG`: zie de opmerking bij de tabel
-   met fouten.)
+2. **Een id met `ZONDER-UITSLAG` is verworpen en krijgt GEEN variant** (contract paragraaf 9 punt 1): leg
+   er nooit een variant voor vast. De code dwingt dat af: `rondeFouten` weigert elke variant zolang er een
+   regel `VOOR-RUN` voor `<id>v` staat bij een id met `ZONDER-UITSLAG` en zonder uitslagbestand. Een regel
+   `GEEN-VARIANT` is voor zo'n id niet nodig (de regel `ZONDER-UITSLAG` zegt het al); staat hij er voor
+   H1 tot en met H5, H7 of H8 toch, dan is dat geen fout. Voor H6 blijft `GEEN-VARIANT` een fout, en
+   `ZONDER-UITSLAG id=H6` laat de variantronde niet vastlopen (zie de opmerking bij de tabel met fouten).
 3. Elke regel is een eigen commit onderaan het logboek, getoetst in een kloon, met een kop als
    `### H3v (baan uitstap), commit vóór de run` of `### Variantronde, geen variant voor H1`. De variant
    wordt pas gemaakt als alle acht een definitieve uitslag hebben (de code toetst dat op de eigen commit van
