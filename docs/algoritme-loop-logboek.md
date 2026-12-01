@@ -339,3 +339,13 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal licht negatief of nul, zonder getallenbereik; het hoofdgetal is -8.8631e-5 per dag. Binnen de verwachte richting: ja (negatief).
 - Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
+
+### Ronde 1, verloop, verificatie en stand na de runs
+
+- Verloop: alle acht runs slaagden in poging 1 van 3, met exitcode 0.
+- De groep runs H2, H4, H6 en H8 (na elkaar gedraaid, tegelijk met de groep H1, H3, H5 en H7) stopte één keer vóór `controleer-run` van H2 omdat een samengestelde commandoregel werd geweigerd; er is toen niets uitgevoerd en geen poging verbruikt.
+- Bij H1 brak `npm ci` één keer af (SIGTERM) vóór de run en slaagde bij herhaling.
+- De uitvoer van `controleer-run` voor H2 staat niet in een bewijsbestand; de run zelf herhaalt die controles en toont ze in het pogingbestand.
+- De commitberichten van de uitslagcommits van de twee groepen runs verschillen in vorm.
+- Verificatie: een aparte verifier draaide op 1 dec 2026 `reproduceer` voor alle acht uitslagbestanden: acht keer "Reproductie van <id>: ja" (H1 tot en met H8), elke keer 2572 van 2572 dagen bit voor bit gelijk (uitvoer in Kader-loop-bewijs/ronde1-run/reproductie/).
+- Stand na ronde 1: geen run met uitkomst kandidaat of bewezen (H1, H2, H3, H4, H5, H7 en H8 verworpen, H6 gemeten), dus minder dan twee mogelijke finalisten. Volgens contract paragraaf 9 punt 3 volgt de variantronde; die wordt apart besloten en vastgelegd.
