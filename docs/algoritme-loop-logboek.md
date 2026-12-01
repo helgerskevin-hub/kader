@@ -186,3 +186,28 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen +0,01% en +0,05% per dag; het hoofdgetal is 7.1291e-5 per dag. Binnen het verwachte bereik: nee (lager).
 - Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
+
+### H3 (baan uitstap), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: ab7b591d946c32b347f55eb852ced7ccf4ae5e10; commit op de top (cherry-pick -x): a506d30d2175df51ed485248a77f9f407f4a117b.
+- Dagreeks van de uitdager op de hoofdset: sha256 55dc933391af2a0d367856b0cdfe0e760b24b623f4374da89132bd5e85da872d.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H3.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal -1.4306e-4 per dag; over 1 jan 2020 t/m de einddatum -1.4566e-4
+  a  nee aantal 14572 van 20000, p 0.7286; a-K (K = 43) nee, a-0,05 nee
+  b  nee bear: uitdager -1.3865e-1, kampioen 5.5562e-2; bull: uitdager 3.8543e+0, kampioen 4.0279e+0
+  c  ja  som van g vanaf 2023: uitdager 8.9328e-1, kampioen 5.4110e-1
+  d  nee d(1) zonder 2023: -2.5815e-4; d(2) zonder DOGE, JST, XLM: -5.7779e-4
+  e  nee terugval uitdager -77.7%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -7.3012e-4, midden -1.4306e-4; dagen=[14,35,70]: -3.2597e-4; dagen=[28,70,140]: -7.3012e-4
+  g  nee 86 trades
+  h  nee hoofdgetal op de holdout -2.7482e-4
+  i  nee hoofdgetal op de holdout met delisting op -90% -2.6728e-4
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal licht positief of nul, zonder getallenbereik; het hoofdgetal is -1.4306e-4 per dag. Binnen de verwachte richting: nee (negatief).
+- Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
