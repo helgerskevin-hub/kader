@@ -97,3 +97,16 @@ VOOR-RUN id=H4 K=44 baan=selectie baanhash=d1a62ab32dc31d7c82fbbd18b1b766f4a946b
 - K: 45
 
 VOOR-RUN id=H5 K=45 baan=selectie baanhash=93de161cc1bfb51e6226c2c0c93713e7b61ce33d
+
+### H6 (baan selectie), commit vóór de run
+
+- Id: H6, controle "is rustig gewoon groot?" (contract paragraaf 7).
+- Hypothese in één zin: controle: het mandje kiest de 5 coins met de hoogste mediane dagomzet over de laatste 90 dagen in plaats van de 5 rustigste.
+- Mechanisme: de rustigste coins zijn vooral BTC, BNB, TRX, ETH, XLM en XRP: de grootste. Als de 5 coins met de hoogste omzet het net zo goed doen, is "rustig" niet wat werkt maar "groot".
+- Verwachting (richting en grootte): het hoofdgetal negatief, ruwweg -0,02% tot -0,10% per dag. Het mandje wint dan van "groot", en rustig voegt iets toe.
+- Controlevraag, vooraf vastgelegd: "ja, rustig is gewoon groot" als het hoofdgetal van H6 groter dan of gelijk aan nul is, anders "nee". H6 kan alleen de uitkomst "gemeten" krijgen.
+- Instellingen met buren: coins 5 (buren 4 en 7; het aantal coins waaruit gekozen wordt, de 5 plekken blijven); dagen 90 (buren 63 en 126).
+- Lezing: een coin die door eis d(2) is uitgesloten houdt zijn plaats in de omzetranglijst. Bij H6 blijven die plekken daardoor in cash en valt het getal van d(2) per constructie laag uit; dat verandert het oordeel "gemeten" niet.
+- K: 46
+
+VOOR-RUN id=H6 K=46 baan=selectie baanhash=c02ba6ca662bf14aad8d422c29b6873b126d4ded

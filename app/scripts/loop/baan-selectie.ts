@@ -180,6 +180,40 @@ function h5Besluit(bl: Blik, coins: number, dagen: number): DagBesluit {
   return { kandidaten: tellen.filter(b => vloer.has(b.sym)) };
 }
 
+// --- H6. Controle "is rustig gewoon groot?" -----------------------------------------------------
+//
+// Regel (contract paragraaf 7, H6): de 5 coins met de hoogste mediane dagomzet over de laatste 90 dagen
+// (zelfde omzetdefinitie als H5), met dezelfde poort, instap, stop en uitstap als de kampioen. Dit is
+// een controlevraag, geen kandidaat voor de app, maar telt mee in K. Het antwoord op de controlevraag
+// staat vooraf vast: "ja, rustig is gewoon groot" als het hoofdgetal van H6 groter dan of gelijk aan nul
+// is, anders "nee" (dat rekent beoordeel.ts uit het veld `controle`).
+//
+// Contract lezing 9: "5 coins (buren 4 en 7)" is het aantal coins waaruit gekozen wordt; het aantal
+// plekken blijft 5 (de kampioen), en de plekken worden gevuld op omzet, hoogste eerst.
+
+// Eigen kopie van de omzetdefinitie (H6 deelt geen hulpfunctie met H5): slot x volume, mediaan over de
+// laatste `dagen` candles van het stuk t/m de signaaldag via bl.omzetMediaan, null (telt niet mee) bij
+// minder dan 90 candles.
+function h6Omzetten(bl: Blik, bars: readonly BarBlik[], dagen: number): Map<string, number> {
+  const omzet = new Map<string, number>();
+  for (const b of bars) {
+    const m = bl.omzetMediaan(b.sym, dagen);
+    if (m !== null) omzet.set(b.sym, m);
+  }
+  return omzet;
+}
+
+function h6Besluit(bl: Blik, coins: number, dagen: number): DagBesluit {
+  // LEZING: zoals bij H5 kiest H6 uit de coins met een bar op de signaaldag (bl.bars()), ook een coin
+  // die door eis d(2) is uitgesloten (die wordt alleen niet gekocht). Op omzet, hoogste eerst; bij
+  // gelijke omzet het symbool dat eerst komt op tekencode. De eerste `coins` zijn de kandidaten, in die
+  // volgorde; de simulator vult er, met de poort van die dag, hoogstens 5 plekken mee.
+  const bars = bl.bars();
+  const omzet = h6Omzetten(bl, bars, dagen);
+  const opOmzet = bars.filter(b => omzet.has(b.sym)).sort((x, y) => (omzet.get(y.sym) as number) - (omzet.get(x.sym) as number) || (x.sym < y.sym ? -1 : x.sym > y.sym ? 1 : 0));
+  return { kandidaten: opOmzet.slice(0, coins) };
+}
+
 export const HYPOTHESES: readonly Hypothese[] = [
   {
     id: 'H1',
@@ -207,5 +241,17 @@ export const HYPOTHESES: readonly Hypothese[] = [
     ],
     regel: w => ({ dag: () => bl => h5Besluit(bl, w.coins as number, w.dagen as number) }),
     K: 45,
+  },
+  {
+    id: 'H6',
+    baan: 'selectie',
+    zin: 'Controle: het mandje kiest de 5 coins met de hoogste mediane dagomzet over de laatste 90 dagen in plaats van de 5 rustigste.',
+    instellingen: [
+      { naam: 'coins', soort: 'aantal', midden: 5, buren: [4, 7] },
+      { naam: 'dagen', soort: 'aantal', midden: 90, buren: [63, 126] },
+    ],
+    regel: w => ({ dag: () => bl => h6Besluit(bl, w.coins as number, w.dagen as number) }),
+    K: 46,
+    controle: { vraag: 'Is rustig gewoon groot? Ja als het hoofdgetal van H6 groter dan of gelijk aan nul is, anders nee (contract paragraaf 7, H6).' },
   },
 ];
