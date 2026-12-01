@@ -288,3 +288,29 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal negatief, ruwweg tussen -0,02% en -0,10% per dag; het hoofdgetal is -6.3763e-4 per dag. Binnen het verwachte bereik: ja.
 - Controlevraag "is rustig gewoon groot?": nee. Vooraf vastgelegd: "ja, rustig is gewoon groot" als het hoofdgetal van H6 groter dan of gelijk aan nul is, anders "nee"; het hoofdgetal is -6.3763e-4.
 - Besluit: gemeten. H6 is een controle: nooit kandidaat, bewezen of finalist, en geen variant (contract paragraaf 5 en 9).
+
+### H7 (baan selectie), commit na de run
+
+- Uitkomst: verworpen.
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: eb44e856a221ebb4b9022abbe85f4f0b9b5ffe63; commit op de top (cherry-pick -x): 36d98c4fde02721966f943d6bfa97eab98a57fe8.
+- Dagreeks van de uitdager op de hoofdset: sha256 83b7ae7c1405707ee81abd12894835b51e4e5c9b6e81300c9a027973fa33a7c9.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H7.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal 5.4250e-5 per dag; over 1 jan 2020 t/m de einddatum 5.5239e-5
+  a  nee aantal 2669 van 20000, p 0.13345; a-K (K = 47) nee, a-0,05 nee
+  b  ja  bear: uitdager 8.8998e-2, kampioen 5.5562e-2; bull: uitdager 4.1340e+0, kampioen 4.0279e+0
+  c  nee som van g vanaf 2023: uitdager 5.1998e-1, kampioen 5.4110e-1
+  d  ja  d(1) zonder 2021: 1.2347e-5; d(2) zonder DOGE, XLM, JST: 1.0679e-5
+  e  ja  terugval uitdager -69.9%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  ja  laagste buur 5.0120e-5, midden 5.4250e-5; bovengrens=0.25: 5.0120e-5; bovengrens=0.49: 5.3871e-5
+  g  ja  207 trades
+  h  ja  hoofdgetal op de holdout 3.2406e-5
+  i  ja  hoofdgetal op de holdout met delisting op -90% 5.0891e-5
+  uitkomst: verworpen
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen -0,02% en +0,03% per dag; het hoofdgetal is 5.4250e-5 per dag. Binnen het verwachte bereik: ja.
+- Aantekening: verduidelijking van de lezing in het blok vóór de run. S loopt over de 5 rustigste coins van de signaaldag die eis d(2) niet uitsluit (contract lezing 10); zijn het er minder dan 5, dan over de coins die er zijn. De code deed dit al; alleen de zin was onvolledig.
+- Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
