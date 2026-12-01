@@ -59,3 +59,15 @@ VOOR-RUN id=H1 K=41 baan=selectie baanhash=46b669c749ed0c2da9e6d4b4f98956411d4e6
 - K: 42
 
 VOOR-RUN id=H2 K=42 baan=poort baanhash=5b692c59e158d708bf002f96800ab5b19061aa8b
+
+### H3 (baan uitstap), commit vóór de run
+
+- Id: H3, uitstap op drie termijnen (contract paragraaf 7).
+- Hypothese in één zin: een positie in drie gelijke delen, elk met een eigen meelopende stop op het laagste punt van 20, 50 en 100 dagen, verslaat de kampioen met één stop op het laagste van 20 dagen.
+- Mechanisme: een enkele meelopende stop op het laagste van 20 dagen is een gok op één termijn. Drie termijnen spreiden dat.
+- Verwachting (richting en grootte): minder snel eruit geschud (20 dagen) en bij een keerpunt minder terug dan alleen 100 dagen. Het hoofdgetal licht positief of nul; de terugval ruwweg gelijk of 0 tot 5 procentpunt dieper dan die van de kampioen, en een beter 2022.
+- Instellingen met buren: dagen 20/50/100, samen verschoven (buren 14/35/70 en 28/70/140).
+- Lezing: de 20, 50 en 100 dagen en de houdtijd van 365 dagen tellen in candles van het stuk, zoals low20 en de houdtijd van de kampioen.
+- K: 43
+
+VOOR-RUN id=H3 K=43 baan=uitstap baanhash=4c846a553d55d0fdc258cfaa7c1eb9eed5603eb1
