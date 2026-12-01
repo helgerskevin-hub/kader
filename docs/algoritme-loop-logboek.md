@@ -349,3 +349,12 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 - De commitberichten van de uitslagcommits van de twee groepen runs verschillen in vorm.
 - Verificatie: een aparte verifier draaide op 1 dec 2026 `reproduceer` voor alle acht uitslagbestanden: acht keer "Reproductie van <id>: ja" (H1 tot en met H8), elke keer 2572 van 2572 dagen bit voor bit gelijk (uitvoer in Kader-loop-bewijs/ronde1-run/reproductie/).
 - Stand na ronde 1: geen run met uitkomst kandidaat of bewezen (H1, H2, H3, H4, H5, H7 en H8 verworpen, H6 gemeten), dus minder dan twee mogelijke finalisten. Volgens contract paragraaf 9 punt 3 volgt de variantronde; die wordt apart besloten en vastgelegd.
+
+### Variantronde, geen variant voor H1
+
+- Id: H1 (baan selectie), BTC-kern plus mandje; uitkomst verworpen, K 41.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H1 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: het hoofdgetal is negatief bij alle drie de gemeten waarden van het BTC-deel (0,42: -2.7871e-4; 0,60: -4.4842e-4; 0,84: -7.8787e-4) en de hypothese faalt op zeven eisen (a, b, c, d, f, h en i).
+- Bron van de getallen: app/scripts/loop/uitslag/H1.poging-1.uitvoer.txt (het hoofdgetal en eis f) en H1.json (het midden 0,60).
+
+GEEN-VARIANT id=H1
