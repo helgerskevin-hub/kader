@@ -38,10 +38,16 @@ export function verwachteBuren(i: Instelling): [Waarde, Waarde] {
 // een weigering terug; leeg is goed. Een buur die niet exact 0,7x of 1,4x afgerond is, of die na
 // afronding samenvalt met het midden, is een weigering (bij een variant: voorwaarde 1 is nee; bij een
 // hypothese uit paragraaf 7 komt het niet voor, en ook daar weigert het script).
+// Een percentage heeft één schrijfwijze: een fractie in het halfopen interval (0, 1] (0,35 = 35%).
+const getallenVan = (w: Waarde): readonly number[] => (typeof w === 'number' ? [w] : w);
 export function burenFouten(h: Hypothese): string[] {
   const uit: string[] = [];
   for (const i of h.instellingen) {
     if (!(i.soort in EENHEID)) { uit.push(`instelling ${i.naam}: soort ${String(i.soort)} is geen aantal, procent of factor`); continue; }
+    if (i.soort === 'procent') {
+      const buiten = [i.midden, ...i.buren].flatMap(getallenVan).filter(x => !(x > 0 && x <= 1));
+      if (buiten.length) { uit.push(`instelling ${i.naam} (procent): ${buiten.join(', ')} ligt niet in (0, 1]; een percentage staat als fractie (0,35 = 35%)`); continue; }
+    }
     const [a, b] = verwachteBuren(i);
     if (!gelijkeWaarde(i.buren[0], a) || !gelijkeWaarde(i.buren[1], b))
       uit.push(`instelling ${i.naam} (${i.soort}): buren ${JSON.stringify(i.buren)}, eis f rekent ${JSON.stringify([a, b])} (0,7x en 1,4x, afgerond)`);
@@ -49,6 +55,40 @@ export function burenFouten(h: Hypothese): string[] {
     for (const [k, buur] of [a, b].entries())
       if (gelijkeWaarde(buur, m)) uit.push(`instelling ${i.naam}: de ${k === 0 ? 'lage' : 'hoge'} buur ${JSON.stringify(buur)} valt na afronding samen met het midden${h.variant ? ' (voorwaarde 1 van een variant is dan nee)' : ''}`);
   }
+  return uit;
+}
+
+// De instellingen van paragraaf 7 van het contract, per hypothese: naam, soort, midden en de twee
+// buren. Een hypothese H1 tot en met H8 heeft precies deze instellingen (zelfde namen, soort, midden en
+// buren; de volgorde telt niet). Een percentage staat als fractie.
+type Rij = readonly [string, InstellingSoort, Waarde, Waarde, Waarde];
+const PAR7: Readonly<Record<string, readonly Rij[]>> = {
+  H1: [['BTC-deel', 'procent', 0.6, 0.42, 0.84]],
+  H2: [['marge', 'procent', 0.03, 0.02, 0.04], ['gemiddelden', 'aantal', [50, 100, 200], [35, 70, 140], [70, 140, 280]], ['tenMinste', 'aantal', 2, 1, 3]],
+  H3: [['dagen', 'aantal', [20, 50, 100], [14, 35, 70], [28, 70, 140]]],
+  H4: [['band', 'procent', 0.4, 0.28, 0.56]],
+  H5: [['coins', 'aantal', 40, 28, 56], ['dagen', 'aantal', 90, 63, 126]],
+  H6: [['coins', 'aantal', 5, 4, 7], ['dagen', 'aantal', 90, 63, 126]],
+  H7: [['bovengrens', 'procent', 0.35, 0.25, 0.49]],
+  H8: [['rem', 'procent', 0.25, 0.18, 0.35]],
+};
+export const PARAGRAAF7: Readonly<Record<string, readonly Instelling[]>> = Object.fromEntries(Object.entries(PAR7).map(([id, rijen]) =>
+  [id, rijen.map(([naam, soort, midden, b0, b1]) => ({ naam, soort, midden, buren: [b0, b1] as const }))]));
+// De afwijkingen van een hypothese H1 tot en met H8 van de tabel; leeg is goed. Een variant (id op 'v')
+// wordt hier niet getoetst: die controleert controleerVariant tegen haar ouder.
+export function paragraaf7Fouten(h: Hypothese): string[] {
+  const tabel = PARAGRAAF7[h.id];
+  if (!tabel) return h.id.endsWith('v') ? [] : [`${h.id} staat niet in paragraaf 7`];
+  const uit: string[] = [];
+  const eigen = new Map(h.instellingen.map(i => [i.naam, i]));
+  if (h.instellingen.length !== tabel.length) uit.push(`${h.id} heeft ${h.instellingen.length} instelling(en), paragraaf 7 noemt er ${tabel.length} (${tabel.map(i => i.naam).join(', ')})`);
+  for (const t of tabel) {
+    const i = eigen.get(t.naam);
+    if (!i) { uit.push(`${h.id}: instelling ${t.naam} ontbreekt (paragraaf 7)`); continue; }
+    if (i.soort !== t.soort || !gelijkeWaarde(i.midden, t.midden) || !gelijkeWaarde(i.buren, t.buren))
+      uit.push(`${h.id}: instelling ${t.naam} is ${i.soort} ${JSON.stringify(i.midden)} met buren ${JSON.stringify(i.buren)}, paragraaf 7 zegt ${t.soort} ${JSON.stringify(t.midden)} met buren ${JSON.stringify(t.buren)}`);
+  }
+  for (const n of eigen.keys()) if (!tabel.some(t => t.naam === n)) uit.push(`${h.id}: instelling ${n} staat niet in paragraaf 7`);
   return uit;
 }
 
@@ -252,9 +292,11 @@ export interface UitslagBestand {
 // --- variantcontrole (contract paragraaf 6) -----------------------------------------------------
 
 // De getallen in een tekst, met een komma of punt als decimaalteken ("0,97" en "0.97" zijn 0,97;
-// "3%" is 3; "EMA200" is 200).
+// "EMA200" is 200). Een getal met een procentteken erachter is een percentage en staat als fractie,
+// zoals een instelling van soort procent: "3%" is 0,03 en "8%" is 0,08 (deling door 100 geeft hetzelfde
+// getal als de tekst "0.08").
 export function getallenIn(tekst: string): number[] {
-  return (tekst.match(/\d+(?:[.,]\d+)?/g) ?? []).map(s => Number(s.replace(',', '.')));
+  return [...tekst.matchAll(/(\d+(?:[.,]\d+)?)(\s*%)?/g)].map(m => { const x = Number(m[1].replace(',', '.')); return m[2] ? x / 100 : x; });
 }
 // Twee teksten die alleen in hun getallen verschillen ("EMA200" en "EMA150").
 export const alleenGetallenAnders = (a: string, b: string) => a.replace(/\d+(?:[.,]\d+)?/g, '#') === b.replace(/\d+(?:[.,]\d+)?/g, '#');
@@ -343,11 +385,21 @@ export function controleerVariant(h: Hypothese, ouder: Hypothese | undefined, ou
   } else if (w.soort === 'regelonderdeel') {
     if (typeof w.was !== 'string' || typeof w.wordt !== 'string') nee('een regelonderdeel is een tekst (was en wordt)');
     if (alleenGetallenAnders(w.was as string, w.wordt as string)) nee(`"${w.was}" en "${w.wordt}" verschillen alleen in een getal: dat is een vast getal, geen regelonderdeel`);
-    if (nieuw.length) nee(`nieuwe instelling(en) ${nieuw.join(', ')}; een variant voegt geen instelling toe`);
     for (const naam of gemeten.keys()) if (!ongewijzigd(naam)) nee(`instelling ${naam} wijkt af van de ouder; een variant wijzigt precies één onderdeel`);
     if (!regelGetallen) nee(`de regel-alinea van ${v.variantVan} is niet gevonden`);
-    const vreemd = getallenIn(w.wordt as string).filter(x => !regelGetallen!.includes(x));
-    if (vreemd.length) nee(`de gewijzigde voorwaarde bevat ${vreemd.join(', ')}, dat niet in de regel van ${v.variantVan} stond: dat is een vast getal met buren`);
+    // Paragraaf 6: een getal in de gewijzigde voorwaarde dat niet in de regel stond, is een vast getal
+    // met buren en eis f. Dan staat er voor elk zo'n getal een nieuwe instelling met dat getal als
+    // midden (soort en buren, die burenFouten en verwachteBuren nakijken); geen andere nieuwe instelling.
+    const vreemd = [...new Set(getallenIn(w.wordt as string).filter(x => !regelGetallen!.includes(x)))];
+    for (const x of vreemd) {
+      const bij = nieuw.filter(n => eigen.get(n)!.midden === x);
+      if (bij.length !== 1) nee(`de gewijzigde voorwaarde bevat ${x}, dat niet in de regel van ${v.variantVan} stond, ${bij.length ? 'met meer dan één' : 'zonder'} nieuwe instelling met dat midden: een nieuw getal is een vast getal met buren en eis f (paragraaf 6)`);
+      const e = eigen.get(bij[0])!;
+      const [b0, b1] = verwachteBuren(e);
+      if (!gelijkeWaarde(e.buren[0], b0) || !gelijkeWaarde(e.buren[1], b1)) nee(`de buren van ${e.naam} zijn ${JSON.stringify(e.buren)}, eis f rekent ${JSON.stringify([b0, b1])} (0,7x en 1,4x, afgerond)`);
+    }
+    const zonderGetal = nieuw.filter(n => !vreemd.includes(eigen.get(n)!.midden as number));
+    if (zonderGetal.length) nee(`nieuwe instelling(en) ${zonderGetal.join(', ')} zonder nieuw getal in de gewijzigde voorwaarde; een variant voegt geen instelling toe`);
   } else {
     // Een vast getal: het staat als enige nieuwe instelling erbij, met dezelfde naam, midden gelijk
     // aan "wordt" en de buren op 0,7x en 1,4x zoals eis f ze afrondt (die controleert burenFouten).
