@@ -471,3 +471,15 @@ VARIANTRONDE-DICHT
   - niet vooraf genoemd: eis d nee, op d(2): "d(2) zonder DOGE, XLM, BNB: -8.9465e-5" (d(1) zonder 2021: 7.7307e-6).
 - Naast voorwaarde 3 van de variant (genoemde faaleis a): H7 had "aantal 2669 van 20000, p 0.13345", H7v heeft "aantal 3634 van 20000, p 0.1817".
 - Besluit: verworpen. H7v is een variant en krijgt zelf geen variant (contract paragraaf 6).
+
+### Variantronde en loop, verloop, verificatie en eindstand
+
+- Verloop: de run van H7v slaagde in poging 1 van 3, met exitcode 0.
+- Verificatie: een aparte verifier draaide op 1 dec 2026 `reproduceer` voor app/scripts/loop/uitslag/H7v.json: "Reproductie van H7v: ja", 2572 van 2572 dagen bit voor bit gelijk (uitvoer in Kader-loop-bewijs/variant-run/reproductie/rep-H7v.txt).
+- Verduidelijkingen van de tekst van eerdere blokken. Ze veranderen geen besluit:
+  - a. Bij "geen variant voor H5" is bedoeld: een variant met N van 13 of meer is bij uitkomst kandidaat of bewezen een kandidaat zonder kluistoets en kan dan geen finalist zijn (contract paragraaf 9); voor een N onder 13 noemde de analyse waarop de eigenaar besloot geen onderbouwd mechanisme.
+  - b. Bij "geen variant voor H4" is de zin dat er geen wijziging van één onderdeel met een onderbouwd mechanisme is een oordeel uit de analyse waarop de eigenaar besloot, geen meetuitkomst.
+  - c. Bij H7v vóór de run, "Mechanisme": een gewicht evenredig met 1/variantie is alleen de minimum-variantieweging als de coins niet met elkaar samenhangen, en (ATR/koers)^2 is een benadering van de variantie.
+  - d. Bij H7v vóór de run, "Handmatige controle": met "het enige vaste getal is de 5" is bedoeld dat geen instelling door een vast getal is vervangen; in de code staan ook de 1 uit "1/natr" en tellers en beginwaarden.
+- Eindstand van de loop: negen runs (H1 tot en met H8 en H7v), K van 41 tot en met 49. H1, H2, H3, H4, H5, H7, H8 en H7v verworpen; H6 gemeten (controlevraag: nee). Geen run met uitkomst kandidaat of bewezen, dus geen finalist en geen kandidaat zonder kluistoets. De loop is gestopt (contract paragraaf 9 punt 3); de K van het moment van stoppen is 49.
+- Wat volgt: volgens contract paragraaf 10 gaat de kluis precies één keer open, ook bij nul finalisten, met de kampioen, Nu, BTC houden en BTC boven EMA200; de eigenaar (Thom) bevestigde dat op 1 dec 2026. Het eindoordeel volgt contract paragraaf 11; zonder finalist kan alleen rij 2 of rij 3 gelden.
