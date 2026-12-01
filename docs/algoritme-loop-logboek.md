@@ -262,3 +262,29 @@ VOOR-RUN id=H8 K=48 baan=poort baanhash=119da41fd8e0a57ed5bb64c7b3c9045b50791d96
 
 - Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal ruwweg tussen -0,05% en 0% per dag; het hoofdgetal is 3.5632e-5 per dag. Binnen het verwachte bereik: nee (hoger).
 - Besluit: verworpen. Geen kandidaat en geen finalist; wat er met deze hypothese gebeurt in de variantronde (contract paragraaf 9 punt 3) wordt apart vastgelegd.
+
+### H6 (baan selectie), commit na de run
+
+- Uitkomst: gemeten (controlevraag: nee).
+- Poging: 1 van 3 (exitcode 0).
+- Uitslagcommit op de run-worktree: bc503a5d2858b5299b78edd0848780ba8315eebb; commit op de top (cherry-pick -x): 1b19b179572106354500f9664b668e903fe76d75.
+- Dagreeks van de uitdager op de hoofdset: sha256 c4a04367e7480e68137bb212df625a39ba034befc95acb2a74d7e076e3716d27.
+- Eisen a tot en met i en de uitkomst, letterlijk uit app/scripts/loop/uitslag/H6.poging-1.uitvoer.txt:
+
+```
+  hoofdgetal -6.3763e-4 per dag; over 1 jan 2020 t/m de einddatum -6.4925e-4
+  a  nee aantal 18320 van 20000, p 0.916; a-K (K = 46) nee, a-0,05 nee
+  b  nee bear: uitdager -5.7576e-1, kampioen 5.5562e-2; bull: uitdager 3.0199e+0, kampioen 4.0279e+0
+  c  ja  som van g vanaf 2023: uitdager 6.1451e-1, kampioen 5.4110e-1
+  d  nee d(1) zonder 2023: -8.9027e-4; d(2) zonder BNB, ETH, SOL: -1.2550e-3
+  e  nee terugval uitdager -78.4%, kampioen -69.7%, BTC houden -76.6%, grens -74.7%
+  f  nee laagste buur -7.9978e-4, midden -6.3763e-4; coins=4: -6.5899e-4; coins=7: -6.1762e-4; dagen=63: -7.9978e-4; dagen=126: -5.1190e-4
+  g  ja  207 trades
+  h  nee hoofdgetal op de holdout -1.2026e-3
+  i  nee hoofdgetal op de holdout met delisting op -90% -1.1422e-3
+  uitkomst: gemeten (controlevraag: nee)
+```
+
+- Verwachting naast de uitkomst: contract paragraaf 7 verwachtte een hoofdgetal negatief, ruwweg tussen -0,02% en -0,10% per dag; het hoofdgetal is -6.3763e-4 per dag. Binnen het verwachte bereik: ja.
+- Controlevraag "is rustig gewoon groot?": nee. Vooraf vastgelegd: "ja, rustig is gewoon groot" als het hoofdgetal van H6 groter dan of gelijk aan nul is, anders "nee"; het hoofdgetal is -6.3763e-4.
+- Besluit: gemeten. H6 is een controle: nooit kandidaat, bewezen of finalist, en geen variant (contract paragraaf 5 en 9).
