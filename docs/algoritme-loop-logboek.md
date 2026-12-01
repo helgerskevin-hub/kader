@@ -376,3 +376,12 @@ GEEN-VARIANT id=H2
 - Bron van de getallen: app/scripts/loop/uitslag/H3.poging-1.uitvoer.txt (het hoofdgetal en eis f).
 
 GEEN-VARIANT id=H3
+
+### Variantronde, geen variant voor H4
+
+- Id: H4 (baan selectie), selectie per maand met band; uitkomst verworpen, K 44.
+- Besluit van de eigenaar (Thom), 1 dec 2026: de variantronde heeft precies één variant, H7v. H4 krijgt geen variant (contract paragraaf 9 punt 3).
+- Reden: het hoofdgetal is -1.0650e-3; de drie waarden van de band (0,28, 0,40 en 0,56) gaven dezelfde reeks (beide buren bit voor bit gelijk aan het midden); er is geen wijziging van één onderdeel met een onderbouwd mechanisme.
+- Bron van de getallen: app/scripts/loop/uitslag/H4.poging-1.uitvoer.txt (het hoofdgetal en eis f).
+
+GEEN-VARIANT id=H4
