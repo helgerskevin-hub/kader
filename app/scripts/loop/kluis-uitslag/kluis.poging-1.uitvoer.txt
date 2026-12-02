@@ -1,0 +1,253 @@
+=== kluisrun ECHT, poging 1 ===
+Script app/scripts/loop/kluis.ts: blob f9f8f99c0f4c8d365bd2f687afe0aa919c2e8ae4; HEAD 067ffacb285e0cccecb18b773ed7a248c46d129d; top claude/meting-loop-harnas-ddaed3 = 067ffacb285e0cccecb18b773ed7a248c46d129d
+Toets app/scripts/loop/kluis.toets.ts: blob ab648b559d44c88697ed7287b9dafbe9514e797a; slot /home/thom/dev/Kader/.git/kader-kluis-opening.poging-1.lock
+Node v22.23.5 (bevroren: v22.23.5); codegeneratie uit tekst: uit
+ja   52a69b0da24887037409e1be28f873ffeed02cdf  app/src/engine
+ja   723ab2c9a0dafb328f48cb82cf4b136e7b9ae7a1  app/package-lock.json
+ja   6e43d8760f8768c333608369fe3ba57126825877  app/scripts/meting-algoritme.ts
+ja   4829b6fc1bd3d5e6001aeed8d33629bf963dc4f0  app/scripts/meting-kansen.ts
+ja   fd29771872ae6bca74bce9a091f640c056703416  docs/algoritme-loop-plan.md
+ja   05c4a424bd17f3b6344b39ed3eb1f33305fb7e09  app/scripts/loop/beoordeel.ts
+ja   f1292013f3527c503033dfc029602d17ea1bf44a  app/scripts/loop/loop.ts
+ja   d19aa496ec647805d97acc0ed98853a5c328a5c9  app/scripts/loop/data-manifest.json
+ja   b9567f6052d70ca2c9035e33667fded3cc4ed71f  app/tsconfig.json
+ja   4af37954bdb56f4280dd9d11402b8b41c81c9f46  app/package.json
+ja   bevriezingsbestand app/scripts/loop/bevroren.json sha256 0b9055550f31e78d0e3d35dcbdd0e8530ac7ceed84044d5accfe2b8fec6cdba6, gelijk aan de regel BEVROREN aan de top
+ja   data-manifest.json van de hoofddata sha256 dbd1ac81abfe7281a84a23ee0afa9bfbabd385d806d3bf83690c5a5100d1fbe2
+ja   de loop is gestopt (VARIANTRONDE-DICHT aan de top); geen uitslagbestand met uitkomst kandidaat of bewezen: finalisten geen
+ja   logboek: KLUIS-SCRIPT passen bij de blobs
+Vóór het slot gecontroleerd (wijziging V1; hoofddata, reproductie en hashes):
+Data: /home/thom/dev/Kader-run-kluis/data
+Manifest: /home/thom/dev/Kader-run-kluis/app/scripts/loop/data-manifest.json, sha256 dbd1ac81abfe7281a84a23ee0afa9bfbabd385d806d3bf83690c5a5100d1fbe2
+Bestanden: 502 van 502 gelijk aan het manifest (SHA-256 en grootte). Einddatum 2026-11-29.
+historie: 148 coinbestanden; laatste candle op de einddatum 148, 1 tot 3 dagen ervoor 0, meer dan 3 dagen ervoor 0, leeg 0, met een candle na de einddatum 0
+holdout: 352 coinbestanden; laatste candle op de einddatum 234, 1 tot 3 dagen ervoor 0, meer dan 3 dagen ervoor 118, leeg 0, met een candle na de einddatum 0
+holdout: meest voorkomende laatste dag 2026-11-29 (234 bestanden)
+Data na het inlezen door het harnas opnieuw gecontroleerd tegen het manifest: ja
+Data na het laden van de sets opnieuw gecontroleerd tegen het manifest: ja
+Reproductie van de bevroren reeksen op de hoofdset (paragraaf 10 punt 2), vóór de kluis open mag:
+  ja   kampioenHoofd: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoldout: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoofdDelisting: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   kampioenHoldoutDelisting: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   btcHouden: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   btcBoven200: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+  ja   nuHoofd: 2572 van 2572 dagen bit voor bit gelijk, eigen SHA-256 klopt
+ja   reproductie geslaagd: de kluis mag open
+Vooraf: SHA-256 van /home/thom/dev/Kader-kluis-data/_manifest.json en van 75 reeksbestanden gelijk aan het manifest en aan de vaste gegevens (alleen gehasht, geen candles ingelezen)
+Regels vooraf (vastgelegd vóór het openen):
+  R1. Candles worden gebruikt zoals ze in de bestanden staan (contract 10a). Het script verandert geen enkele prijs en vult niets in.
+  R2. Een candle waarvan open, high, low of close geen eindig getal is of niet groter dan 0, telt als een ontbrekende dag: hij wordt niet aan het harnas gegeven. Het harnas behandelt dat mechanisch als een gat (stukken() met de ondergrens van 400 candles en de reparatie). Dit geldt voor candles t/m tot van de toets; candles na tot worden niet gebruikt en niet beoordeeld.
+  R3. Een candle met eindige prijzen groter dan 0 die volgens de formule van het ophaalscript "ongeldig" is (bijvoorbeeld high onder het slot), blijft staan zoals hij is, net als het bevroren harnas met de hoofddata doet.
+  R4. Een volume dat null of geen eindig getal is, wordt gelezen als 0 (zo telt het ophaalscript "dagen zonder volume", en zo rekent het harnas er rekenkundig mee). Een negatief volume: de run stopt.
+  R5. Het script print en bewaart per primaire reeks, alleen als AANTAL: de candles die door R2 zijn weggelaten, de candles van R3, en de candles met volume 0 of R4, uitgesplitst naar "t/m tot" en "binnen de periode". Geen datum en geen prijs vóór het uitslagbestand; in het uitslagbestand mogen de datums van de door R2 weggelaten candles staan.
+  R6. Elke andere afwijking van het verwachte formaat laat de run stoppen vóór het rekenen (technisch mislukt), zonder prijs of uitslaggetal in de melding.
+Uitvoerbestand: /home/thom/dev/Kader-run-kluis/app/scripts/loop/kluis-uitslag/kluis.poging-1.uitvoer.txt
+Kluis: /home/thom/dev/Kader-kluis-data
+SHA-256 van de kluis (contract 10a), opnieuw na het slot, vóór elke andere regel over de inhoud:
+  ja   e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01  _manifest.json (verwacht e45cf8d2af93ea606df5cd729caca6ae71f6ea936c6744fff30b5115799bdc01)
+  ja   ea2cee9041cb095adc0e337f67b1bfb86d1b276887ba13028b2f6320f8433c3c  coin/gate/BRETT__BRETT_USDT.json
+  ja   d1c15ccebe29a55ae594ca34d468c860e8c52e0d2dd2dfc7500ca1127e777aef  coin/gate/DEEP__DEEP_USDT.json
+  ja   ae5f1ab54ab5ad0950160f600e5a9aa1946a35c0e0640494084cb73bb85574dd  coin/gate/DOG__DOG_USDT.json
+  ja   286be38755ab59661d30d6a6a3717d9d0cb5c61660b823d0e030372ef6b10b9d  coin/gate/FARTCOIN__FARTCOIN_USDT.json
+  ja   bb881a929a9c60bfc23af798f918291cf2ef2fc33278f2b24fa97160a3665ed6  coin/gate/GRASS__GRASS_USDT.json
+  ja   2dadfa8eafaf72be9883b5c13609da844b83d8ff6dc283e0b69d62553298d80f  coin/gate/GT__GT_USDT.json
+  ja   7999022c39d767175f24ebf8a7a1c03dbddc3473ac6d670d70d07a2708e5b906  coin/gate/H__H_USDT.json
+  ja   13078975ed40d1dce67f3e786d6be5f359eaca37f35ffabf16c5c204ab8b2620  coin/gate/KAS__KAS_USDT.json
+  ja   004162e31b16a85cd541a502707dfb3fcfea90190ef4f56c2e14a30d5e8b3e69  coin/gate/MOG__MOG_USDT.json
+  ja   b0d2d74c9d020efcea81d651d753cedb38d6daccad0eef7842510036b0731ddd  coin/gate/MOODENG__MOODENG_USDT.json
+  ja   2616df31650cd1e4e5d3f35f7bbd03dea2428aed20abfdd76ea549c7b41c2e6a  coin/gate/PI__PI_USDT.json
+  ja   5e655f35aefdf75d499d427c67d6cecf20cda24b85b837661ed8f39658749be2  coin/gate/POPCAT__POPCAT_USDT.json
+  ja   b05757d0126d8b35500f804fb701b545fc8a4027b757e1cc0a8093f4dbc51fd4  coin/gate/RATS__RATS_USDT.json
+  ja   5b96691641d03975e411070ce9790f6641412e94b1095f3314307422c4db797d  coin/gate/SAFE__SAFE_USDT.json
+  ja   f38ff3c11f4708cfbe34205a8e76b168ce3738740f8fa9543d251893a7e47978  coin/gate/SPX__SPX_USDT.json
+  ja   ac7761e67d47094667eae530b5adcab5381cff4d82e3d92310a2ee4c5a212d98  coin/kucoin/FARTCOIN__FARTCOIN-USDT.json
+  ja   f7566f36f53b63b8bf607c1e4e1cfbd29ef273c0720add6c38b26cf66fe54760  coin/kucoin/KAS__KAS-USDT.json
+  ja   91cb3248486755aed84ca18b99269fa1a1af0ecd7ddeb043e65cfe77c5827633  coin/kucoin/KCS__KCS-USDT.json
+  ja   c3c330a6111a5b24eb21a19769b8a6d6ca959dd61f1e463b0b9e12b6ede6865b  coin/okx/ATH__ATH-USDT.json
+  ja   ba369604170d7eac3318ddc983d5e1b645f0b078932cf56ac0ea0febde375ff9  coin/okx/CORE__CORE-USDT.json
+  ja   bd5b31707e14cc29024ab0b3f3267583ad331317a137662ce52636e737eb1a12  coin/okx/CRO__CRO-USDT.json
+  ja   b9168624dbc985abcb8a7bc171104c85939881224d50ea3e1d3e010feed1928b  coin/okx/CSPR__CSPR-USDT.json
+  ja   ed6f302c93626d116791659c39f929c33fa9f81c9956b6b10bc26d28abdcbd5a  coin/okx/MERL__MERL-USDT.json
+  ja   39c68f9fefbcac3e5ae0623e08b86247a63de7f1877daaf8653a72c85826c32a  coin/okx/MEW__MEW-USDT.json
+  ja   d23714fc09f1cf8c48dba84926f6cfc5703f2432628ad05a98e87eeb51ba8d50  coin/okx/MOODENG__MOODENG-USDT.json
+  ja   48adcae48c4eab15e3106cc40e9634614d17523b66673a9e964cdd9d02802aa4  coin/okx/OKB__OKB-USDT.json
+  ja   7aea4b6d52a67bc2514510295e5d5cf0d4903bc6db2513b416f9d0caf4e2b755  coin/okx/PI__PI-USDT.json
+  ja   a557b61fa12d5d3c9ec7c20b29ea3eef4b0166876a09313aef440626f3efe0db  tijd/bitfinex/BTC__BTCUSD.json
+  ja   89956c069a90f861a8aa3c8d3c79160cdcea1f0cda1ad43ec1ce9fc42c761fe2  tijd/bitfinex/DASH__DSHUSD.json
+  ja   27a3806fcf5734029b9a831ba14aa85a042c88036121d6d1e97b5cc3728d61fd  tijd/bitfinex/ETC__ETCUSD.json
+  ja   d0dc0705d9479921d57eac786ce416080cc8f2d7fb8e670b9ee7a5c13ef5c12f  tijd/bitfinex/ETH__ETHUSD.json
+  ja   a87ae25dc2c8892840cf974be06c18444e2d57113a469c8f9ee072e96f3ad428  tijd/bitfinex/IOTA__IOTUSD.json
+  ja   b5a1b99a2177df0d65c271043ecfc1fad835d2bf02c88ff39428af8354627481  tijd/bitfinex/LEO__LEOUSD.json
+  ja   2a5ed509ef3ba42d77cfe7743f02dc3693245f719b50a79b7c0444fcf303cc0f  tijd/bitfinex/LTC__LTCUSD.json
+  ja   dbc69cf08bd2f069e563c3c3b11b050542fcf6211dd27d3c819984a181b44990  tijd/bitfinex/PNK__PNKUSD.json
+  ja   25eb24be615217d06c917d19b1719052d792be555b18c03d889706a36b234b46  tijd/bitfinex/TRX__TRXUSD.json
+  ja   71134e486c3999ba990534f075f51762625544a0731382700211adee125efe85  tijd/bitfinex/XMR__XMRUSD.json
+  ja   68be91ae75fa034dee915d06259cf04eda366a84f3878a52ae947543c98a442a  tijd/bitfinex/XRP__XRPUSD.json
+  ja   22e130dd04eb82458b60c40e55e21c53588744cbd0f8f38e81f1c3f66b102364  tijd/bitfinex/ZEC__ZECUSD.json
+  ja   1b3b5cf27e42f5e1695d24b0e380dc11669ed66dbe06ccacfcca0382600f7464  tijd/bitstamp/BTC__btcusd.json
+  ja   ad207c463337d956e0cf240e486dbd8e146e2135f5230df9dcc1287855cdf200  tijd/bitstamp/LTC__ltcusd.json
+  ja   9cc6389caed5f32ba2dd0db965e2da81be5e9c7494444feff9ccec8c907acd90  tijd/bitstamp/XRP__xrpusd.json
+  ja   748b3688e6df56717a3584525308e659297c55e51c08d086a067253315de2a8f  tijd/coinbase/BTC__BTC-USD.json
+  ja   112f92d2739de0f586719223e9c1e537949fe9941b4fedaa0dff37039a816956  tijd/coinbase/ETH__ETH-USD.json
+  ja   9bc10bba13f4794629beb76dd7a24471d3eb24058a892fa87b219cf3e0de6a45  tijd/coinbase/LTC__LTC-USD.json
+  ja   990d7c7f482127968476225f5502b7662b6d8a1d06c3e65c51cb764bd450b8a1  tijd/coinbase/REP__REP-USD.json
+  ja   de31a7a85557542af14088bdace7883efaf762a4309386349081241518433bed  tijd/coinbase/ZRX__ZRX-USD.json
+  ja   da045e794e5d222d35fd023eaf8789218ff2055b61bc8022dc4c573af16860c2  tijd/poloniex/BAT__BAT_USDT.json
+  ja   3ef7eaca3d8d35a2706a45b27cfcd86d114307d8911d83b203f4f756ea2d4466  tijd/poloniex/BCH__BCH_USDT.json
+  ja   650cbceb9003a6f6ace3e068fc3d89817dee51bd7029ebc4a263a5fefd8cfc6e  tijd/poloniex/BNT__BNT_USDT.json
+  ja   f6aee8be7c1ed6f3e64ed6291fea0c5e9252c2ec26b1916f8be3bfd5e1766604  tijd/poloniex/BTC__BTC_USDT.json
+  ja   1287c0c5d990dcfb806cd7401e5fccf97207215c82eb463c6e1f3ec663444d49  tijd/poloniex/DASH__DASH_BTC.json
+  ja   87f577843d5a037ca76f3471abf2634527c3b6a8c6fe63fd2a4198f40292f095  tijd/poloniex/DASH__DASH_USDT.json
+  ja   420fca310ebed9607fde62caf80e54ccbf7857d1fe63f287c69331ec29f488f8  tijd/poloniex/DOGE__DOGE_BTC.json
+  ja   6c993dd0b931e585347f6805ce7ba23f59d5b329a6b592fe59024ce0031ecddc  tijd/poloniex/DOGE__DOGE_USDT.json
+  ja   2f13f40184e23b076bc016433a0e2d9604a73ca724c9b60302a1bd2cb00a6a27  tijd/poloniex/ETC__ETC_BTC.json
+  ja   ce8f177b81e754fdaa15403c54e2d940f5efb2a2d4115f819dcb67bb96d61d38  tijd/poloniex/ETC__ETC_USDT.json
+  ja   b830662c03fdcb42a9928f1928a447529c7ae590ef0321956c9894154f3a87b4  tijd/poloniex/ETH__ETH_BTC.json
+  ja   1d39d578b462130b240c1b3f1e9707d51005d9f003173f9e745c5ebd7c2be34b  tijd/poloniex/ETH__ETH_USDT.json
+  ja   932994071738d947ce073b76a61bd439521fa564b6655286ae5b8c1434237a54  tijd/poloniex/KNC__KNC_USDT.json
+  ja   c1e273eb23d5721acdec2f6b23d4c274cf8f8f62d37e02db01300ea08bd90f43  tijd/poloniex/LSK__LSK_USDT.json
+  ja   1ea145bb4c99899c57e284906bf5922d2d305c9245b4cb3e5287afb6df4ee154  tijd/poloniex/LTC__LTC_BTC.json
+  ja   89ba7e2e4d4709714f85533826e8f3a0d6a1e93d72d687f5fbe8a0090051ec25  tijd/poloniex/LTC__LTC_USDT.json
+  ja   e64b887dde44811c13bf20715485d8458c4cf78b339f98cfd60db23508810bbc  tijd/poloniex/MANA__MANA_USDT.json
+  ja   448152d92fa54bbdaf8ab49adf7fda2695e457976b640b735555fe8fa387bbad  tijd/poloniex/SC__SC_USDT.json
+  ja   e036e411553192e63d7a17b4cfb49adb682c68f328d8a94b7705c275b9603def  tijd/poloniex/SNT__SNT_USDT.json
+  ja   a8f821599eb514f3ba117ee3db9c3ddd06f541a27b4f668c08e735a65c7e15ae  tijd/poloniex/XLM__XLM_BTC.json
+  ja   b276e0e16270a1c10370b4acefbe02e7a53f5c3c6e83a5e7b0f522925ca76158  tijd/poloniex/XLM__XLM_USDT.json
+  ja   72c93a62c110da6ac0d5d6721f06c3c915b09f4fb5c3fbbc9043a6af35490a0e  tijd/poloniex/XMR__XMR_BTC.json
+  ja   224c930cf1abcdfd856cffb246acecd9b49c6dfe90c86163dbc547ec3c5efef5  tijd/poloniex/XMR__XMR_USDT.json
+  ja   ba3d9aa787cb9bc9fe61f611a427f28f68c566df817e62561595ad741b04a2d0  tijd/poloniex/XRP__XRP_BTC.json
+  ja   14dfc757ab3a6bb4c58ec0d771982ed4dc9e5923ef5c7f23a5983e6db4348029  tijd/poloniex/XRP__XRP_USDT.json
+  ja   71ce6024e3e24538eb41e38f2cc1614b98a71b6dd0a5d92b26b6bca821670a5b  tijd/poloniex/ZEC__ZEC_BTC.json
+  ja   63d6224e1437ce7f95196f334f00c0c776ba2ba92f264bfcd136a2875fd5b65d  tijd/poloniex/ZEC__ZEC_USDT.json
+  ja   36577f22d2f9b658e22b29d44c7c1e91712714da6248b3a597740bb801ce9ff0  tijd/poloniex/ZRX__ZRX_USDT.json
+ja   75 reeksbestanden gelijk aan het manifest, geen ontbrekend en geen extra bestand
+ja   75 reeksbestanden, 24 en 23 coins, de primaire paden en de bestandshashes gelijk aan de vaste lijst (docs/kluis-data.md)
+Deel tijd: 24 coins, primaire reeks volgens het manifest, kwaliteitstellingen gelijk aan het manifest, geladen t/m 2017-08-16:
+  BAT: tijd/poloniex/BAT__BAT_USDT.json, 194 candles, 0 naar het harnas t/m 2017-08-16, 194 erna niet gebruikt
+  BCH: tijd/poloniex/BCH__BCH_USDT.json, 89 candles, 3 naar het harnas t/m 2017-08-16, 86 erna niet gebruikt
+  BNT: tijd/poloniex/BNT__BNT_USDT.json, 302 candles, 0 naar het harnas t/m 2017-08-16, 302 erna niet gebruikt
+  BTC: tijd/bitstamp/BTC__btcusd.json, 2191 candles, 2191 naar het harnas t/m 2017-08-16, 0 erna niet gebruikt
+  DASH: tijd/poloniex/DASH__DASH_BTC.json, 1875 candles, 1287 naar het harnas t/m 2017-08-16, 588 erna niet gebruikt
+  DOGE: tijd/poloniex/DOGE__DOGE_BTC.json, 1991 candles, 1304 naar het harnas t/m 2017-08-16, 687 erna niet gebruikt
+  ETC: tijd/poloniex/ETC__ETC_BTC.json, 688 candles, 389 naar het harnas t/m 2017-08-16, 299 erna niet gebruikt
+  ETH: tijd/poloniex/ETH__ETH_USDT.json, 740 candles, 739 naar het harnas t/m 2017-08-16, 0 erna niet gebruikt
+  IOTA: tijd/bitfinex/IOTA__IOTUSD.json, 353 candles, 66 naar het harnas t/m 2017-08-16, 287 erna niet gebruikt
+  KNC: tijd/poloniex/KNC__KNC_USDT.json, 366 candles, 0 naar het harnas t/m 2017-08-16, 366 erna niet gebruikt
+  LEO: tijd/bitfinex/LEO__LEOUSD.json, 179 candles, 0 naar het harnas t/m 2017-08-16, 179 erna niet gebruikt
+  LSK: tijd/poloniex/LSK__LSK_USDT.json, 441 candles, 0 naar het harnas t/m 2017-08-16, 441 erna niet gebruikt
+  LTC: tijd/bitfinex/LTC__LTCUSD.json, 1658 candles, 1540 naar het harnas t/m 2017-08-16, 118 erna niet gebruikt
+  MANA: tijd/poloniex/MANA__MANA_USDT.json, 399 candles, 0 naar het harnas t/m 2017-08-16, 399 erna niet gebruikt
+  PNK: tijd/bitfinex/PNK__PNKUSD.json, 204 candles, 0 naar het harnas t/m 2017-08-16, 204 erna niet gebruikt
+  REP: tijd/coinbase/REP__REP-USD.json, 220 candles, 0 naar het harnas t/m 2017-08-16, 220 erna niet gebruikt
+  SC: tijd/poloniex/SC__SC_USDT.json, 441 candles, 0 naar het harnas t/m 2017-08-16, 441 erna niet gebruikt
+  SNT: tijd/poloniex/SNT__SNT_USDT.json, 367 candles, 0 naar het harnas t/m 2017-08-16, 367 erna niet gebruikt
+  TRX: tijd/bitfinex/TRX__TRXUSD.json, 138 candles, 0 naar het harnas t/m 2017-08-16, 138 erna niet gebruikt
+  XLM: tijd/poloniex/XLM__XLM_BTC.json, 1389 candles, 1102 naar het harnas t/m 2017-08-16, 287 erna niet gebruikt
+  XMR: tijd/poloniex/XMR__XMR_BTC.json, 1761 candles, 1186 naar het harnas t/m 2017-08-16, 575 erna niet gebruikt
+  XRP: tijd/poloniex/XRP__XRP_BTC.json, 1359 candles, 1099 naar het harnas t/m 2017-08-16, 260 erna niet gebruikt
+  ZEC: tijd/poloniex/ZEC__ZEC_USDT.json, 874 candles, 293 naar het harnas t/m 2017-08-16, 581 erna niet gebruikt
+  ZRX: tijd/poloniex/ZRX__ZRX_USDT.json, 181 candles, 0 naar het harnas t/m 2017-08-16, 181 erna niet gebruikt
+  R5, per reeks als aantal (t/m 2017-08-16 / binnen de periode vanaf 2014-05-19):
+  BAT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  BCH: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  BNT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  BTC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 33 / 3
+  DASH: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  DOGE: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 3 / 0
+  ETC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  ETH: R2 weggelaten 1 / 1; R3 0 / 0; volume 0 of R4 8 / 8
+  IOTA: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  KNC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  LEO: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  LSK: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  LTC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  MANA: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  PNK: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  REP: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  SC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  SNT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  TRX: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  XLM: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  XMR: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  XRP: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  ZEC: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  ZRX: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+Deel coin: 23 coins, primaire reeks volgens het manifest, kwaliteitstellingen gelijk aan het manifest, geladen t/m 2026-11-29:
+  ATH: coin/okx/ATH__ATH-USDT.json, 901 candles, 901 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  BRETT: coin/gate/BRETT__BRETT_USDT.json, 980 candles, 980 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  CORE: coin/okx/CORE__CORE-USDT.json, 1391 candles, 1391 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  CRO: coin/okx/CRO__CRO-USDT.json, 2525 candles, 2525 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  CSPR: coin/okx/CSPR__CSPR-USDT.json, 2028 candles, 2028 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  DEEP: coin/gate/DEEP__DEEP_USDT.json, 777 candles, 777 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  DOG: coin/gate/DOG__DOG_USDT.json, 949 candles, 949 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  FARTCOIN: coin/gate/FARTCOIN__FARTCOIN_USDT.json, 711 candles, 711 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  GRASS: coin/gate/GRASS__GRASS_USDT.json, 763 candles, 763 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  GT: coin/gate/GT__GT_USDT.json, 2780 candles, 2780 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  H: coin/gate/H__H_USDT.json, 523 candles, 523 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  KAS: coin/gate/KAS__KAS_USDT.json, 1350 candles, 1350 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  KCS: coin/kucoin/KCS__KCS-USDT.json, 2866 candles, 2866 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  MERL: coin/okx/MERL__MERL-USDT.json, 955 candles, 955 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  MEW: coin/okx/MEW__MEW-USDT.json, 959 candles, 959 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  MOG: coin/gate/MOG__MOG_USDT.json, 993 candles, 993 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  MOODENG: coin/gate/MOODENG__MOODENG_USDT.json, 794 candles, 794 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  OKB: coin/okx/OKB__OKB-USDT.json, 2890 candles, 2890 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  PI: coin/okx/PI__PI-USDT.json, 648 candles, 648 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  POPCAT: coin/gate/POPCAT__POPCAT_USDT.json, 990 candles, 990 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  RATS: coin/gate/RATS__RATS_USDT.json, 1111 candles, 1111 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  SAFE: coin/gate/SAFE__SAFE_USDT.json, 951 candles, 951 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  SPX: coin/gate/SPX__SPX_USDT.json, 722 candles, 722 naar het harnas t/m 2026-11-29, 0 erna niet gebruikt
+  R5, per reeks als aantal (t/m 2026-11-29 / binnen de periode vanaf 2024-12-08):
+  ATH: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  BRETT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  CORE: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  CRO: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  CSPR: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  DEEP: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  DOG: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  FARTCOIN: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  GRASS: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  GT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 1 / 0
+  H: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  KAS: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  KCS: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  MERL: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  MEW: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  MOG: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  MOODENG: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  OKB: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  PI: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  POPCAT: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  RATS: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  SAFE: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+  SPX: R2 weggelaten 0 / 0; R3 0 / 0; volume 0 of R4 0 / 0
+Periode tijdkluis-toets: 1186 dagen, 2014-05-19 t/m 2017-08-16; coinkluis-toets: 722 dagen, 2024-12-08 t/m 2026-11-29
+Rekenen (stille stand: tot het uitslagbestand gaat alleen de naam van elke stap naar buiten):
+  tijdkluis-toets: de Markt op BTC van de kluis
+  tijdkluis-toets: de coins (setUitRuw, stukken() met 400 candles)
+  tijdkluis-toets: de kampioen (het mandje)
+  tijdkluis-toets: Nu
+  tijdkluis-toets: BTC houden en BTC boven EMA200
+  tijdkluis-toets: de vergelijking en de bootstrap
+  tijdkluis-toets: controle op eindige getallen
+  coinkluis-toets: de coins (setUitRuw, stukken() met 400 candles)
+  coinkluis-toets: de kampioen (het mandje)
+  coinkluis-toets: Nu
+  coinkluis-toets: BTC houden en BTC boven EMA200
+  coinkluis-toets: de vergelijking en de bootstrap
+  coinkluis-toets: controle op eindige getallen
+  het eindoordeel (paragraaf 11)
+Uitslagbestand geschreven: /home/thom/dev/Kader-run-kluis/app/scripts/loop/kluis-uitslag/kluis.json
+tijdkluis-toets (1186 dagen, coins na stukken: BTC, DASH, DOGE, ETH, LTC, XLM, XMR, XRP):
+  mandje            CAGR 253.54%, terugval -50.44%, trades 152, eind 60.33450859251497
+  Nu                CAGR 76.88%, terugval -30.51%, trades 234, eind 6.370071507297176
+  BTC houden        CAGR 100.85%, terugval -74.42%, trades 1, eind 9.622447425654045
+  BTC boven EMA200  CAGR 123.84%, terugval -35.09%, trades 5, eind 13.679734331608335
+  gemiddeld g mandje min BTC houden 0.0015492030205653561, min Nu 0.0018972941153464348, min BTC boven EMA200 0.0012523111645908712
+coinkluis-toets (722 dagen, coins na stukken: ATH, BRETT, CORE, CRO, CSPR, DEEP, DOG, FARTCOIN, GRASS, GT, H, KAS, KCS, MERL, MEW, MOG, MOODENG, OKB, PI, POPCAT, RATS, SAFE, SPX):
+  mandje            CAGR 19.61%, terugval -44.24%, trades 65, eind 1.4243909820806342
+  Nu                CAGR -29.76%, terugval -60.99%, trades 146, eind 0.49771422991763054
+  BTC houden        CAGR -23.79%, terugval -52.97%, trades 1, eind 0.5847726435355073
+  BTC boven EMA200  CAGR -19.93%, terugval -40.06%, trades 11, eind 0.6446175520669136
+  gemiddeld g mandje min BTC houden 0.0012347801556062135, min Nu 0.0014583544293233503, min BTC boven EMA200 0.0010996427488897409
+Eindoordeel: Rij 3: er is geen geldige finalist en het mandje verliest niet van BTC houden. Het mandje blijft, met het label "niet aantoonbaar beter dan BTC houden", aangevuld met "beter dan Nu".

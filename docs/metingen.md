@@ -676,3 +676,280 @@ eindvermogen na 24 maanden; de gemiddelden worden bepaald door de starts in 2020
   indruk, geen kans.
 - Verkopen na het afgaan rekent 1,5% over het belegde deel, geschat uit het aantal open plekken.
 - 6 van de 148 coins hebben geen historie in `data/historie/` en tellen niet mee.
+
+## Meting R: de drie generaties van Markt naast elkaar (30 nov 2026)
+
+Script: `app/scripts/meting-vergelijk.ts`, dat de kern van `meting-algoritme.ts` gebruikt (portefeuille,
+kosten, poort, knippen bij redenominaties). Draaien vanuit `app/`: `npx tsx scripts/meting-vergelijk.ts`.
+Data: `node scripts/haal-historie.mjs 9` en `node scripts/haal-holdout.mjs` vanuit de repo-root,
+opgehaald op 30 nov 2026. Het rapport voor Thom en Kevin staat in `docs/vergelijking-algoritmes.md`.
+
+**Dit is een beschrijving, geen toets.** Alle jaren en alle coins zijn in meting M tot en met Q al
+bekeken, en regel C is op de 57 coins uit ongeveer dertig varianten gekozen. Er is in deze meting
+niets afgesteld; de keuzes hieronder lagen vast voordat het script draaide.
+
+### Opzet
+
+| generatie | regel | niveaus en uitstap | plekken, volgorde |
+|---|---|---|---|
+| Origineel (tot 11 nov) | score 55+ en R/R 2 op de eigen niveaus, poort open | stop onder de swing low (0,5 tot 3x ATR), doel entry + 3x ATR, hoogstens 30 dagen | 10 en 5, hoogste score eerst |
+| Nu (11 en 12 nov) | score 55+, poort open | stop 3x ATR, doel 3R, hoogstens 30 dagen | 10 en 5, hoogste score eerst |
+| Mandje (regel C, sinds 12 nov) | elke coin, poort open | beginstop 3x ATR, geen doel, stop mee met het laagste punt van 20 dagen | 5, rustigste eerst |
+
+- Origineel liep in de app met de poort: `analyseerMarkt()` zette KOOP op WATCH als `poortOpen()`
+  dicht stond (`git show 658987e^:app/src/engine/analyzer.ts`, rond regel 385). De variant zonder
+  poort staat in de tabellen als ijk.
+- Kosten 1,5% per kant als hoofduitkomst, 1% ernaast. Instap op de open na het signaal. Cash rendeert
+  niets. Poort altijd uit BTC en de breedte van de 57 coins.
+- Periode 15 nov 2019 (eerste dag dat de poort te bepalen is) t/m **29 nov 2026** (laatste
+  afgesloten dag in de data). 2019 is alleen die staart van zes weken.
+- Sets: 57 coins (`KLIMAAT_UNIVERSUM`), 148 coins (`STANDAARD_UNIVERSUM`, 143 reeksen met
+  historie), holdout (359 reeksen van 352 coins, 118 gedelist). Origineel en Nu draaiden in de app op
+  de 57, het mandje op de 148.
+- Marktfase, vooraf vast: een dag is een bull-dag als het BTC-slot van de dag ervoor boven de EMA200
+  van BTC lag, anders bear. 1555 van de 2571 dagen bull (60%), 1016 bear (40%).
+
+### Controle vooraf: geknipt op 11 nov 2026
+
+| controle | verwacht | uitkomst |
+|---|---|---|
+| N4, Nu als losse trades, 57 coins, 1%, 2023+ | 1780 trades, +0,133 R | 1780, +0,133 |
+| N4, Markt eigen niveaus met poort (Origineel), 1%, 2023+ | 1269 trades, -0,140 R | 1269, -0,140 |
+| Q1, C, 148 coins, 1,5% | +79%, -70%, jaren +206 +1880 -43 +17 +36 -2 +8 | exact gelijk |
+| Q1, C, 148 coins, 1% | +89%, -64% | exact gelijk, ook per jaar |
+| Q1, C, 57 coins, 1,5% | +92%, -65% | exact gelijk, ook per jaar |
+| O3, C op de holdout, 1% | +51%, -68%, 259 trades | +51%, -68%, 259 |
+| O3, Nu op de holdout, 1% | -5%, -96%, 660 trades | **-4%**, -96%, 660 |
+
+De ene afwijking komt uit de holdout zelf: die is opnieuw opgehaald. Op 11 nov geknipt zijn het nu
+356 reeksen tegen 359 in meting O, terwijl de data van meting O ook op 11 nov eindigde. Dat verschil
+komt dus van ongeveer drie reeksen die toen bij Binance stonden en nu niet meer. Los daarvan telt de
+volledige holdout van nu weer 359 reeksen: ENSO, GIGGLE en ZBT haalden pas na 11 nov de 400 candles.
+Het aantal trades van Nu is gelijk aan meting O.
+Verder: de dagstappen geven op alle 46 curves dezelfde CAGR en terugval als `uitslag()` uit meting O,
+en "BTC boven EMA200" is op geen enkele bear-dag belegd (de fase-indeling valt samen met zijn regel).
+Een verifier draaide de bestaande onderdelen van `meting-algoritme.ts` (`ijk` t/m `klimaat`) voor en
+na de wijziging: byte-identiek.
+
+### R1: hoofdtabel, 1,5% per kant
+
+57 coins:
+
+| regel | CAGR | max terugval | 20 | 21 | 22 | 23 | 24 | 25 | 26 | trades/jaar | dagen in markt | n | netto R | mediane R |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC houden | +32% | -77% | +302% | +60% | -64% | +156% | +121% | -6% | -32% | | 100% | | | |
+| BTC boven EMA200 | +13% | -70% | +143% | -13% | -11% | +31% | +38% | -28% | -2% | | 60% | | | |
+| Origineel, poort, 10 | -14% | -86% | -13% | +78% | -49% | +18% | -35% | -26% | -25% | 133 | 50% | 935 | -0,09 | -1,22 |
+| Origineel, poort, 5 | -21% | -93% | -15% | +75% | -56% | +3% | -40% | -30% | -32% | 77 | 48% | 544 | -0,14 | -1,22 |
+| Origineel, zonder poort, 10 | -52% | -100% | +17% | -40% | -74% | -6% | -61% | -67% | -70% | 236 | 86% | 1659 | -0,30 | -1,22 |
+| Nu, 10 | +1% | -93% | +124% | +260% | -61% | +24% | -45% | -32% | -25% | 96 | 68% | 678 | +0,12 | -0,27 |
+| Nu, 5 | +8% | -90% | +89% | +498% | -60% | +100% | -59% | -29% | -34% | 49 | 66% | 343 | +0,18 | -0,24 |
+| **Mandje, 5** | **+91%** | **-65%** | +206% | +2074% | -44% | +26% | +97% | +15% | -9% | 28 | 65% | 197 | +6,68 | -0,40 |
+
+148 coins:
+
+| regel | CAGR | max terugval | 20 | 21 | 22 | 23 | 24 | 25 | 26 | trades/jaar | n | netto R | mediane R |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Origineel, poort, 10 | -18% | -92% | +10% | +78% | -52% | +1% | -44% | -42% | -20% | 154 | 1085 | -0,09 | -1,20 |
+| Origineel, poort, 5 | -26% | -96% | +22% | +79% | -57% | -18% | -64% | -43% | -25% | 85 | 601 | -0,15 | -1,21 |
+| Origineel, zonder poort, 10 | -60% | -100% | +57% | -35% | -79% | -18% | -67% | -86% | -79% | 290 | 2040 | -0,25 | -1,19 |
+| Nu, 10 | +18% | -92% | +322% | +421% | -51% | +54% | -59% | -27% | -34% | 98 | 688 | +0,19 | -0,29 |
+| Nu, 5 | -8% | -94% | +48% | +185% | -56% | +66% | -52% | -41% | -34% | 48 | 335 | +0,10 | -0,33 |
+| **Mandje, 5** | **+79%** | **-70%** | +206% | +1880% | -43% | +17% | +36% | -2% | +10% | 29 | 206 | +6,19 | -0,46 |
+
+Holdout:
+
+| regel | CAGR | max terugval | 20 | 21 | 22 | 23 | 24 | 25 | 26 | trades/jaar | n | netto R | mediane R |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Origineel, poort, 10 | -27% | -96% | -10% | +134% | -39% | -10% | -59% | -58% | -42% | 161 | 1132 | -0,07 | -1,17 |
+| Origineel, poort, 5 | -28% | -97% | +7% | +167% | -33% | -22% | -60% | -64% | -53% | 80 | 563 | -0,10 | -1,17 |
+| Origineel, zonder poort, 10 | -61% | -100% | +13% | +67% | -67% | +8% | -87% | -92% | -78% | 315 | 2215 | -0,17 | -1,16 |
+| Nu, 10 | -12% | -97% | +110% | +297% | -59% | +34% | -68% | -58% | -35% | 94 | 660 | +0,06 | -0,35 |
+| Nu, 5 | -24% | -98% | +73% | +135% | -40% | -2% | -54% | -76% | -42% | 48 | 338 | +0,01 | -0,44 |
+| **Mandje, 5** | **+40%** | **-75%** | +46% | +1296% | -50% | +10% | +3% | -13% | +8% | 37 | 258 | +1,47 | -0,52 |
+
+Origineel zonder poort met 5 plekken staat in de uitvoer van het script; hij is overal nog slechter
+dan met 10. "Dagen in markt" is het deel van de dagen met minstens één positie, over de drie sets:
+48 tot 59% voor Origineel met poort, 65 tot 69% voor Nu, 65 tot 67% voor het mandje, 85 tot 97%
+zonder poort.
+
+Netto R is niet vergelijkbaar tussen de regels: Origineel rekent R op een krappe stop onder de swing
+low (de kosten van 3% zijn daar vaak al meer dan 1R, vandaar de mediaan van -1,2 R), Nu op 3x ATR, het
+mandje op een beginstop van 3x ATR die daarna tot een jaar meeloopt. Vergelijkbaar is de opbrengst per
+trade in procenten van de inleg, na kosten aan beide kanten (gemiddeld / mediaan):
+
+| regel | 57 coins | 148 coins | holdout |
+|---|---|---|---|
+| Origineel, poort, 10 | -0,4% / -8,9% | -0,4% / -9,2% | -0,9% / -10,9% |
+| Nu, 10 | +2,5% / -5,6% | +4,4% / -6,8% | +1,4% / -8,9% |
+| Nu, 5 | +3,7% / -5,0% | +2,3% / -7,3% | +0,0% / -13,0% |
+| Mandje | +71,2% / -4,5% | +65,7% / -5,3% | +27,0% / -6,3% |
+
+De mediane trade verliest bij elke regel. Het gemiddelde van het mandje komt uit een handvol trades
+die vele malen hun inleg opbrachten. Op de 57 en de 148 stapten die niet in op een signaal in
+2021 zelf: zonder de trades met een signaaldag in 2021 stijgt de netto R zelfs (R5). Op de holdout is het
+andersom: daar daalt hij zonder 2021 van +1,47 naar +1,13.
+
+Met 1% per kant (CAGR / terugval):
+
+| regel | 57 coins | 148 coins | holdout |
+|---|---|---|---|
+| BTC houden | +32% / -77% | idem | idem |
+| BTC boven EMA200 | +20% / -64% | idem | idem |
+| Origineel, poort, 10 | -2% / -74% | -5% / -83% | -14% / -90% |
+| Nu, 10 | +11% / -89% | +30% / -89% | -3% / -96% |
+| Nu, 5 | +19% / -87% | +2% / -91% | -16% / -97% |
+| Mandje, 5 | +102% / -60% | +89% / -64% | +50% / -68% |
+
+De volgorde is met 1% dezelfde als met 1,5%.
+
+### R2: bull- en bear-dagen, 1,5% per kant
+
+Per groep: samengesteld rendement over die dagen, omgerekend per jaar, en de diepste terugval binnen
+één aaneengesloten bear-periode (die lag voor bijna alles tussen 7 apr 2022 en 16 jan 2023).
+
+| regel | set | bull per jaar | bear per jaar | diepste terugval in een bear-periode |
+|---|---|---|---|---|
+| BTC houden | | +63% | -5% | -64% |
+| BTC boven EMA200 | | +42% | -20% (alleen kosten bij het uitstappen) | -2% |
+| Origineel, poort, 10 | 57 | -7% | -25% | -43% |
+| Nu, 10 | 57 | +22% | -25% | -60% |
+| **Mandje** | 57 | **+198%** | **-3%** | **-35%** |
+| Origineel, poort, 10 | 148 | -16% | -22% | -46% |
+| Nu, 10 | 148 | +55% | -22% | -57% |
+| **Mandje** | 148 | **+157%** | **+2%** | **-34%** |
+| Origineel, poort, 10 | holdout | -33% | -16% | -43% |
+| Nu, 10 | holdout | -1% | -26% | -64% |
+| **Mandje** | holdout | **+81%** | **-5%** | **-41%** |
+
+Wat op de open van de eerste bear-dag na een omslag verkocht wordt (kosten en de sprong sinds het
+slot), telt als bear. Dat gebeurde 40 keer. De -20% per jaar van "BTC boven EMA200" op bear-dagen is
+daardoor volledig uitstapkosten (40 keer 1,5%); de andere regels handelen niet op de fase, voor hen is
+het effect klein.
+
+Samengesteld over alle bull-dagen: BTC houden +706%, mandje +10384% (57), +5514% (148), +1160%
+(holdout). Over alle bear-dagen: BTC -13%, mandje -8%, +6% en -14%, Nu -55%, -49% en -56%,
+Origineel -54%, -49% en -38%. Bear-dagen bevatten ook de opvering na een bodem (begin 2023, 2020);
+daarom zakt BTC houden over die dagen samen maar 13%.
+
+### R3: vier blokken, 1,5% per kant
+
+Rendement per jaar binnen het blok, met tussen haakjes de terugval binnen het blok.
+
+| regel | set | 2020-21 | 2022 | 2023-24 | 2025 t/m nov 2026 |
+|---|---|---|---|---|---|
+| BTC houden | | +153% (-54%) | -64% (-67%) | **+138%** (-26%) | -21% (-53%) |
+| Origineel, poort, 10 | 57 | +24% (-46%) | -49% (-50%) | -12% (-48%) | -27% (-58%) |
+| Nu, 10 | 57 | +183% (-49%) | -61% (-63%) | -18% (-69%) | -30% (-68%) |
+| Mandje | 57 | +713% (-52%) | -44% (-44%) | +58% (-42%) | **+2%** (-32%) |
+| Origineel, poort, 10 | 148 | +40% (-46%) | -52% (-52%) | -25% (-69%) | -33% (-66%) |
+| Nu, 10 | 148 | +368% (-51%) | -51% (-59%) | -20% (-74%) | -32% (-71%) |
+| Mandje | 148 | +676% (-52%) | -43% (-43%) | +26% (-48%) | **+4%** (-27%) |
+| Origineel, poort, 10 | holdout | +45% (-47%) | **-39%** (-44%) | -39% (-81%) | -52% (-76%) |
+| Nu, 10 | holdout | +188% (-61%) | -59% (-67%) | -34% (-83%) | -49% (-78%) |
+| Mandje | holdout | +351% (-40%) | -50% (-52%) | +6% (-49%) | **-3%** (-27%) |
+
+Totaal per blok voor het mandje op de 148: +5955%, -43%, +60%, +8%; voor BTC houden +542%, -64%,
++466%, -36%.
+
+### R4: rollende vensters van 12 maanden, 1,5% per kant
+
+72 vensters, startmaand dec 2019 t/m nov 2025, uit de doorlopende vermogenscurve (geen verse start per
+venster). De vensters overlappen elf maanden met hun buren: de aandelen zijn een beschrijving, geen
+kans. Per set de drie app-varianten (Origineel met poort en Nu met 10 plekken, mandje met 5).
+
+| regel | set | wint van de andere twee | wint van BTC houden | mediaan 12 mnd | slechtste | beste |
+|---|---|---|---|---|---|---|
+| Origineel | 57 | 0% | 21% | -22% | -49% | +118% |
+| Nu | 57 | 11% | 25% | -23% | -70% | +391% |
+| Mandje | 57 | **89%** | 67% | +26% | -44% | +4284% |
+| Origineel | 148 | 4% | 24% | -30% | -60% | +102% |
+| Nu | 148 | 22% | 39% | -24% | -75% | +1154% |
+| Mandje | 148 | **74%** | 56% | +7% | -43% | +4116% |
+| Origineel | holdout | 13% | 22% | -32% | -73% | +134% |
+| Nu | holdout | 22% | 25% | -32% | -84% | +744% |
+| Mandje | holdout | **65%** | 47% | -6% | -54% | +1833% |
+
+BTC houden: mediaan 12 maanden +55%, slechtste -70%, beste +816%.
+
+### R5: zonder 2021, 1,5% per kant
+
+De dagrendementen van 2021 eruit, de rest aan elkaar; trades tellen op hun signaaldag.
+
+| regel | 57 coins | 148 coins | holdout |
+|---|---|---|---|
+| BTC houden | +28% / -67% | idem | idem |
+| BTC boven EMA200 | +18% / -48% | idem | idem |
+| Origineel, poort, 10 | -24% / -87% | -28% / -92% | -39% / -97% |
+| Nu, 10 | -18% / -94% | -7% / -92% | -31% / -97% |
+| Nu, 5 | -19% / -90% | -23% / -94% | -37% / -98% |
+| Mandje | +28% / -45% | +20% / -48% | -4% / -66% |
+
+Netto R per trade zonder 2021: Nu +0,06, +0,12 en -0,04; het mandje +7,22, +6,72 en +1,13 (mediaan
+-0,46, -0,52 en -0,53).
+
+### R6: trades die op een knip of delisting eindigen, 1,5% per kant
+
+`stukken()` knipt een reeks bij een gat van meer dan 3 dagen of een open buiten 0,2 tot 5x het slot
+ervoor, en `handel()` verkoopt een open positie dan op het laatste slot van het stuk. Bij een
+handelsstop, crash-open of delisting is dat te gunstig. Geteld: genomen trades die zo eindigden
+terwijl de andere coins doorliepen, en de hoofdcijfers nog een keer met die trades op -90% van de
+instap.
+
+| regel | set | op knip (gat / sprong / einde reeks) | CAGR, gewoon / bij -90% | terugval, gewoon / bij -90% |
+|---|---|---|---|---|
+| alle regels | 57 en 148 | 0 | ongewijzigd | ongewijzigd |
+| Origineel, poort, 10 | holdout | 1 (0 / 0 / 1) | -27% / -27% | -96% / -96% |
+| Origineel, poort, 5 | holdout | 1 (0 / 0 / 1) | -28% / -29% | -97% / -97% |
+| Origineel, zonder poort, 10 | holdout | 3 (1 / 0 / 2) | -61% / -62% | -100% / -100% |
+| Origineel, zonder poort, 5 | holdout | 2 (0 / 0 / 2) | -65% / -67% | -100% / -100% |
+| Nu, 10 | holdout | 2 (0 / 0 / 2) | -12% / -15% | -97% / -98% |
+| Nu, 5 | holdout | 1 (0 / 0 / 1) | -24% / -26% | -98% / -98% |
+| Mandje | holdout | 1 (0 / 0 / 1) | +40% / +37% | -75% / -79% |
+
+De volgorde (mandje, dan Nu, dan Origineel) verandert op geen van de drie sets.
+
+### Hoe het te lezen
+
+- **Op CAGR is de volgorde mandje, Nu, Origineel**: op elke set, met 1,5% en 1%, met 5 plekken
+  voor Origineel en Nu, zonder 2021 en met knip-trades op -90%. Eén uitzondering: met 1% en 5
+  plekken op de holdout staat Origineel net voor Nu (-15% tegen -16%). Op andere maten niet altijd:
+  in 2022 op de holdout verloor Origineel minder dan het mandje (-39% tegen -50%).
+- **Origineel en Nu verliezen op de lange duur, maar Origineel is niet overal slechter dan Nu.**
+  Origineel met poort en 10 plekken verliest 14 tot 27% per jaar (5 plekken 21 tot 28%), zonder
+  poort 52 tot 61% (5 plekken 58 tot 70%). Nu met 10 plekken haalt +1% op de 57, +18% op de 148 en
+  -12% op de holdout. Op terugval en op de slechtste 12 maanden is Origineel vaak minder slecht dan
+  Nu (terugval op de 57: -86% tegen -93%; slechtste 12 maanden op 57/148/holdout: -49/-60/-73%
+  tegen -70/-75/-84%), en
+  ook in drie van de vier blokken op de 57 en op bear-dagen op de holdout.
+- **Het mandje loopt voor in beide fasen, het meest op bull-dagen.** Op bull-dagen +81% tot +198%
+  per jaar tegen -1% tot +55% voor Nu; op bear-dagen is het als enige ongeveer vlak (-5% tot +2%
+  per jaar), waar Nu en Origineel 16 tot 26% per jaar verliezen. Van 2025 tot nu blijft het mandje
+  rond nul (-6% tot +8% totaal) terwijl BTC -36% en Nu en Origineel -45 tot -76% deden.
+- **BTC houden wint 2023-24 ruim**: +138% per jaar tegen +6 tot +58% voor het mandje. Zonder 2021 is
+  het mandje op de 57 gelijk aan BTC houden (+28%), op de 148 lager (+20%), op de holdout negatief
+  (-4%), steeds met een kleinere terugval (-45 tot -66% tegen -67%).
+- **2021 draagt de CAGR van alle drie.** Op de holdout gaat het mandje van +40% naar -4% per jaar
+  als 2021 eruit gaat.
+
+### Kanttekeningen
+
+- Beschrijving van al bekeken historie, geen toets. De holdout was in meting O één keer de toets; hem
+  hier opnieuw bekijken levert geen nieuw bewijs.
+- Origineel is generatie 1 zo goed als het na te rekenen valt, niet exact. De app scoorde de lopende
+  (onafgesloten) dag, had geen houdtijd (de 30 dagen komen uit meting N) en sorteerde op BEVESTIGD,
+  R/R-eis, score en R/R; hier telt de afgesloten dag met instap op de open erna en de volgorde score
+  en dan symbool. Scorefunctie, indicatoren, drempel, niveaus en de WATCH-poort zijn wel gelijk
+  (nagelopen in de review; N4 reproduceert exact). Origineel en Nu op de 148 en de holdout zijn een
+  "wat als": in de app draaiden ze op de 57.
+- R6 zet ook een trade die eindigt op een sprong in de open op -90%, terwijl bij een echte
+  redenominatie het laatste slot klopt. Er was zo'n trade niet: alle knip-trades eindigden op een
+  delisting of een gat.
+- Alle reeksen die tot het einde lopen, eindigen op 29 nov 2026; geen reeks houdt op in de week
+  ervoor. Een trade in een coin die eerder ophoudt telt daarom terecht als afgerond (delisting).
+- De bull/bear-indeling op BTC en de EMA200 is één vooraf gekozen definitie. Ze is niet de poort, en
+  bear-dagen bevatten ook het herstel na een bodem.
+- Netto R is per regel anders gedefinieerd (zie R1); vergelijk regels op vermogen, niet op R.
+- Overlevingsbias in de 57 en de 148 (coins die nu op eToro staan). De holdout heeft gedelistte coins,
+  maar ook coins die eToro niet heeft (Tron-tokens, XMR).
+- De live spread van eToro, de 1,5% en het dagelijks verzetten van de stop zijn aannames, niet gemeten.
