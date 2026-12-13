@@ -28,7 +28,9 @@ export function inOmgeving(t: PortfolioTrade, omgeving: 'real' | 'demo'): boolea
 }
 
 function aantalVan(t: PortfolioTrade): number | null {
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0) return t.aantalCoins;
+  // Mutation note (no difference found): de `typeof`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
   if (typeof t.bedragUsd === 'number' && t.bedragUsd > 0 && t.entryPrijs > 0) return t.bedragUsd / t.entryPrijs;
   return null;
 }
@@ -49,6 +51,7 @@ export function berekenOpenRisico(trades: PortfolioTrade[], omgeving: 'real' | '
 }
 
 export function alsPctVan(usd: number, kapitaal: number | null): number | null {
+  // Mutation note (no difference found): `kapitaal !== null` vervangen door true. `null > 0` is onwaar, dus null geeft ook dan null. Tried: OR5.
   return kapitaal !== null && kapitaal > 0 ? (usd / kapitaal) * 100 : null;
 }
 
