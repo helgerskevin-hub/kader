@@ -1,4 +1,4 @@
-// Regels van portfolioWaarde.ts, zie docs/testregels.md (PW1 t/m PW7).
+// Regels van portfolioWaarde.ts, zie docs/testregels.md (PW1 t/m PW14).
 import { describe, it, expect } from 'vitest';
 import { dagSleutel, metMomentopname, resultaatOp, berekenWaardeReeks, MAX_MOMENTOPNAMES, WAARDE_DAGEN } from './portfolioWaarde';
 import type { PortfolioTrade } from './portfolioTypes';
@@ -91,5 +91,74 @@ describe('portfolioWaarde', () => {
     expect(vrij[vrij.length - 1]).toEqual({ tijd: nu, waarde: 100, berekend: false });
     expect(vrij.slice(0, -1).every(p => p.berekend && p.waarde === 100)).toBe(true);
     expect(WAARDE_DAGEN).toBe(365);
+  });
+
+  it('PW8: een positie zonder positief aantal telt niet mee in het resultaat, ook niet als de koers onbekend is', () => {
+    const open = (aantalCoins: number) => trade({ aantalCoins, openTijd: nu - DAG });
+    expect(resultaatOp([open(0)], () => null, nu)).toBe(0);
+    expect(resultaatOp([open(-1)], () => 120, nu)).toBe(0);
+    expect(resultaatOp([open(-1)], () => null, nu)).toBe(0);
+    expect(resultaatOp([open(1)], () => 120, nu)).toBe(20);
+  });
+
+  it('PW9: een trade zonder openingstijd verkort de reeks van de andere posities niet', () => {
+    const vandaag = new Date(2026, 5, 15).getTime();
+    const dagKoers = (d: number, close: number) => ({ tijd: new Date(2026, 5, 15 - d, 12).getTime(), close });
+    const koersen = { BTC: [dagKoers(3, 100), dagKoers(2, 110), dagKoers(1, 120)] };
+    const metBeide = [trade({ symbool: 'BTC', aantalCoins: 1, openTijd: vandaag - 3 * DAG }), trade({ id: 'oud', symbool: 'ETH' })];
+    const reeks = berekenWaardeReeks({ trades: metBeide, koersen, livePrijzen: { BTC: 130 }, momentopnames: [], nu, waardeNu: 1000 });
+    expect(reeks.filter(p => p.berekend).length).toBeGreaterThanOrEqual(3);
+    expect(reeks[reeks.length - 2].waarde).toBe(990);
+  });
+
+  it('PW10: zonder koers van nu voor een open positie wordt er niet teruggerekend en bevat de reeks geen onbekende waarden', () => {
+    const trades = [trade({ symbool: 'BTC', aantalCoins: 1, openTijd: nu - 3 * DAG })];
+    const koersen = { BTC: [{ tijd: nu - 2 * DAG, close: 110 }] };
+    const reeks = berekenWaardeReeks({ trades, koersen, livePrijzen: {}, momentopnames: [], nu, waardeNu: 1000 });
+    expect(reeks).toEqual([{ tijd: nu, waarde: 1000, berekend: false }]);
+  });
+
+  it('PW11: een dag waarvan het resultaat onbekend is geeft geen teruggerekend punt, en een opname van zo een dag is geen uitgangspunt', () => {
+    const vandaag = new Date(2026, 5, 15).getTime();
+    const einde = (d: number) => new Date(2026, 5, 15 - d, 23, 59, 59, 999).getTime();
+    // Alleen gisteren heeft een koers; de twee dagen daarvoor (positie al open) hebben er geen.
+    const trades = [trade({ symbool: 'BTC', aantalCoins: 1, openTijd: vandaag - 3 * DAG })];
+    const koersen = { BTC: [{ tijd: new Date(2026, 5, 14, 12).getTime(), close: 120 }] };
+    const reeks = berekenWaardeReeks({ trades, koersen, livePrijzen: { BTC: 130 }, momentopnames: [], nu, waardeNu: 1000 });
+    expect(reeks.some(p => p.tijd === einde(1))).toBe(true);
+    expect(reeks.some(p => p.tijd === einde(2) || p.tijd === einde(3))).toBe(false);
+    expect(reeks.some(p => p.tijd === einde(4))).toBe(true);
+    // Een opname op een dag zonder bekend resultaat levert geen punten op voor de dagen ervoor.
+    const gisteren = new Date(2026, 5, 14, 20).getTime();
+    const opname = [{ dag: dagSleutel(gisteren), tijd: gisteren, waarde: 2000 }];
+    const alleenOpname = berekenWaardeReeks({ trades, koersen: {}, livePrijzen: {}, momentopnames: opname, nu, waardeNu: null });
+    expect(alleenOpname).toEqual([{ tijd: gisteren, waarde: 2000, berekend: false }]);
+  });
+
+  it('PW12: opnames van vóór de oudste trade verlengen de reeks tot de oudste opname', () => {
+    const oud = new Date(2026, 5, 5, 9).getTime();
+    const reeks = berekenWaardeReeks({ trades: [], koersen: {}, livePrijzen: {}, momentopnames: [{ dag: dagSleutel(oud), tijd: oud, waarde: 700 }], nu, waardeNu: 1000 });
+    expect(reeks.find(p => p.tijd === oud)).toEqual({ tijd: oud, waarde: 700, berekend: false });
+    expect(reeks[0].tijd).toBeLessThanOrEqual(oud);
+    expect(reeks.filter(p => p.tijd > oud && p.tijd < nu).every(p => p.berekend)).toBe(true);
+  });
+
+  it('PW13: de reeks kijkt hooguit WAARDE_DAGEN dagen terug, ook bij oudere trades of opnames', () => {
+    const oud = nu - 500 * DAG;
+    const reeks = berekenWaardeReeks({ trades: [], koersen: {}, livePrijzen: {}, momentopnames: [{ dag: dagSleutel(oud), tijd: oud, waarde: 700 }], nu, waardeNu: 1000 });
+    expect(reeks[0].tijd).toBeGreaterThanOrEqual(nu - (WAARDE_DAGEN + 1) * DAG);
+    expect(reeks.length).toBeLessThanOrEqual(WAARDE_DAGEN + 2);
+    expect(reeks.some(p => p.tijd === oud)).toBe(false);
+  });
+
+  it('PW14: een teruggerekende dag wordt gemeten aan het einde van die kalenderdag', () => {
+    const gisterAvond = new Date(2026, 5, 14, 20).getTime();
+    const trades = [trade({ symbool: 'BTC', entryPrijs: 100, aantalCoins: 1, openTijd: gisterAvond })];
+    const koersen = { BTC: [{ tijd: new Date(2026, 5, 14, 21).getTime(), close: 110 }] };
+    const reeks = berekenWaardeReeks({ trades, koersen, livePrijzen: { BTC: 130 }, momentopnames: [], nu, waardeNu: 1000 });
+    const eindeGisteren = new Date(2026, 5, 14, 23, 59, 59, 999).getTime();
+    // Aan het einde van gisteren stond BTC op 110: 20 lager dan nu. Een middag zonder die positie zou 970 geven.
+    expect(reeks.find(p => p.tijd === eindeGisteren)).toEqual({ tijd: eindeGisteren, waarde: 980, berekend: true });
+    expect(reeks.find(p => p.tijd === new Date(2026, 5, 13, 23, 59, 59, 999).getTime())!.waarde).toBe(970);
   });
 });

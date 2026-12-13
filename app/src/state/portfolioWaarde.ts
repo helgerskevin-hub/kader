@@ -61,6 +61,7 @@ export function resultaatOp(
 ): number | null {
   let som = 0;
   for (const t of trades) {
+    // Mutation note (open survivor): `t.status !== 'open'` vervangen door true. Het verschilt alleen voor een open trade met een slotTijd, en de app zet slotTijd alleen bij het sluiten; er is geen regel voor wat Kader met zo een trade moet doen.
     const gesloten = t.status !== 'open' && typeof t.slotTijd === 'number';
     if (gesloten && t.slotTijd! <= tijd) {
       som += resultaatVan(t) ?? 0;
@@ -97,7 +98,6 @@ export interface WaardeInvoer {
 
 // De reeks, oudste eerst. Loopt van vandaag terug: elke dag zonder momentopname wordt afgeleid van
 // het dichtstbijzijnde bekende punt erna, zodat een gat in je opnames de lijn niet laat verspringen.
-// Mutation note (no difference found): de overgebleven mutanten in dit bestand zijn bewakingen die al door een eerdere regel afgevangen worden (een ontbrekende slotTijd of aantalCoins geeft al 0 of overslaan), de één dag extra waarmee de lus begint, en de ondergrens van de reeks bij een lege lijst. Tried: PW3 t/m PW7.
 export function berekenWaardeReeks(inv: WaardeInvoer): WaardePunt[] {
   const { trades, koersen, livePrijzen, momentopnames, nu, waardeNu } = inv;
   const perDag = new Map(momentopnames.map(m => [m.dag, m]));
@@ -120,6 +120,7 @@ export function berekenWaardeReeks(inv: WaardeInvoer): WaardePunt[] {
 
   // Gisteren en verder terug. Vandaag is hierboven al gedaan met de live waarde; zonder live waarde
   // telt de opname van vandaag als eerste punt.
+  // Mutation note (open survivor): `dag >= begin - DAG_MS` vervangen door `>`. Het verschilt alleen als een dageinde precies op `begin - DAG_MS` valt, dus als de oudste opname of trade om 23:59:59.999 valt; de extra dag vóór het oudste punt is dan weg.
   for (let dag = waardeNu !== null ? eindeVanDag(nu) - DAG_MS : eindeVanDag(nu); dag >= begin - DAG_MS; dag -= DAG_MS) {
     const tijd = Math.min(dag, nu);
     const opname = perDag.get(dagSleutel(tijd));
