@@ -40,6 +40,16 @@ onwaar, dus de R/R-filter liet de coin door).
 | P10 | De stapgrootte is positief en ongeveer een kwart procent van de prijs. |
 | P11 | `klem` houdt een waarde altijd binnen het bereik. |
 | P12 | Een greep kiest alleen een stop onder de koers en een doel erboven, en `bepaalStop` keurt elk punt in het bereik goed. |
+| P13 | Een R/R bestaat alleen als de stop echt verlies geeft en het doel echt winst; op de entry zelf is er geen R/R. |
+| P14 | De stapgrootte springt pas naar de volgende stap als het doel er echt boven ligt. |
+| P15 | Op het raster afronden laat een onbruikbare stap met rust en rondt anders af op de stap. |
+| P16 | Een veldtekst blijft binnen het bereik, op de rand zelf blijft hij staan, en een onbruikbare invoer geeft geen verzonnen tekst. |
+| P17 | Een niveau als tekst heeft nooit een exponent en nooit weggevallen cijfers voor de komma. |
+| P18 | De greep heeft zonder bruikbare entry of stap niets te slepen. |
+| P19 | Zonder koers en zonder grens heeft de stop alleen een onderkant (een stap boven nul); met een koers ligt hij minstens een stap eronder. |
+| P20 | Een eToro-grens zonder minimum houdt de stop een stap onder de basis, zonder maximum blijft de onderkant bij een stap boven nul. |
+| P21 | De live koers en het plafond houden de stop een stap eronder. |
+| P22 | Max bedrag blijft precies op het saldo staan als dat zonder kostenmarge uitkomt, en geeft bij een saldo onder een cent niets. |
 
 ## Sleutelkeuze (`engine/sleutelKeuze.regels.test.ts`)
 
@@ -50,6 +60,7 @@ onwaar, dus de R/R-filter liet de coin door).
 | S3 | Staan er twee complete paren, dan wint het echte vakje. |
 | S4 | Alleen een sleutel die uitsluitend in het echte vakje stond start in echt; al het andere start in demo. |
 | S5 | Een nieuwe publieke sleutel laat nooit de oude User Key staan; een zelf ingetypte User Key blijft altijd staan. |
+| S6 | Een spatie om de publieke sleutel telt niet als een andere sleutel, en een leeg voorgevuld veld wordt niet als gewist gemeld. |
 
 ## Analyse: stop en doel (`engine/analyzer.regels.test.ts`)
 
@@ -66,6 +77,47 @@ Voorwaarde bij A1: de koers staat niet volkomen stil. Bij een perfect vlakke ree
 afrondingsstofje en valt de stop door zwevende komma samen met de entry; de R/R is dan 0 en het
 signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar niet strikt.
 
+## Analyse: gedrag (`engine/analyzer.gedrag.test.ts`, `analyzer.markt.test.ts`, `analyzer.labels.*.test.ts`, `analyzer.sortering.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| A7 | Te weinig candles geven niets, precies het minimum wel. |
+| A8 | Zonder bruikbare ATR rekent Kader met 3% van de koers, met stop op minstens een halve ATR en het doel op 3 ATR (omkeer: 2 ATR). |
+| A9 | Een swing low ver weg trekt de stop niet voorbij 3 ATR (omkeer: 1 ATR). |
+| A10 | HaaltRRDrempel laat precies de drempel (met afrondingsmarge) toe, niets eronder en nooit NaN of oneindig. |
+| A11 | Een vlakke reeks scoort alleen op een gezonde RSI; EMA, prijs en MACD tellen pas bij een echte voorsprong. |
+| A12 | Een stijgende reeks scoort op trend, prijs boven EMA20 en MACD, en een koers in oververhitte RSI krijgt geen RSI-punten. |
+| A13 | Een dalende reeks krijgt in het momentumprofiel alleen de oversold-bonus. |
+| A14 | Volume telt vanaf 1,2x het gemiddelde van de 20 dagen ervoor (8 punten) en vanaf 1,5x (15 punten); de oudere dagen en de dag zelf tellen niet mee. |
+| A15 | Het omkeerprofiel beloont diepe oversold, capitulatievolume en een uitgerekte koers, en kent geen trendpunten. |
+| A16 | De eerste hogere bodem telt alleen als de low van de laatste dag boven de laagste low van de 10 dagen ervoor ligt. |
+| A17 | KOOP vraagt een score van minstens 55 en een R/R boven de drempel; met alleen het een of het ander blijft het WATCH. |
+| A18 | Sterk koop (highConviction) bestaat alleen met een hoge score in het momentumprofiel, en ontbreekt zonder volume of zonder R/R. |
+| A19 | Het plan van Markt zet de stop 3 ATR en het doel 9 ATR rond de koers van nu, met een instapbereik van 0,2 ATR. |
+| A20 | Zonder bruikbare koers van nu blijft de koers van de analyse staan, en zonder bruikbaar plan blijft de trade zoals hij was. |
+| A21 | De lopende dag is de laatste candle zolang er minder dan 24 uur voorbij is; een candle zonder tijd telt als afgesloten. |
+| A22 | De uitkomst rangschikt op score en daarna op R/R, laat coins zonder data weg en telt alleen coins met data als bekeken. |
+| A23 | TopN kapt de lijst af zonder de volledige lijst te verkleinen, en het standaardaantal is 20. |
+| A24 | De voortgang telt elke coin precies een keer, ook bij een fout, en de voorlopige top komt na elk blok van 6. |
+| A25 | Een fout in de voorlopige weergave laat de scan niet mislukken. |
+| A26 | Een Binance-coin krijgt het plan van Markt op de koers van de laatste afgesloten dag, een CoinGecko-coin houdt de eigen niveaus. |
+| A27 | Het ruwe signaal vraagt Binance, een score van minstens 55 en een open poort. |
+| A28 | Een kooplabel en sterk koop verschijnen als ze bewezen zijn en het ruwe signaal KOOP is. |
+| A29 | Sterk koop vraagt score 75 of meer, volume van minstens 1,3x, en het momentumprofiel. |
+| A30 | Sterk koop vraagt ook dat de R/R de drempel haalt. |
+| A31 | Het klimaat telt alleen de coins van het klimaatuniversum en BTC, en een gunstig klimaat opent de poort voor een ruw koopsignaal. |
+| A32 | Zonder BTC of met te weinig coins is er geen klimaat en dus geen ruw koopsignaal; de voorlopige top houdt de poort dicht tot het klimaat bekend is. |
+| A33 | Zonder opties scant analyseerMarkt het standaarduniversum, een coin zonder data valt weg en elke blok van 6 telt precies een keer. |
+| A34 | Een coin met een krappe stop (R/R 1 volgens de oude niveaus) blijft in de lijst en telt als voldoend, want de R/R-drempel van scoorCandles geldt niet voor Markt. |
+| A35 | In het omkeerprofiel geeft een koers 1 tot 2 ATR onder de EMA20 5 punten en meer dan 2 ATR 10 punten. |
+| A36 | Een versnellend MACD-histogram in het momentumprofiel geeft 5 punten extra bovenop MACD bullish. |
+| A37 | Het histogram moet negatief en oplopend zijn voor de bonus van het omkeerprofiel; een positief histogram telt niet. |
+| A38 | Bij een score van 75 of meer is sterk koop uit als de EMA20 niet boven de EMA50 ligt, of als de MACD niet bullish is. |
+| A39 | Trend, MACD en volume alleen zijn niet genoeg voor sterk koop: de score moet ook 75 halen. |
+| A40 | Een RSI tussen 25 en 30 is diep oversold maar nog niet extreem: 25 punten in plaats van 35. |
+| A41 | Sterk koop staat voor al het andere, daarna gaat de volgorde op score. |
+| A42 | Een enkele coin geeft zijn analyse met de bron die de data leverde, en zonder data niets. |
+
 ## Radar (`engine/momentum.regels.test.ts`, `radarNiveaus`)
 
 | Code | Regel |
@@ -74,6 +126,13 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | M2 | De R/R van het radarplan is altijd het vaste doel (3), ook teruggerekend uit de niveaus. |
 | M3 | NaN, nul of negatief als koers of ATR geeft geen niveaus. |
 | M4 | Een ATR waarvan de stop de hele koers zou beslaan geeft geen niveaus. |
+| M5 | Het rendement bestaat alleen met genoeg dagen en met een koers boven nul aan allebei de kanten. |
+| M6 | De volumetrend vergelijkt de laatste 7 met de laatste 30 dagen, bestaat vanaf 30 dagen en niet zonder volume. |
+| M7 | De relatieve sterkte is het eigen 30-dagenrendement min dat van BTC, en bestaat niet zonder een van beide. |
+| M8 | De afstand tot de 90-dagen-high telt de laatste 90 high's, is nooit positief en bestaat alleen met een high boven nul. |
+| M9 | De trendconsistentie telt de dagen boven de EMA20 over de laatste 30 dagen, pas vanaf 50 dagen, en een vlakke reeks staat nergens boven. |
+| M10 | Het radarplan eist een koers en ATR boven nul en een stop die onder de koers blijft; op de grens zelf is er geen plan. |
+| M11 | De redenen op de kaart zeggen waar de koers staat, hoeveel hij in 30 dagen deed en hoe dat zich tot bitcoin verhoudt. |
 
 ## eToro-limieten (`engine/etoroLimieten.regels.test.ts`)
 
@@ -86,6 +145,10 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | E5 | Een aangepaste stop ligt onder de basis, boven nul, en precies op de grens die eToro eist. |
 | E6 | Een stop binnen de grenzen van eToro blijft ongemoeid. |
 | E7 | `etoroNiveaus` houdt de stop onder de entry met een eindige R/R; zonder limiet blijft Kaders eigen stop staan. |
+| E8 | Een koop-config zonder hefboomlijst of zonder symbool levert geen limiet op; een verbod op stop aanpassen komt altijd terug als niet bewerkbaar. |
+| E9 | De uitleg bij een stop aan de verkeerde kant zegt aan welke prijs hij hangt (koers of aankoopprijs). |
+| E10 | De uitleg bij een aangepaste stop noemt de grens, de afstand en de prijs waarvan hij gemeten wordt. |
+| E11 | EtoroNiveaus meldt alleen een aangepaste stop als eToro hem echt verschoof, en een vaste stop alleen als eToro hem niet laat zetten. |
 
 ## Spread (`engine/spread.regels.test.ts`)
 
@@ -96,6 +159,10 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | SP3 | Terugrekenen naar Kaders koers houdt bid onder ask; een onbruikbare factor verandert niets. |
 | SP4 | De spread in R is nooit negatief en bestaat alleen met een stop onder de entry. |
 | SP5 | De R/R na spread is nooit hoger dan zonder spread. |
+| SP6 | Een koers uit een omhulsel of een lijst met rommel wordt gelezen of netjes geweigerd, nooit een fout. |
+| SP7 | Een oneindige ask of bid geeft geen koers; een ask gelijk aan de bid mag wel. |
+| SP8 | De R/R na spread bestaat alleen met een stop onder de entry en een risico boven nul. |
+| SP9 | De spread in R bestaat niet bij een stop op de entry of een negatief risico. |
 
 ## Statistieken en portfoliowaarde (`state/statistieken.regels.test.ts`)
 
@@ -109,6 +176,85 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | ST6 | Het werkelijke resultaat van eToro (inclusief kosten) gaat altijd voor op het bruto koersverschil. |
 | ST7 | Het totaalresultaat is de som van de afzonderlijke resultaten. |
 | ST8 | De portfoliowaarde zakt nooit onder nul; demo-geld wordt nooit bij echt geld opgeteld. |
+| ST9 | Met een eToro-omgeving telt alleen wat in die omgeving bij eToro staat, en een ontbrekende omgeving is echt. |
+| ST10 | Een positie met aantal en live koers telt met ingelegd en ongerealiseerd resultaat, een zonder op kostprijs, en zonder allebei telt hij niet mee. |
+| ST11 | Zonder positie met live koers is er geen ongerealiseerd percentage, en het verlies drukt de waarde nooit onder nul. |
+| ST12 | Het resultaat van een trade zonder resultaat van eToro en zonder aantal coins is onbekend, en een onbekend resultaat telt niet als nul in het totaal. |
+
+## Open risico (`state/openRisico.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| OR1 | Het open risico is het verlies bij de stop, (instap min stop) maal het aantal, opgeteld over alle open posities. |
+| OR2 | Zonder aantal coins rekent het risico met het bedrag gedeeld door de instap, en een positie zonder bruikbaar aantal telt nergens mee. |
+| OR3 | Een positie zonder stop staat apart, en een stop op of boven de instap kost geen inleg meer. |
+| OR4 | Gesloten trades tellen niet mee, en in Demo tellen alleen eToro-trades. |
+| OR5 | Het open risico als percentage van het kapitaal bestaat alleen met een kapitaal boven nul. |
+| OR6 | Een percentage wordt op een decimaal getoond met een procentteken. |
+
+## Rem na verliezen (`state/verliesRem.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| VR1 | Drie verliestrades op rij zetten de rem 24 uur aan, gerekend vanaf de laatste sluiting. |
+| VR2 | Met minder dan drie beoordeelbare trades is er geen rem. |
+| VR3 | De grens ligt op -0,25 R: precies daarop is een verlies, net erboven niet. |
+| VR4 | Alleen de drie laatste sluitingen tellen, ongeacht de volgorde van de lijst; een winst als laatste breekt de reeks. |
+| VR5 | Open trades, trades zonder sluittijd en trades zonder R tellen niet mee. |
+| VR6 | De rem loopt precies 24 uur en stopt als de gebruiker hem voor deze reeks ophief. |
+| VR7 | In Demo tellen handmatige trades niet mee voor de rem. |
+| VR8 | De remtekst noemt vandaag of morgen en de tijd met voorloopnullen. |
+
+## Kapitaalverdeling (`state/kapitaalVerdeling.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| KV1 | Een copy-herkomst telt alleen voor de gekozen omgeving en alleen met een positionID. |
+| KV2 | Een Kader-copy wordt gewaardeerd op aantal maal live koers, zonder aantal of koers op het bedrag, en anders op nul. |
+| KV3 | Alleen open eToro-posities van de gekozen omgeving met een herkende copy tellen mee. |
+| KV4 | Een ontbrekende omgeving op een trade is echt. |
+| KV5 | Het geld in CopyTrader-relaties telt bij het totaal op en is nooit negatief. |
+
+## Orderuitkomsten (`state/orderUitkomsten.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| OU1 | Een order wordt opgevraagd zolang hij een orderId heeft, nog niet definitief is en binnen 24 uur is geplaatst. |
+| OU2 | Per sync gaan er hooguit vijf orders langs, de langst niet opgevraagde eerst en nooit opgevraagde voorop. |
+| OU3 | Een uitkomst is meldenswaard als hij definitief is en niet gevuld. |
+| OU4 | Een gevulde order blijft een dag staan en alles blijft een week, gerekend vanaf het plaatsen. |
+| OU5 | Een wachtende order geldt alleen als afgerond met een eigen order met hetzelfde id, dezelfde omgeving en een definitieve status. |
+| OU6 | Na een verse eigen order in dezelfde omgeving wordt tien minuten extra vaak gesynct, tot de uitkomst definitief is. |
+| OU7 | De uitleg noemt koop of verkoop, het bedrag in dollars, de status in gewone taal en de reden van eToro. |
+| OU8 | Zonder status zegt de uitleg dat eToro de order nog niet bevestigde, met datum en tijd van het plaatsen. |
+| OU9 | Het advies hangt af van koop of verkoop en van gedeeltelijk uitgevoerd (9 en 10) of niet. |
+| OU10 | De melding na annuleren hangt aan de opgevraagde status, en alleen een echte annulering geeft succes. |
+
+## Resultaat per periode (`state/periodeResultaat.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| PR1 | De periode begint op een vaste afstand terug, de dag op middernacht van vandaag en alles heeft geen begin. |
+| PR2 | De referentiekoers is de laatste geldige slotkoers op of voor het tijdstip, ongeacht de volgorde van de reeks. |
+| PR3 | Punten met een onbruikbare slotkoers (nul, negatief, oneindig, geen getal) worden overgeslagen. |
+| PR4 | Het gerealiseerde resultaat telt alleen trades die in de periode sloten, en zonder slotTijd alleen bij alles. |
+| PR5 | Het resultaat van eToro gaat voor, anders het koersverschil op de exit, anders op doel of stop, en zonder aantal telt het niet als nul in het bedrag. |
+| PR6 | Een open positie telt mee met aantal en live koers, en zonder een van beide helemaal niet. |
+| PR7 | Binnen een periode is de referentie de koers op de grens voor een positie die er al was, en de entry voor een nieuwere. |
+| PR8 | Een positie op precies de grens telt als nieuw (entry), en zonder openingstijd of zonder historie telt hij niet mee en wordt dat gemeld. |
+| PR9 | De status is leeg zonder iets te melden, deels als een positie geen referentie had, alleen-gerealiseerd als geen enkele meetelde, en het percentage heeft een basis nodig. |
+
+## Waardereeks (`state/portfolioWaarde.regels.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| PW1 | De dagsleutel is de lokale kalenderdag als JJJJ-MM-DD met voorloopnullen. |
+| PW2 | Per kalenderdag blijft een momentopname over, de laatste wint, de lijst blijft op tijd gesorteerd en begrensd. |
+| PW3 | Het resultaat op een moment is het gerealiseerde van wat toen al sloot plus de koersbeweging van wat toen open stond. |
+| PW4 | Een positie zonder openingstijd, van na het moment, zonder aantal of dichtgegaan zonder slottijd blijft buiten het resultaat. |
+| PW5 | Een open positie zonder koers maakt het resultaat onbekend in plaats van een gat te laten vallen. |
+| PW6 | De reeks eindigt met de waarde van nu, een echte opname gaat voor terugrekenen, en teruggerekende dagen verschuiven met wat er sindsdien verdiend is. |
+| PW7 | Zonder waarde van nu eindigt de reeks bij de opname van vandaag, en zonder bekende punten blijft hij leeg. |
 
 ## Advies per trade (`state/advies.test.ts`)
 
@@ -135,4 +281,8 @@ en nul bij een vlakke reeks; een lege reeks geeft een lege uitkomst.
 
 - Ze meten niet of het algoritme geld oplevert; daarvoor zijn `backtest.ts` en de metingen in `docs/metingen.md`.
 - Beslislogica in `notifications/tradeChecks.ts` is nog niet apart toetsbaar; dat volgt in een eigen stap (verplaatsen naar een pure module).
-- Mutatietesten (kloppen de tests ook echt als de code stukgaat?) volgen in een eigen stap; `qa.json` krijgt dan een `mutation`-opdracht.
+- Ze bewijzen niet dat elke regel in de code zit; dat doen de mutatietests (zie hieronder). Een overlevende mutant die geen verschil in gedrag maakt staat als `Mutation note` bij de code, met wat er geprobeerd is.
+
+## Mutatietests
+
+`npm --prefix app run mutation` (StrykerJS) past de code op honderden plekken aan en kijkt of een test dan rood wordt. Een mutant die overleeft betekent dat een gedrag niet getest is, of dat de wijziging echt geen verschil maakt. Voor de geldbestanden (planInGeld, sleutelKeuze, analyzer, momentum, etoroLimieten, spread, statistieken, openRisico, verliesRem, kapitaalVerdeling, orderUitkomsten, periodeResultaat, portfolioWaarde) is elke overlevende mutant bekeken: ofwel gedood met een regel hierboven, ofwel als `Mutation note (no difference found)` of `Mutation note (open survivor)` bij de code vastgelegd. Een nieuwe regel hoort bij een overlevende mutant die gedrag raakt; een test die alleen de implementatie naschrijft telt niet.
