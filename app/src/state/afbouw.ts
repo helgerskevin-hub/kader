@@ -95,7 +95,10 @@ export function bepaalAfbouwAdvies(
   klimaat: Klimaat | null,
 ): AfbouwAdvies | null {
   if (livePrijs === undefined || !markt) return null;
-  if (trade.stopLoss <= 0 || trade.takeProfit <= 0) return null;
+  // Entry, stop en doel moeten eindige getallen boven nul zijn. Een vergelijking met NaN is altijd
+  // onwaar, dus zonder deze controle kwam een trade met een NaN-stop of NaN-doel door de vormcontrole
+  // hieronder en kreeg hij gewoon advies.
+  if (![trade.entryPrijs, trade.stopLoss, trade.takeProfit].every(w => Number.isFinite(w) && w > 0)) return null;
 
   // Vormcontrole: stop < entry < doel. Klopt dat niet, dan is de trade niet te beoordelen en
   // zwijgen we, in plaats van een advies te geven dat de verkeerde kant op wijst.
