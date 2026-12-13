@@ -3,7 +3,7 @@
 // sluitdag weer verkocht. Dat is eerlijker dan BTC over de hele periode: het rekent alleen met de
 // momenten waarop jouw geld echt in de markt zat.
 //
-// Puur, met een self-check onderaan: `npx tsx src/state/benchmark.ts` vanuit app/.
+// Puur, met tests in benchmark.test.ts.
 
 import type { Candle } from '../engine/types';
 import type { PortfolioTrade } from './portfolioTypes';

@@ -2,7 +2,7 @@
 // Risico gaat voor: eerst je open posities beschermen (winst nemen bij je doel, stop optrekken),
 // pas daarna een nieuw signaal. Is er niets, dan zegt de kaart dat ook: niets doen is ook een plan.
 //
-// Puur, met een self-check onderaan: `npx tsx src/state/eenDing.ts` vanuit app/.
+// Puur, met tests in eenDing.test.ts.
 //
 // Geen "winst nemen bij omslaand momentum": meting L (docs/metingen.md) liet zien dat dat niets
 // oplevert boven wachten op doel of stop.

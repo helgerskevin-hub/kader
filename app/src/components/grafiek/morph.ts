@@ -1,6 +1,6 @@
 // Rekenwerk achter het morphen van de koerslijn bij een periodewissel. Apart van PrijsGrafiek.tsx
 // omdat dat bestand react-native binnentrekt en niet in Node draait; dit bestand wel, met de
-// self-check onderaan.
+// tests in morph.test.ts.
 //
 // Twee lijnen kun je alleen punt voor punt in elkaar laten overlopen als ze evenveel punten op
 // dezelfde x-posities hebben. 1M heeft 31 punten, Alles er 200. Beide naar een vast aantal (zeg

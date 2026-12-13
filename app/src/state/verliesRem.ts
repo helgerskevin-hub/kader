@@ -5,7 +5,7 @@
 // Een trade telt als verlies vanaf -0.25 R: wie net onder zijn instap sluit heeft geen echte klap
 // gehad. Trades zonder R (geen stop, zie behaaldeRR) zijn niet te beoordelen en slaan we over.
 //
-// Self-check onderaan: `npx tsx src/state/verliesRem.ts` vanuit app/.
+// Tests: verliesRem.test.ts.
 
 import type { PortfolioTrade } from './portfolioTypes';
 import { behaaldeRR } from './statistieken';

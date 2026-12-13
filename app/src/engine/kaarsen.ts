@@ -1,5 +1,5 @@
 // Rekenwerk achter de candle-weergave van de prijsgrafiek. Apart van PrijsGrafiek.tsx omdat dat
-// bestand react-native binnentrekt en niet in Node draait; dit bestand wel, met de self-check
+// bestand react-native binnentrekt en niet in Node draait; dit bestand wel, met de tests in kaarsen.test.ts
 // onderaan.
 //
 // Twee vragen: heeft deze reeks echte candles, en hoeveel candles passen er in de breedte?

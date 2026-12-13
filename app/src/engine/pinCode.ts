@@ -1,6 +1,6 @@
 // De pincode zelf, puur: keuren, hashen en controleren. Geen React, geen opslag en geen native
 // imports. De sleutelafleiding (PBKDF2) wordt geïnjecteerd: in de app is dat
-// KaderBeveiligingModule.pbkdf2Sha256Hex, in de self-check onderaan Node's crypto.pbkdf2Sync.
+// KaderBeveiligingModule.pbkdf2Sha256Hex, in pinCode.test.ts Node's crypto.pbkdf2Sync.
 // Wat er in de kluis staat (PinRecord) en de constanten komen uit het contract.
 import {
   Kdf,

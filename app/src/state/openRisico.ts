@@ -3,7 +3,7 @@
 // is 0: die positie kan je geen inleg meer kosten. Een positie zonder stop heeft geen grens, en
 // die tellen we apart in plaats van er een getal voor te verzinnen.
 //
-// Self-check onderaan: `npx tsx src/state/openRisico.ts` vanuit app/.
+// Tests: openRisico.test.ts.
 
 import type { PortfolioTrade } from './portfolioTypes';
 

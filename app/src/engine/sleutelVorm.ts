@@ -3,7 +3,7 @@
 // een dag een goede sleutel weigeren. Wat hier wel gevangen wordt zijn de gewone plakfouten: een
 // halve regel, een spatie midden in, of per ongeluk een hele zin uit de mail van eToro.
 //
-// Deze module is puur en draait onder `npx tsx` voor de self-check. De sleutel zelf komt nooit in
+// Deze module is puur en draait onder Node in sleutelVorm.test.ts. De sleutel zelf komt nooit in
 // een hint terecht, alleen het aantal tekens.
 
 export interface SleutelBeoordeling {

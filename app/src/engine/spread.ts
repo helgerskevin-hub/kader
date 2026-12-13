@@ -6,7 +6,7 @@
 // Alleen met een live koers uit de eToro-koppeling. Zonder koppeling of bij een fout toont Kader
 // niets: een geschatte spread is erger dan geen spread.
 //
-// Self-check onderaan: `npx tsx src/engine/spread.ts` vanuit app/.
+// Tests: spread.test.ts.
 
 // Vanaf hier kleurt de regel oranje: dan eet de spread ongeveer de helft van het gemiddelde
 // voordeel per signaal op.

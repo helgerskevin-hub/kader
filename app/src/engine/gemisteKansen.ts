@@ -1,6 +1,6 @@
 // Gemiste kansen: signalen van Kader die hun doel haalden terwijl jij niet kocht, en eerlijk
 // daarnaast de stops die je zo ontweek. Samen zeggen ze of niet-kopen je geld kostte of juist
-// scheelde. Puur, met een self-check onderaan: `npx tsx src/engine/gemisteKansen.ts` vanuit app/.
+// scheelde. Puur, met tests in gemisteKansen.test.ts.
 
 import type { GelogdSignaal } from './signaalLog';
 import type { PortfolioTrade } from '../state/portfolioTypes';

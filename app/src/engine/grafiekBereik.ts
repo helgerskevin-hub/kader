@@ -3,7 +3,7 @@
 // Apart van de grafiek zelf omdat het rekenwerk is dat fout kan gaan op de randen: een bron die
 // minder historie teruggeeft dan de knop belooft, candles zonder tijdstempel, of een filter dat zo
 // weinig punten overhoudt dat er geen lijn meer te tekenen valt. PrijsGrafiek.tsx trekt
-// react-native binnen en draait daardoor niet in Node; dit bestand wel, met de self-check onderaan.
+// react-native binnen en draait daardoor niet in Node; dit bestand wel, met de tests in grafiekBereik.test.ts.
 //
 // Achtergrond: de grafiek toonde altijd de laatste 90 candles, zonder keuze. Bij Binance is dat
 // ongeveer drie maanden, en dat blijft hier de standaard, zodat het scherm er hetzelfde uitziet

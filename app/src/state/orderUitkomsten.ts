@@ -4,7 +4,7 @@
 // geannuleerd of geweigerd. Dat laatste wil de gebruiker weten zonder zelf bij eToro te kijken.
 //
 // Dit bestand is bewust puur (geen netwerk, geen AsyncStorage), net als lopendeOrders.ts, zodat de
-// opvraag- en opruimregels los te draaien zijn met de self-check onderaan.
+// opvraag- en opruimregels los te draaien zijn met de tests in orderUitkomsten.test.ts.
 import { EtoroOmgeving, WachtendeOrder, isDefinitieveStatus, statusInGewoneTaal } from '../engine/etoro';
 import { fmtBedrag } from '../engine/format';
 

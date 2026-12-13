@@ -2,7 +2,7 @@
 // verzinnen we niet: ze komen per instrument uit POST /api/v2/trading/info/eligibility.
 //
 // Dit bestand is bewust puur (geen netwerk, geen AsyncStorage): het ophalen zit in etoro.ts en het
-// cachen in state/useStopLossLimiet.ts, zodat de rekenregels los te draaien zijn met de self-check
+// cachen in state/useStopLossLimiet.ts, zodat de rekenregels los te draaien zijn met de tests in etoroLimieten.test.ts
 // onderaan.
 import { fmtPrijs } from './format';
 

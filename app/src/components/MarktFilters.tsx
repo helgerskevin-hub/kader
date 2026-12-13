@@ -16,7 +16,7 @@ export type RsiFilter = 'alle' | 'oversold' | 'overbought';
 // de engine: de score blijft ongemoeid en zonder dit filter ziet het scherm er precies zo uit als
 // altijd. Zie de openstaande keuze in TODO.md.
 //
-// RsFilter en magDoorRsFilter staan in engine/relatieveSterkte.ts, bij de grenzen en de self-check.
+// RsFilter en magDoorRsFilter staan in engine/relatieveSterkte.ts, bij de grenzen en de tests.
 
 export interface MarktFilterState {
   rsi: RsiFilter;

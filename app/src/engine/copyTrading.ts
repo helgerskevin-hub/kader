@@ -1,6 +1,6 @@
 // Alle rekenregels van de Copy-tab, zonder netwerk en zonder UI. Wat hier staat beslist welke
 // traders je te zien krijgt, welke van hun trades nieuw zijn en of een trade nog te kopiëren is.
-// Puur gehouden zodat de self-check onderaan alles kan naspelen zonder eToro-sleutel.
+// Puur gehouden zodat de tests in copyTrading.test.ts alles kunnen naspelen zonder eToro-sleutel.
 //
 // Bron van de velden: eToro's API-documentatie (api-portal.etoro.com), nog niet tegen een echte
 // respons gemeten. Waar de eenheid onzeker is (fractie of procent) staat dat erbij, en leest
@@ -447,7 +447,6 @@ export function copyReferentie(): string {
   return `kader-${staart}`;
 }
 
-// ponytail: self-check ipv testframework, run met `npx tsx src/engine/copyTrading.ts` vanuit app/
 // ---------- Kaders eigen trackrecord ----------
 // Wat een favoriet deed sinds je hem een ster gaf, gemeten door Kader zelf: elke long-trade in een
 // Kader-coin met de instap van de trader, en als uitstap de koers op het moment dat Kader zag dat de

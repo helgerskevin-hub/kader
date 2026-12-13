@@ -7,8 +7,7 @@
 //
 // De ring hierboven komt uit berekenVerdeling, dezelfde functie als de kaart die je aantikte. Dat
 // is met opzet: het bedrag boven aan dit scherm moet exact het bedrag zijn dat de kaart in het gat
-// van haar ring zet, anders gelooft niemand meer een van beide. verdeling.ts bewaakt dat met een
-// self-check.
+// van haar ring zet, anders gelooft niemand meer een van beide. verdeling.test.ts bewaakt dat.
 //
 // In het gat van DEZE ring staat daarom iets anders: het ongerealiseerde resultaat over je inleg.
 // Twee keer hetzelfde bedrag op één scherm zetten (boven de ring en er nog eens in) voegt niets toe,

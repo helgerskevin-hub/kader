@@ -9,7 +9,7 @@
 // Verschil met de meting dat je moet kennen: de meting stapt in op de open van de dag na het
 // signaal, dit logboek op de koers van het moment dat de scan liep.
 //
-// Puur, met een self-check onderaan: `npx tsx src/engine/volglijstLog.ts` vanuit app/.
+// Puur, met tests in volglijstLog.test.ts.
 
 import type { Opportunity } from './types';
 import type { Klimaat } from './marktklimaat';

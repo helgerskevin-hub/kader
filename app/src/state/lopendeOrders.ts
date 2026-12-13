@@ -6,7 +6,7 @@
 // mogelijk twee keer.
 //
 // Dit bestand is bewust puur (geen netwerk, geen AsyncStorage), zodat de opruimregels los te
-// draaien zijn met de self-check onderaan.
+// draaien zijn met de tests in lopendeOrders.test.ts.
 import { PortfolioTrade } from './portfolioTypes';
 import { EtoroOmgeving } from '../engine/etoro';
 

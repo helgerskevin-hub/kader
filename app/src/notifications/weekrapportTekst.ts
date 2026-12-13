@@ -1,5 +1,5 @@
-// De tekst van het weekrapport (notifications/weekrapport.ts), puur zodat de self-check onderaan
-// los draait: `npx tsx src/notifications/weekrapportTekst.ts` vanuit app/.
+// De tekst van het weekrapport (notifications/weekrapport.ts), puur zodat het los te toetsen is in
+// weekrapportTekst.test.ts.
 
 import type { PortfolioTrade } from '../state/portfolioTypes';
 import { behaaldeRR } from '../state/statistieken';

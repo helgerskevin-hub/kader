@@ -211,7 +211,7 @@ export function demoPad(pad: string): string {
 // melding eromheen al veel uitgebreider doet.
 //
 // Geëxporteerd omdat dit de enige regel is die bepaalt of er rauwe API-tekst in beeld komt; los te
-// toetsen met de self-check onderaan dit bestand.
+// toetsen met de tests in etoro.test.ts.
 export function eigenlijkeFoutreden(body: string): string {
   const kaal = body.trim();
   if (!kaal) return '';
@@ -465,7 +465,7 @@ function wachtendeLijsten(portfolio: EtoroPortfolioRespons): { soort: OrderSoort
 }
 
 // Pure functie zodat de randgevallen (geen orderlijst, een order zonder leesbaar bedrag, een
-// negatief saldo) in de self-check onderaan getoetst kunnen worden.
+// negatief saldo) in etoro.test.ts getoetst kunnen worden.
 export function bepaalSaldoStand(portfolio: EtoroPortfolioRespons): SaldoStand {
   const cp = portfolio.clientPortfolio;
   const credit = cp?.credit;
@@ -600,7 +600,7 @@ export interface WachtendeOrderRuw {
 
 export type WachtendeOrder = WachtendeOrderRuw & { symbool: string; naam: string; omgeving: EtoroOmgeving };
 
-// Pure functie: de veldnamen zijn nog niet gemeten, dus de leesregels moeten in de self-check staan.
+// Pure functie: de veldnamen zijn nog niet gemeten, dus de leesregels moeten in etoro.test.ts staan.
 // Shortorders (isBuy expliciet false) vallen eruit: Kader doet niets met shorts.
 export function leesWachtendeOrders(portfolio: EtoroPortfolioRespons): WachtendeOrderRuw[] {
   return (wachtendeLijsten(portfolio) ?? []).filter(({ order }) => order.isBuy !== false).map(({ soort, order }) => {
@@ -696,7 +696,7 @@ export interface ZoekTreffer {
 const ZOEK_VELDEN = 'internalSymbolFull,instrumentId,internalAssetClassName,isDelisted,isBuyEnabled,isInternalInstrument';
 
 // Welke van de zoektreffers is de coin die de gebruiker bedoelt? Pure functie, zodat de regels
-// hieronder in de self-check staan in plaats van alleen in een API-respons die niemand kan naspelen.
+// hieronder in etoro.test.ts staan in plaats van alleen in een API-respons die niemand kan naspelen.
 //
 // Gemeten: zoeken op "BTC" geeft 53 treffers, waaronder BTCEUR, BTCJPY en futures als BTC.DEC29.
 // Alleen een exacte match op internalSymbolFull is de coin zelf, en isBuyEnabled staat op alle

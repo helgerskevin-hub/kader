@@ -2,7 +2,7 @@
 // bij hun stop of doel staan. Puur rekenwerk zonder React of opslag; de app en de achtergrondtaak
 // rekenen dit uit en bewaren het, de widget zelf tekent alleen wat er bewaard is.
 //
-// Self-check onderaan: `npx tsx src/state/widgetStand.ts` vanuit app/.
+// Tests: widgetStand.test.ts.
 
 import { PortfolioTrade, bronVan } from './portfolioTypes';
 import { behaaldeRR, resultaatVan } from './statistieken';

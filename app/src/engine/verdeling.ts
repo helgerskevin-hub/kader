@@ -120,7 +120,7 @@ export function berekenVerdeling(
 // Zelfde weegregel als berekenVerdeling hierboven, en dat is geen toeval maar een eis: totaalUsd,
 // gewaardeerd en zonderLivePrijs moeten op dezelfde invoer exact gelijk zijn aan die van
 // berekenVerdeling. Anders staat er op het detailscherm een ander totaal dan in het gat van de ring
-// die je aantikte, en dan gelooft niemand meer een van beide. De self-check bewaakt dat.
+// die je aantikte, en dan gelooft niemand meer een van beide. De tests in verdeling.test.ts bewaken dat.
 // ============================================================================
 
 export interface CoinRegel {

@@ -2,7 +2,7 @@
 // sluitingsmeldingen (notifications/sluitingen.ts) nodig hebben.
 //
 // Bewust puur (geen React Native, geen AsyncStorage, geen netwerk), net als lopendeOrders.ts, zodat
-// de regels los te draaien zijn met de self-check onderaan.
+// de regels los te draaien zijn met de tests in sluitReden.test.ts.
 import { PortfolioTrade } from './portfolioTypes';
 
 export type SluitReden = 'stop' | 'doel' | 'handmatig';

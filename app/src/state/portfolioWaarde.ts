@@ -10,7 +10,7 @@
 //      resultaat van wat je in de tussentijd sloot, plus hoeveel de posities van toen bewogen.
 //      Stortingen en opnames kent Kader niet, dus die zitten er niet in. De grafiek zegt dat erbij.
 //
-// Puur rekenwerk zonder React of opslag, zodat de self-check onderaan in Node draait.
+// Puur rekenwerk zonder React of opslag, zodat de tests in portfolioWaarde.test.ts in Node draaien.
 import { PortfolioTrade } from './portfolioTypes';
 import { resultaatVan } from './statistieken';
 import { KoersPunt, koersOp } from './periodeResultaat';

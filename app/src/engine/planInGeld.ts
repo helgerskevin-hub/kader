@@ -1,6 +1,6 @@
 // Het plan van Kader in dollars: wat je verliest als de stop geraakt wordt en wat je wint bij het
 // doel, voor het bedrag dat je nu intikt. Plus de rekenregels achter de grepen in het venster
-// Stop en doel. Bewust puur (geen UI, geen netwerk), zodat de self-check onderaan los te draaien is.
+// Stop en doel. Bewust puur (geen UI, geen netwerk), zodat de tests in planInGeld.test.ts hem los kunnen draaien.
 //
 // Alles rekent zonder hefboom, net als de rest van Kader: je aantal coins is bedrag / entry, en
 // elk resultaat is aantal * (koers - entry).

@@ -1,7 +1,7 @@
 // Discipline: hield je je aan het plan waarmee je een trade opende? Per gesloten trade de afwijking,
 // en over een periode een score en wat afwijken je kostte in R.
 //
-// Puur (geen React Native, geen opslag), met een self-check onderaan, net als sluitReden.ts.
+// Puur (geen React Native, geen opslag), met tests in discipline.test.ts, net als sluitReden.ts.
 //
 // Het plan is: stop en doel staan vast bij opening, en de trade eindigt op een van de twee. Een stop
 // optrekken (break-even, winst vastzetten) telt niet als afwijking: het verkleint je risico. Kader

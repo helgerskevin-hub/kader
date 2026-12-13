@@ -5,7 +5,7 @@
 // weddenschappen is het effectieve aantal posities: n / (1 + (n - 1) * gemiddelde onderlinge
 // correlatie). Vijf posities die perfect samen bewegen zijn er dan één; vijf onafhankelijke vijf.
 //
-// Puur, met een self-check onderaan: `npx tsx src/engine/correlatie.ts` vanuit app/.
+// Puur, met tests in correlatie.test.ts.
 
 import type { Candle } from './types';
 

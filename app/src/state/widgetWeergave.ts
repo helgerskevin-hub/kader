@@ -9,7 +9,7 @@ import type { WidgetVolgorde } from './widgetStand';
 // je bedragen uit, dan valt de widget terug op procenten en het open resultaat. Zo bestaat er geen
 // stand waarin een keuze stil niets doet.
 //
-// Self-check onderaan: `npx tsx src/state/widgetWeergave.ts` vanuit app/.
+// Tests: widgetWeergave.test.ts.
 
 export type WidgetIndeling = 'resultaat' | 'vermogen';
 export type WidgetHoofdgetal = 'pct' | 'usd' | 'r';

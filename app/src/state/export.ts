@@ -12,7 +12,7 @@
 // de betreffende dag (EUR/USD uit Binance's EURUSDT-dagcandles, openingskoers van de dag). Is die
 // er niet, dan blijft het eurobedrag leeg: een verzonnen koers is erger dan geen koers.
 //
-// Self-check onderaan: `npx tsx src/state/export.ts` vanuit app/.
+// Tests: export.test.ts.
 
 import type { PortfolioTrade } from './portfolioTypes';
 import { behaaldeRR, resultaatVan } from './statistieken';
