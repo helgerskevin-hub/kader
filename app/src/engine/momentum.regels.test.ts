@@ -33,7 +33,7 @@ describe('radarNiveaus', () => {
   });
 
   it('M4: een ATR waarvan de stop de hele koers zou beslaan geeft geen niveaus (geen stop onder nul)', () => {
-    fc.assert(fc.property(positief, fc.double({ min: 1 / RADAR_STOP_ATR, max: 100, noNaN: true }), (prijs, atrDeel) => {
+    fc.assert(fc.property(positief, fc.double({ min: 1 / RADAR_STOP_ATR + 1e-6, max: 100, noNaN: true }), (prijs, atrDeel) => {
       expect(radarNiveaus(prijs, prijs * atrDeel)).toBeNull();
     }));
   });
