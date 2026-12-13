@@ -5,6 +5,7 @@ on:
     branches: ['main']
     paths:
       - 'app/src/**'
+      - 'app/scripts/**/*.test.ts'
       - 'app/stryker.config.json'
       - 'app/vitest.config.mts'
       - 'app/tsconfig.json'
@@ -16,14 +17,15 @@ on:
 concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: true
-permissions:
-  contents: read
+permissions: {}
 jobs:
   mutation:
     # Doet niets als een runner van een privé-forge dit ooit oppakt: alleen de repository op GitHub draait dit.
     if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: app
