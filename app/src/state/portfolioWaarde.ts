@@ -61,6 +61,7 @@ export function resultaatOp(
 ): number | null {
   let som = 0;
   for (const t of trades) {
+    // Mutation note (open survivor): `t.status !== 'open'` vervangen door true. Het verschilt alleen voor een open trade met een slotTijd, en voor zover te zien zet de app slotTijd alleen op gesloten trades; er is geen regel voor wat Kader met zo een trade moet doen.
     const gesloten = t.status !== 'open' && typeof t.slotTijd === 'number';
     if (gesloten && t.slotTijd! <= tijd) {
       som += resultaatVan(t) ?? 0;
@@ -119,6 +120,7 @@ export function berekenWaardeReeks(inv: WaardeInvoer): WaardePunt[] {
 
   // Gisteren en verder terug. Vandaag is hierboven al gedaan met de live waarde; zonder live waarde
   // telt de opname van vandaag als eerste punt.
+  // Mutation note (open survivor): `dag >= begin - DAG_MS` vervangen door `>`. Het verschilt alleen als een dageinde precies op `begin - DAG_MS` valt, dus als het begin (de oudste opname of trade, of de grens van WAARDE_DAGEN) precies om 23:59:59.999 valt; de extra dag vóór het oudste punt is dan weg.
   for (let dag = waardeNu !== null ? eindeVanDag(nu) - DAG_MS : eindeVanDag(nu); dag >= begin - DAG_MS; dag -= DAG_MS) {
     const tijd = Math.min(dag, nu);
     const opname = perDag.get(dagSleutel(tijd));

@@ -17,11 +17,13 @@ export interface Koers { bid: number; ask: number }
 // De respons van /market-data/instruments/rates. De vorm is niet tegen een echte respons
 // geverifieerd, dus we lezen beide schrijfwijzen en zowel een kale lijst als een omhulsel.
 export function leesKoers(data: unknown, instrumentId: number): Koers | null {
+  // Mutation note (no difference found): `typeof data === 'object'` vervangen door true, en de lege lijst als terugval vervangen door een lijst met een tekst. Een niet-object geeft via Object.values een lijst zonder array, en een tekst in de lijst wordt hieronder overgeslagen. Tried: SP6 met null, een tekst en een omhulsel zonder lijst.
   const lijst: unknown[] = Array.isArray(data) ? data
     : data && typeof data === 'object'
       ? (Object.values(data as Record<string, unknown>).find(Array.isArray) as unknown[] | undefined) ?? []
       : [];
   for (const ruw of lijst) {
+    // Mutation note (no difference found): `typeof ruw !== 'object'` vervangen door false. Een getal of tekst heeft geen instrumentId, dus de id-vergelijking hieronder slaat hem over. Tried: SP6 met een getal en een tekst in de lijst.
     if (!ruw || typeof ruw !== 'object') continue;
     const r = ruw as Record<string, unknown>;
     const id = r.instrumentId ?? r.instrumentID ?? r.InstrumentID ?? r.InstrumentId;

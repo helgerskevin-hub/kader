@@ -49,6 +49,7 @@ export function bepaalKlimaat(btcCandles: Candle[], universumCandles: Candle[][]
     if (b !== null) nu.push(b);
     if (v !== null) verleden.push(v);
   }
+  // Mutation note (no difference found): `nu.length < MIN_COINS_VOOR_BREEDTE` vervangen door false. Een coin die in `verleden` meetelt heeft 75 candles en dus ook genoeg voor `nu`, zodat nu.length nooit kleiner is dan verleden.length en de tweede voorwaarde de eerste dekt. Tried: MK2 met 19 en 20 coins.
   if (nu.length < MIN_COINS_VOOR_BREEDTE || verleden.length < MIN_COINS_VOOR_BREEDTE) return null;
 
   const breedte = nu.filter(Boolean).length / nu.length;

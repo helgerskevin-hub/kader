@@ -49,7 +49,9 @@ export const grens = (waarde: unknown): number | null =>
 // inleg gelijk aan de koersdaling, bij x5 zou een stop van 2% onder de entry 10% van je inleg zijn.
 export function kiesLimiet(item: EtoroEligibility): StopLossLimiet | null {
   const symbool = (item.symbol ?? '').toUpperCase();
+  // Mutation note (no difference found): de lege lijst als terugval vervangen door een lijst met een tekst. Een lege of onbruikbare lijst vindt hieronder geen koop-config en geeft dus ook null. Tried: E8 en kiesLimiet zonder leverageConfigs.
   const configs = item.leverageConfigs ?? [];
+  // Mutation note (no difference found): `configs.length === 0` vervangen door false. Een lege of onbruikbare lijst vindt hieronder geen koop-config en geeft dus ook null. Tried: E8 en kiesLimiet zonder leverageConfigs.
   if (!symbool || configs.length === 0) return null;
 
   // Geen terugval op de verkoop-config: die heeft andere grenzen, en een verkeerde grens is erger
@@ -107,6 +109,7 @@ export function bepaalStop(
   // een zinnig antwoord (het minimum is ruis-krap, het maximum is het maximale verlies). Zeggen wat
   // er mis is en de gebruiker zijn prijs laten nakijken.
   // Alleen met een bruikbare koers meten we vanaf die koers; anders blijft alles op de entry.
+  // Mutation note (no difference found): `referentie !== undefined` vervangen door true. isFinite(undefined) is onwaar, dus zonder koers blijft metKoers onwaar. Tried: E9 zonder en met referentie.
   const metKoers = referentie !== undefined && isFinite(referentie) && referentie > 0;
   const basis = metKoers ? referentie : entry;
   const kant = 'onder';
@@ -127,6 +130,7 @@ export function bepaalStop(
   const afstand = ((basis - stop) / basis) * 100;
   const prijsNaam = metKoers ? 'de huidige koers' : 'je aankoopprijs';
 
+  // Mutation note (no difference found): `limiet.minPct !== null` vervangen door true. afstand < null is afstand < 0, en hier is afstand al positief omdat de stop onder de basis ligt. Tried: E10 met en zonder minimum.
   if (limiet.minPct !== null && afstand < limiet.minPct) {
     return naar(limiet.minPct, `eToro accepteert voor ${limiet.symbool} minimaal ${pct(limiet.minPct)} ${kant} ${prijsNaam}, jouw stop lag ${pct(afstand)} er${kant}.`);
   }
@@ -190,6 +194,7 @@ export function etoroNiveaus(
   const nieuwRisico = Math.abs(entry - advies.stop);
   return {
     stop: advies.stop,
+    // Mutation note (no difference found): `nieuwRisico > 0` vervangen door true of >= 0. De aangepaste stop ligt altijd op een positief percentage onder de basis, dus nieuwRisico is nooit nul. Tried: E11.
     rr: nieuwRisico > 0 ? beloning / nieuwRisico : 0,
     aangepast: true,
     vast: false,

@@ -1,0 +1,81 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.mts"
+  },
+  "mutate": [
+    "src/engine/analyzer.ts",
+    "src/engine/bevestigingen.ts",
+    "src/engine/coinInfo.ts",
+    "src/engine/copyTrading.ts",
+    "src/engine/correlatie.ts",
+    "src/engine/etoroLimieten.ts",
+    "src/engine/etoroSymbolen.ts",
+    "src/engine/format.ts",
+    "src/engine/gemisteKansen.ts",
+    "src/engine/grafiekBereik.ts",
+    "src/engine/herslot.ts",
+    "src/engine/indicators.ts",
+    "src/engine/kaarsen.ts",
+    "src/engine/koppelTest.ts",
+    "src/engine/marktklimaat.ts",
+    "src/engine/momentum.ts",
+    "src/engine/naloopRustig.ts",
+    "src/engine/opportunities.ts",
+    "src/engine/pinCode.ts",
+    "src/engine/planInGeld.ts",
+    "src/engine/platforms.ts",
+    "src/engine/relatieveSterkte.ts",
+    "src/engine/signaalLog.ts",
+    "src/engine/sleutelKeuze.ts",
+    "src/engine/sleutelVorm.ts",
+    "src/engine/slotPogingen.ts",
+    "src/engine/spread.ts",
+    "src/engine/verdeling.ts",
+    "src/engine/volglijstLog.ts",
+    "src/state/advies.ts",
+    "src/state/afbouw.ts",
+    "src/state/benchmark.ts",
+    "src/state/blootstelling.ts",
+    "src/state/discipline.ts",
+    "src/state/eenDing.ts",
+    "src/state/export.ts",
+    "src/state/kapitaalVerdeling.ts",
+    "src/state/lopendeOrders.ts",
+    "src/state/mijnCopies.ts",
+    "src/state/openRisico.ts",
+    "src/state/orderUitkomsten.ts",
+    "src/state/periodeResultaat.ts",
+    "src/state/portfolioTypes.ts",
+    "src/state/portfolioWaarde.ts",
+    "src/state/positieSleutel.ts",
+    "src/state/sluitReden.ts",
+    "src/state/statistieken.ts",
+    "src/state/syncStatus.ts",
+    "src/state/verliesRem.ts",
+    "src/state/widgetStand.ts"
+  ],
+  "reporters": [
+    "html",
+    "json",
+    "clear-text",
+    "progress"
+  ],
+  "incremental": true,
+  "incrementalFile": "reports/stryker-incremental.json",
+  "htmlReporter": {
+    "fileName": "reports/mutation/mutation.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "tempDirName": ".stryker-tmp",
+  "cleanTempDir": true,
+  "ignoreStatic": true,
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 73
+  }
+}

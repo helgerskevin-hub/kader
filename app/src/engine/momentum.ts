@@ -29,6 +29,7 @@ const DAGEN_HIGH = 90;
 const EMA_TREND = 20;
 
 export function rendement(closes: number[], dagen: number): number | null {
+  // Mutation note (no difference found): de lengtecontrole weggelaten of `dagen + 1` vervangen door `dagen - 1`. Bij te weinig closes is `toen` een negatieve index en dus undefined, en `!(undefined > 0)` geeft hier al null. Tried: M5 met te weinig closes.
   if (closes.length < dagen + 1) return null;
   const nu = closes[closes.length - 1];
   const toen = closes[closes.length - 1 - dagen];
@@ -77,6 +78,7 @@ export function momentumIngredienten(candles: Candle[], btcCloses?: number[]): M
   if (n >= EMA_TREND + DAGEN_LANG) {
     const e = berekenEma(closes, EMA_TREND);
     let boven = 0;
+    // Mutation note (no difference found): `i < n` vervangen door `i <= n`. closes[n] en e[n] zijn undefined en `undefined > undefined` is onwaar, dus de extra ronde telt niet. Tried: M9 met een reeks boven en onder de EMA20.
     for (let i = n - DAGEN_LANG; i < n; i++) if (closes[i] > e[i]) boven++;
     trendConsistentie = boven / DAGEN_LANG;
   }
@@ -178,6 +180,7 @@ export interface RadarNiveaus {
  * laatste afgesloten dag. Null zonder bruikbare ATR, of als 3x ATR de hele koers zou beslaan.
  */
 export function radarNiveaus(prijs: number, atr: number): RadarNiveaus | null {
+  // Mutation note (no difference found): `prijs > 0` weggelaten of vervangen door `prijs >= 0`. Voor prijs 0 of lager is `risico < prijs` hieronder al onwaar (risico is positief), dus ook dan komt er null uit. Tried: M3 en M10 met prijs 0 en negatief.
   if (!(prijs > 0) || !(atr > 0)) return null;
   const risico = RADAR_STOP_ATR * atr;
   if (!(risico < prijs)) return null;

@@ -34,6 +34,8 @@
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/react": "~19.2.2",
     "fast-check": "4.11.0",
     "tsx": "^4.23.1",
@@ -49,7 +51,8 @@
     "backtest": "tsx scripts/backtest.ts",
     "etoro:demo": "tsx scripts/etoro-demo-order.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "mutation": "stryker run"
   },
   "private": true
 }

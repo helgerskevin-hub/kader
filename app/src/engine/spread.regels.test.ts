@@ -59,4 +59,41 @@ describe('spread', () => {
       },
     ));
   });
+
+  it('SP6: een koers uit een omhulsel of een lijst met rommel wordt gelezen of netjes geweigerd, nooit een fout', () => {
+    expect(leesKoers(null, 1)).toBeNull();
+    expect(leesKoers(undefined, 1)).toBeNull();
+    expect(leesKoers('tekst', 1)).toBeNull();
+    expect(leesKoers({ rates: [{ instrumentId: 1, bid: 99, ask: 101 }] }, 1)).toEqual({ bid: 99, ask: 101 });
+    expect(leesKoers({ geenLijst: 5 }, 1)).toBeNull();
+    expect(leesKoers([null, 'x', 5, { instrumentId: 1, Bid: 99, Ask: 101 }], 1)).toEqual({ bid: 99, ask: 101 });
+    expect(leesKoers([{ InstrumentID: 7, bid: 1, ask: 2 }], 1)).toBeNull();
+  });
+
+  it('SP7: een oneindige ask of bid geeft geen koers; een ask gelijk aan de bid mag wel', () => {
+    expect(leesKoers([{ instrumentId: 1, bid: 99, ask: Infinity }], 1)).toBeNull();
+    expect(leesKoers([{ instrumentId: 1, bid: Infinity, ask: Infinity }], 1)).toBeNull();
+    expect(leesKoers([{ instrumentId: 1, bid: 99, ask: 99 }], 1)).toEqual({ bid: 99, ask: 99 });
+  });
+
+  it('SP8: de R/R na spread bestaat alleen met een stop onder de entry en een risico boven nul', () => {
+    const k = { bid: 100, ask: 101 };
+    // Stop op de entry: geen risico, ook niet als de spread er een geeft.
+    expect(nettoRR(k, 100, 100, 110)).toBeNull();
+    // Stop boven de entry, maar de spread maakt het risico formeel positief: toch geen R/R.
+    expect(nettoRR(k, 100, 100.5, 110)).toBeNull();
+    expect(nettoRR(k, 100, 105, 110)).toBeNull();
+    // Een omgekeerde koers (ask onder bid) die het risico precies op nul zet, geeft niets.
+    expect(nettoRR({ bid: 101, ask: 100 }, 100, 99, 110)).toBeNull();
+    expect(nettoRR({ bid: 102, ask: 100 }, 100, 99, 110)).toBeNull();
+    // Normaal geval: risico 10 + 1, winst 20 - 1.
+    expect(nettoRR(k, 100, 90, 120)).toBeCloseTo(19 / 11, 9);
+  });
+
+  it('SP9: de spread in R bestaat niet bij een stop op de entry of een negatief risico', () => {
+    const k = { bid: 100, ask: 101 };
+    expect(spreadInR(k, 100, 100)).toBeNull();
+    expect(spreadInR(k, 100, 105)).toBeNull();
+    expect(spreadInR(k, 100, 90)).toBeCloseTo(0.1, 9);
+  });
 });

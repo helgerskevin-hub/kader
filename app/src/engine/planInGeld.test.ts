@@ -5,7 +5,8 @@ import { planInGeld, Sluiting, schatSluiting, stapGrootte, opStap, alsVeldTekst,
 
 // Omgezet uit het self-check-blok dat onderaan planInGeld.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('planInGeld', () => {
-  it('zelfcontrole', () => {
+  // Onder Stryker (geinstrumenteerde code met dekkingsmeting) duurt deze test ruim langer dan de standaard 5 s; in een gewone run blijft die grens gelden.
+  it('zelfcontrole', { timeout: process.env.STRYKER_MUTATOR_WORKER === undefined ? 5000 : 60000 }, () => {
     // $4200 kapitaal, 1% risico, stop 4% onder de entry: $42 risico / 0.04 = $1050 inleg.
     assert(inlegVoorRisico(4200, 1, 100, 96) === 1050, `inleg 1050 verwacht, was ${inlegVoorRisico(4200, 1, 100, 96)}`);
     assert(inlegVoorRisico(4200, 1, 100, 100) === null, 'stop op de entry: geen inleg');

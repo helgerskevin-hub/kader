@@ -1,7 +1,7 @@
 // Geldregels van planInGeld.ts, zie docs/testregels.md (regels P1 t/m P12).
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { planInGeld, schatSluiting, inlegVoorRisico, maxBedrag, deelVanSaldo, stapGrootte, klem, greepBereik } from './planInGeld';
+import { planInGeld, schatSluiting, inlegVoorRisico, maxBedrag, deelVanSaldo, stapGrootte, klem, greepBereik, opStap, alsVeldTekst, zonderExponent } from './planInGeld';
 import { bepaalStop, type StopLossLimiet } from './etoroLimieten';
 
 const positief = fc.double({ min: 1e-9, max: 1e6, noNaN: true });
@@ -144,5 +144,104 @@ describe('planInGeld', () => {
         }
       }
     }));
+  });
+});
+
+describe('planInGeld: grenzen en afronding', () => {
+  const limiet = (minPct: number | null, maxPct: number | null): StopLossLimiet => ({ symbool: 'BTC', bewerkbaar: true, minPct, maxPct });
+
+  it('P13: een R/R bestaat alleen als de stop echt verlies geeft en het doel echt winst; op de entry zelf is er geen R/R', () => {
+    expect(planInGeld({ bedrag: 100, entry: 100, stop: 100, doel: 120 })!.rr).toBeNull();
+    expect(planInGeld({ bedrag: 100, entry: 100, stop: 90, doel: 100 })!.rr).toBeNull();
+    expect(planInGeld({ bedrag: 100, entry: 100, stop: 90, doel: 95 })!.rr).toBeNull();
+    expect(planInGeld({ bedrag: 100, entry: 100, stop: 90, doel: 130 })!.rr).toBeCloseTo(3, 9);
+    expect(planInGeld({ bedrag: 100, entry: 100, stop: 90 })!.rr).toBeNull();
+    expect(planInGeld({ bedrag: 100, entry: 100, doel: 130 })!.rr).toBeNull();
+  });
+
+  it('P14: de stapgrootte springt pas naar de volgende stap als het doel er echt boven ligt', () => {
+    // 0,25% van 400 is precies 1: een stap van 1, niet van 2.
+    expect(stapGrootte(400)).toBe(1);
+    expect(stapGrootte(800)).toBe(2);
+    expect(stapGrootte(2000)).toBe(5);
+    expect(stapGrootte(4000)).toBe(10);
+    expect(stapGrootte(3000)).toBe(10);
+  });
+
+  it('P15: op het raster afronden laat een onbruikbare stap met rust en rondt anders af op de stap', () => {
+    expect(opStap(1.234, 0)).toBe(1.234);
+    expect(opStap(1.234, NaN)).toBe(1.234);
+    expect(opStap(0.30000000000000004, 0.1)).toBe(0.3);
+    expect(opStap(148.62, 0.5)).toBe(148.5);
+  });
+
+  it('P16: een veldtekst blijft binnen het bereik, op de rand zelf blijft hij staan, en een onbruikbare invoer geeft geen verzonnen tekst', () => {
+    expect(alsVeldTekst(NaN, 1, null)).toBe('');
+    expect(alsVeldTekst(Infinity, 1, null)).toBe('');
+    expect(alsVeldTekst(1.5, 0, null)).toBe('1.5');
+    expect(alsVeldTekst(NaN, 0, null)).toBe('');
+    expect(alsVeldTekst(Infinity, 0, null)).toBe('');
+    const bereik = { min: 10, max: 20 };
+    expect(alsVeldTekst(20, 1, bereik)).toBe('20');
+    expect(alsVeldTekst(10, 1, bereik)).toBe('10');
+    // Net buiten het bereik: een raster-tik (0,01 bij stap 1) terug naar binnen.
+    expect(alsVeldTekst(20.04, 1, bereik)).toBe('20.03');
+    expect(alsVeldTekst(9.96, 1, bereik)).toBe('9.97');
+    expect(alsVeldTekst(15.04, 1, null)).toBe('15.04');
+    expect(alsVeldTekst(15.04, 1, bereik)).toBe('15.04');
+    expect(alsVeldTekst(25.04, 1, null)).toBe('25.04');
+  });
+
+  it('P17: een niveau als tekst heeft nooit een exponent en nooit weggevallen cijfers voor de komma', () => {
+    expect(zonderExponent(NaN)).toBe('');
+    expect(zonderExponent(Infinity)).toBe('');
+    expect(zonderExponent(0)).toBe('0');
+    expect(zonderExponent(5e-7)).toBe('0.0000005');
+    expect(zonderExponent(100)).toBe('100');
+    expect(zonderExponent(1e10)).toBe('10000000000');
+    expect(zonderExponent(123456789012)).toBe('123456789012');
+    expect(zonderExponent(0.25)).toBe('0.25');
+  });
+
+  it('P18: de greep heeft zonder bruikbare entry of stap niets te slepen', () => {
+    expect(greepBereik({ entry: NaN, stap: 1, limiet: null })).toEqual({ stop: null, doel: null });
+    expect(greepBereik({ entry: 100, stap: NaN, limiet: null })).toEqual({ stop: null, doel: null });
+    expect(greepBereik({ entry: 0, stap: 1, limiet: null })).toEqual({ stop: null, doel: null });
+    expect(greepBereik({ entry: 100, stap: 0, limiet: null })).toEqual({ stop: null, doel: null });
+    expect(greepBereik({ entry: 100, stap: 1, limiet: null }).doel).not.toBeNull();
+  });
+
+  it('P19: zonder koers en zonder grens heeft de stop alleen een onderkant (een stap boven nul); met een koers ligt hij minstens een stap eronder', () => {
+    expect(greepBereik({ entry: 100, stap: 1, limiet: null }).stop).toEqual({ min: 1, max: Infinity });
+    // Precies een enkel punt is nog een bereik: koers 2 met stap 1 laat alleen stop 1 toe.
+    expect(greepBereik({ entry: 100, live: 2, stap: 1, limiet: null }).stop).toEqual({ min: 1, max: 1 });
+    expect(greepBereik({ entry: 100, live: 1.5, stap: 1, limiet: null }).stop).toBeNull();
+  });
+
+  it('P20: een eToro-grens zonder minimum houdt de stop een stap onder de basis, zonder maximum blijft de onderkant bij een stap boven nul', () => {
+    const zonderMin = greepBereik({ entry: 100, stap: 1, limiet: limiet(null, 50) });
+    expect(zonderMin.stop!.max).toBe(99);
+    expect(zonderMin.stop!.min).toBeCloseTo(50, 6);
+    const zonderMax = greepBereik({ entry: 100, stap: 1, limiet: limiet(10, null) });
+    expect(zonderMax.stop!.min).toBe(1);
+    expect(zonderMax.stop!.max).toBeCloseTo(90, 6);
+    const beide = greepBereik({ entry: 100, stap: 1, limiet: limiet(10, 50) });
+    expect(beide.stop!.min).toBeCloseTo(50, 6);
+    expect(beide.stop!.max).toBeCloseTo(90, 6);
+    expect(greepBereik({ entry: 100, stap: 1, limiet: { symbool: 'BTC', bewerkbaar: false, minPct: 10, maxPct: 50 } }).stop).toBeNull();
+  });
+
+  it('P21: de live koers en het plafond houden de stop een stap eronder', () => {
+    expect(greepBereik({ entry: 100, live: 90, stap: 1, limiet: null }).stop).toEqual({ min: 1, max: 89 });
+    expect(greepBereik({ entry: 100, plafond: 80, stap: 1, limiet: null }).stop).toEqual({ min: 1, max: 79 });
+    expect(greepBereik({ entry: 100, live: 90, stap: 1, limiet: null }).doel).toEqual({ min: 91, max: Infinity });
+    expect(greepBereik({ entry: 100, stap: 1, limiet: null }).doel).toEqual({ min: 1, max: Infinity });
+  });
+
+  it('P22: Max bedrag blijft precies op het saldo staan als dat zonder kostenmarge uitkomt, en geeft bij een saldo onder een cent niets', () => {
+    expect(maxBedrag(10, 1)).toBe(10);
+    expect(maxBedrag(0.005, 1.02)).toBe(0);
+    expect(maxBedrag(14.28, 1.02)).toBe(13.99);
+    expect(maxBedrag(14.28, 1.02) * 1.02).toBeLessThanOrEqual(14.28);
   });
 });

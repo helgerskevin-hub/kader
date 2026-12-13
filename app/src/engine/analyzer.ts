@@ -157,6 +157,7 @@ export function scoorCandles(
   // Volume spike t.o.v. 20-daags gemiddelde
   const totalVol = candles.reduce((s, c) => s + c.volume, 0);
   let volumeRatio = 1.0;
+  // Mutation note (no difference found): `totalVol > 0` vervangen door true of >= 0. Bij totaal volume 0 is ook het gemiddelde 0, en dan geeft de volGem-controle hieronder dezelfde ratio 1. Tried: A14 met een reeks zonder volume.
   if (totalVol > 0) {
     // Middel over de vórige N candles (excl. de huidige), anders drukt de spike-candle
     // zijn eigen gemiddelde op en wordt de ratio structureel onderschat.
@@ -251,6 +252,7 @@ export function scoorCandles(
     }
     // Hoe ver de koers onder EMA20 is uitgerekt, gemeten in ATR: de ruimte die een terugveer naar
     // het gemiddelde te pakken heeft.
+    // Mutation note (no difference found): `atrNu > 0` vervangen door true of >= 0. atrNu is hierboven al gecorrigeerd naar een positief getal. Tried: A8 met ATR nul.
     const uitgerekt = atrNu > 0 ? (ema20Nu - prijs) / atrNu : 0;
     if (uitgerekt >= 2.0) {
       score += 10;
@@ -271,6 +273,7 @@ export function scoorCandles(
   const doelAtr = profiel === 'omkeer' ? REWARD_MULTIPLIER_OMKEER : REWARD_MULTIPLIER;
   const takeProfit = entry + doelAtr * atrNu;
   const reward = takeProfit - entry;
+  // Mutation note (no difference found): `risk > 0` vervangen door true of >= 0. De stopafstand is minstens een halve ATR en dus altijd positief. Tried: A8 en A9.
   const rr = risk > 0 ? reward / risk : 0;
 
   const entryLaag = entry - 0.2 * atrNu;
@@ -338,6 +341,7 @@ export interface MarktUitkomst {
 // voorlopige lijst tijdens het laden, zodat die twee nooit verschillend kunnen rangschikken.
 function vergelijkLongs(a: Trade, b: Trade): number {
   if (a.highConviction !== b.highConviction) return a.highConviction ? -1 : 1;
+  // Mutation note (no difference found): deze regel weglaten of omkeren. Via analyseerMarkt is voldoetAanRR altijd waar (metPlan zet hem aan, en de andere coins zijn gescoord met minRR 0), dus de vergelijking beslist daar nooit. Tried: A34.
   if (a.voldoetAanRR !== b.voldoetAanRR) return a.voldoetAanRR ? -1 : 1;
   if (b.score !== a.score) return b.score - a.score;
   return b.rr - a.rr;
@@ -355,6 +359,7 @@ const DAG_MS = 86_400_000;
 export function splitsLopendeDag(candles: Candle[], nu: number): { gesloten: Candle[]; prijsNu: number | null } {
   const laatste = candles[candles.length - 1];
   if (!laatste) return { gesloten: [], prijsNu: null };
+  // Mutation note (no difference found): `laatste.tijd !== undefined` vervangen door true. Zonder tijd is nu - tijd NaN en NaN < DAG_MS onwaar, dus de candle telt toch als afgesloten. Tried: A21 met een candle zonder tijd.
   const loopt = laatste.tijd !== undefined && nu - laatste.tijd < DAG_MS;
   return { gesloten: loopt ? candles.slice(0, -1) : candles, prijsNu: laatste.close };
 }
@@ -370,6 +375,7 @@ export function splitsLopendeDag(candles: Candle[], nu: number): { gesloten: Can
  * scoorCandles gaf.
  */
 export function metPlan(trade: Trade, prijsNu: number | null): Trade {
+  // Mutation note (no difference found): `prijsNu > 0` vervangen door >= 0. Bij prijsNu 0 is `prijsNu &&` al onwaar. Tried: A20 met 0, null en een negatieve koers.
   const prijs = prijsNu && prijsNu > 0 ? prijsNu : trade.prijs;
   const plan = radarNiveaus(prijs, trade.atr);
   if (!plan) return trade;
@@ -489,6 +495,7 @@ export async function analyseerMarkt(options?: {
       if (s) gescoord.push(s.trade);
     }
 
+    // Mutation note (no difference found): `options?.onVoorlopig` vervangen door true. De aanroep eronder zit in een try/catch, dus een ontbrekende callback geeft hier dezelfde uitkomst. Tried: A33 zonder opties.
     if (options?.onVoorlopig) {
       // Een fout in de weergave mag de scan zelf nooit laten mislukken.
       try {

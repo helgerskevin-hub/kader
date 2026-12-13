@@ -26,7 +26,9 @@ export function copyVanPerPositie(herkomst: readonly CopyHerkomst[], omgeving: '
 
 // Dezelfde waardering als berekenPortfolioWaarde: aantal maal live koers, anders de inleg.
 function waardeVan(t: PortfolioTrade, livePrijs: number | undefined): number {
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0 && typeof livePrijs === 'number') return t.aantalCoins * livePrijs;
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true, of `> 0` door `>= 0`. Bij een ontbrekend veld is `undefined > 0` al onwaar, en een bedrag van 0 geeft 0 net als het alternatief. Tried: KV2 met een ontbrekend, een nul en een negatief bedrag.
   return typeof t.bedragUsd === 'number' && t.bedragUsd > 0 ? t.bedragUsd : 0;
 }
 
@@ -40,6 +42,7 @@ export function copyAandeel(invoer: {
   const copyVan = copyVanPerPositie(invoer.herkomst, invoer.omgeving);
   const kader = invoer.trades.filter(t => t.status === 'open' && t.bron === 'etoro'
     && (t.etoroOmgeving ?? 'real') === invoer.omgeving
+    // Mutation note (no difference found): de `typeof etoroPositionID`-controle vervangen door true. De kaart bevat alleen numerieke sleutels, dus `has(undefined)` is onwaar. Tried: KV3.
     && typeof t.etoroPositionID === 'number' && copyVan.has(t.etoroPositionID));
   const kaderUsd = kader.reduce((som, t) => som + waardeVan(t, invoer.livePrijzen[t.symbool]), 0);
   const copyTraderUsd = Math.max(0, invoer.copyTraderUsd);

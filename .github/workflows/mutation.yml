@@ -1,0 +1,49 @@
+name: Mutation
+on:
+  push:
+    # Draait alleen als gemuteerde code of tests veranderen, nooit op een schema.
+    branches: ['main']
+    paths:
+      - 'app/src/**'
+      - 'app/scripts/**/*.test.ts'
+      - 'app/stryker.config.json'
+      - 'app/vitest.config.mts'
+      - 'app/tsconfig.json'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/testStubs/**'
+      - '.github/workflows/mutation.yml'
+  workflow_dispatch:
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
+jobs:
+  mutation:
+    # Doet niets als een runner van een privé-forge dit ooit oppakt: alleen de repository op GitHub draait dit.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run mutation
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: mutation-report
+          path: app/reports/mutation/
+          if-no-files-found: warn
+          retention-days: 30

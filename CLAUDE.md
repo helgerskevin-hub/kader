@@ -27,14 +27,16 @@ Tests: Vitest in `app/` (node-omgeving, geen UI-rendering). `npm test` draait al
 
 ## QA
 
-Level 1 (ts-vitest), vastgelegd in `qa.json`. Commando's vanuit de root van de repo, het liefst via qa-run zodat de uitslag wordt bijgehouden:
+Level 2 (ts-vitest), vastgelegd in `qa.json`. Commando's vanuit de root van de repo, het liefst via qa-run zodat de uitslag wordt bijgehouden:
 
 - test: `npm --prefix app test`
 - typecheck: `npm --prefix app run typecheck`
 - validate: geen
-- mutation: nog niet (volgt in een aparte stap)
+- mutation: `npm --prefix app run mutation` (StrykerJS). De scope (`mutate` in `app/stryker.config.json`, `mutation.scope` in `qa.json`) en de `break` staan op twee plekken en moeten samen veranderen; een verse volledige meting is `npm --prefix app run mutation -- --force`
 
-Run: `node ~/.claude/qa/run.mjs <test|typecheck|all|show>`. Werk is pas af als er na de laatste wijziging een groene testrun is. Niet gemeten: UI-componenten en `notifications/tradeChecks.ts` (de beslislogica daarin wordt later naar een pure module verplaatst).
+Run: `node ~/.claude/qa/run.mjs <test|typecheck|mutation|all|show>`. Werk is pas af als er na de laatste wijziging een groene testrun is. Niet gemeten: UI-componenten en `notifications/tradeChecks.ts` (de beslislogica daarin wordt later naar een pure module verplaatst).
+
+Mutatietests draaien in GitHub bij een wijziging van code of tests op `main` (`.github/workflows/mutation.yml`), en lokaal met `npm --prefix app run mutation`. Een overlevende mutant in een geldbestand sluit je met een benoemde regel in `docs/testregels.md`, niet met een test die de code naschrijft; verandert hij echt niets, dan komt er een `Mutation note` bij de code. Details: [docs/github-werkwijze.md](docs/github-werkwijze.md).
 
 ## Architecture (`app/src/`)
 

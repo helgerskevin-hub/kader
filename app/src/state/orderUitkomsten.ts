@@ -93,6 +93,7 @@ export function ruimOp(orders: GeplaatsteOrder[], nu: number): GeplaatsteOrder[]
 // geannuleerd, verlopen). Geen status, een onbekend id of een order van iemand anders: blijft staan,
 // want een order ten onrechte verbergen verstopt geld dat echt vastzit.
 export function isAfgerond(order: WachtendeOrder, geplaatst: GeplaatsteOrder[]): boolean {
+  // Mutation note (no difference found): deze regel weglaten. Een geplaatste order heeft nooit orderId null (hooguit undefined), dus de vergelijking in de some() hieronder is dan al onwaar. Tried: OU5.
   if (order.orderId === null) return false;
   return geplaatst.some(o =>
     o.orderId === order.orderId
