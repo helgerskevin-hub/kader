@@ -27,7 +27,7 @@ export const NALOOP_LOW_DAGEN = 20;
 export const NALOOP_MAX_DAGEN = 365;
 // docs/mandje-lat.md: 1% eToro plus een marge voor de spread.
 export const NALOOP_KOSTEN = 0.015;
-export const K = NALOOP_KOSTEN;
+const K = NALOOP_KOSTEN;
 const DAG_MS = 86_400_000;
 const dagVan = (ms: number) => Math.floor(ms / DAG_MS) * DAG_MS;
 

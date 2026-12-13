@@ -28,6 +28,19 @@ const reeks = fc.record({
   });
 });
 
+// Een gestage stijger met een volumepiek op de laatste dag: de vorm waarbij sterk koop (highConviction)
+// echt kan voorkomen. De willekeurige reeks hierboven haalt dat zelden.
+const trendreeks = fc.record({
+  start: fc.double({ min: 0.01, max: 50000, noNaN: true }),
+  groei: fc.double({ min: 0.002, max: 0.02, noNaN: true }),
+  lont: fc.double({ min: 0.002, max: 0.02, noNaN: true }),
+  piek: fc.double({ min: 3, max: 8, noNaN: true }),
+}).map(({ start, groei, lont, piek }): Candle[] =>
+  Array.from({ length: 80 }, (_, i) => {
+    const close = start * Math.pow(1 + groei, i);
+    return { open: close / (1 + groei), close, high: close * (1 + lont), low: (close / (1 + groei)) * (1 - lont), volume: i === 79 ? 1000 * piek : 1000 };
+  }));
+
 const profielen = fc.constantFrom('momentum' as const, 'omkeer' as const);
 
 describe('analyzer: stop en doel', () => {
@@ -60,6 +73,38 @@ describe('analyzer: stop en doel', () => {
       if (t.signaal === 'KOOP') expect(t.rr).toBeGreaterThanOrEqual(MIN_RISK_REWARD - 1e-9);
       if (t.highConviction) expect(t.voldoetAanRR).toBe(true);
     }), { numRuns: 300 });
+  });
+
+  it('A3: een trade met hoge score maar R/R onder de drempel is geen sterk koop en geen koop (vast voorbeeld)', () => {
+    const c = Array.from({ length: 80 }, (_, i) => {
+      const close = 100 + i * 0.5;
+      return { open: close - 0.2, high: close + 1, low: close - 1, close, volume: i === 79 ? 5000 : 1000 };
+    });
+    // Zonder R/R-drempel is dit een sterk koop (de reeks komt dus echt zo hoog), met drempel niet.
+    const zonderDrempel = scoorCandles('TEST', c, 'Binance', { minRR: 0 })!;
+    expect(zonderDrempel.highConviction).toBe(true);
+    expect(zonderDrempel.rr).toBeLessThan(MIN_RISK_REWARD);
+    const metDrempel = scoorCandles('TEST', c, 'Binance')!;
+    expect(metDrempel.score).toBe(zonderDrempel.score);
+    expect(metDrempel.highConviction).toBe(false);
+    expect(metDrempel.signaal).toBe('WATCH');
+  });
+
+  it('A3: bij gestage stijgers met een volumepiek volgt sterk koop altijd de R/R-drempel (en komt het vaak genoeg voor)', () => {
+    let sterk = 0;
+    let totaal = 0;
+    fc.assert(fc.property(trendreeks, (candles) => {
+      const t = scoorCandles('TEST', candles, 'Binance')!;
+      totaal += 1;
+      if (t.highConviction) {
+        sterk += 1;
+        expect(t.rr).toBeGreaterThanOrEqual(MIN_RISK_REWARD - 1e-9);
+        expect(t.voldoetAanRR).toBe(true);
+      }
+      expect(t.signaal === 'KOOP' && t.rr < MIN_RISK_REWARD - 1e-9).toBe(false);
+    }), { numRuns: 300 });
+    // Zonder deze ondergrens zou de regel ongemerkt leeg kunnen worden.
+    expect(sterk / totaal).toBeGreaterThan(0.02);
   });
 
   it('A4: de R/R op de trade klopt met zijn eigen niveaus (beloning gedeeld door risico)', () => {

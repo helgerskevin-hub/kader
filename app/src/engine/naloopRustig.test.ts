@@ -1,11 +1,12 @@
 import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import type { Candle, Trade } from './types';
-import { K, NaloopPositie, NaloopBoek, leegBoek, migreer, vermogen, vulAan, volg, ijkmomenten, controleerLat, latStatus, nettoR, vatNaloopSamen } from './naloopRustig';
+import { NALOOP_KOSTEN, NaloopPositie, NaloopBoek, leegBoek, migreer, vermogen, vulAan, volg, ijkmomenten, controleerLat, latStatus, nettoR, vatNaloopSamen } from './naloopRustig';
 
 // Omgezet uit het self-check-blok dat onderaan naloopRustig.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('naloopRustig', () => {
   it('zelfcontrole', () => {
+    const K = NALOOP_KOSTEN;
     const dag0 = Date.UTC(2026, 10, 12, 10);
     const d = (n: number) => Date.UTC(2026, 10, 12 + n);
     const tr = (symbool: string, prijs: number, atr: number) => ({ symbool, bron: 'Binance', prijs, atr } as Trade);

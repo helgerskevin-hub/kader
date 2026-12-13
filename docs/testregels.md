@@ -6,7 +6,7 @@ controleren gedrag (wat er waar moet zijn), ze rekenen de implementatie niet na.
 
 Draaien vanuit `app/`: `npm test` (alles) en `npm run typecheck`. Vanuit de root van de repo:
 `npm --prefix app test`. De property-tests gebruiken fast-check: elke regel wordt op honderden
-willekeurige invoeren gecontroleerd, niet op een paar vaste getallen.
+willekeurige invoeren gecontroleerd (fast-check doet standaard 100 runs per regel, 300 bij A1 en A3), niet op een paar vaste getallen.
 
 De oude `console.assert`-controles onderaan de bronbestanden zijn omgezet naar gewone tests
 (`<bestand>.test.ts`, naast het bronbestand). Die hebben geen eigen regelcode; ze staan onder
@@ -16,8 +16,10 @@ De oude `console.assert`-controles onderaan de bronbestanden zijn omgezet naar g
 
 | Code | Regel |
 |------|-------|
-| C1 | NaN, oneindig, nul of een negatieve koers in een candle geeft nooit een koopsignaal en nooit een stop, doel of R/R met NaN. |
-| C2 | De parser van Binance en de CoinGecko-routes laten een candle met NaN, nul, negatieve koers of negatief volume niet door. |
+| C1 | NaN, oneindig, nul of een negatieve koers in een candle geeft nooit een koopsignaal en nooit een stop, doel of R/R met NaN. Een R/R die NaN of oneindig is haalt de drempel nooit (`haaltRRDrempel`, defence in depth). |
+| C2 | De parsers van Binance en van de twee CoinGecko-routes (`ohlc` en `market_chart`) laten een candle met NaN, nul, negatieve koers of negatief volume niet door. Ook niet door: een high onder de open, close of low, een low boven de open of close, en een tijd die NaN of oneindig is. Volume 0 is wel geldig (CoinGecko levert geen volume). |
+
+Afgekeurde candles vallen weg, maar niet stil: per ophaalactie volgt een `console.warn` met de route en het aantal. Bekende gevolgen van het weglaten zijn een gat in de reeks en soms een eerdere terugval op CoinGecko (als Binance na het filteren te weinig candles overhoudt). Hele reeksen weigeren is bewust niet gedaan, dat zou gedrag veranderen.
 
 Komt uit `docs/security-review-2026-07-13.md` (kapotte candles werden de entry; `NaN < drempel` is
 onwaar, dus de R/R-filter liet de coin door).
@@ -55,7 +57,7 @@ onwaar, dus de R/R-filter liet de coin door).
 |------|-------|
 | A1 | De stop ligt altijd onder de entry en boven nul, het doel altijd boven de entry (beide profielen). |
 | A2 | De stopafstand ligt altijd tussen een half ATR en de cap in ATR. |
-| A3 | Een koopsignaal bestaat alleen als de R/R de drempel haalt; sterk koop ook. |
+| A3 | Een koopsignaal bestaat alleen als de R/R de drempel haalt; sterk koop ook. Sterk koop komt in willekeurige reeksen vrijwel nooit voor, dus daar is een vast voorbeeld (hoge score, R/R onder de drempel) en een generator met gestage stijgers en een volumepiek, waarin het in ongeveer 8% van de gevallen optreedt. |
 | A4 | De R/R op de trade klopt met zijn eigen niveaus. |
 | A5 | Het instapbereik ligt rond de entry en de score blijft tussen 0 en 100. |
 | A6 | Te weinig candles geven geen analyse. |
@@ -124,6 +126,10 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 RSI ligt tussen 0 en 100 (vlak is 50, alleen stijgen 100, alleen dalen 0); EMA blijft binnen het
 laagste en hoogste punt van de reeks; het MACD-histogram is macd min signaal; ATR is nooit negatief
 en nul bij een vlakke reeks; een lege reeks geeft een lege uitkomst.
+
+## Open punten
+
+- E3 legt nu vast dat een NaN, nul of negatieve stop (of entry) bij `bepaalStop` `soort: 'ok'` geeft, dus zonder waarschuwing. Of dat de goede uitkomst is, is een beslissing voor K3 (beslislogica uit `tradeChecks.ts`); de test beschrijft het huidige gedrag.
 
 ## Wat deze tests niet doen
 

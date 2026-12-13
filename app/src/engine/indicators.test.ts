@@ -48,12 +48,13 @@ describe('indicators', () => {
     }));
   });
 
-  it('atr: is nooit negatief en nooit groter dan de breedste candle-range plus de grootste sprong', () => {
+  it('atr: is nooit negatief en nooit groter dan de grootste true range uit de reeks', () => {
     fc.assert(fc.property(candles, (c) => {
       const a = atr(c);
       expect(a).toHaveLength(c.length);
-      const hoogsteKoers = Math.max(...c.map(x => x.high));
-      for (const w of a) { expect(w).toBeGreaterThanOrEqual(0); expect(w).toBeLessThanOrEqual(hoogsteKoers); }
+      const trs = c.map((k, i) => i === 0 ? k.high - k.low : Math.max(k.high - k.low, Math.abs(k.high - c[i - 1].close), Math.abs(k.low - c[i - 1].close)));
+      const maxTr = Math.max(...trs);
+      for (const w of a) { expect(w).toBeGreaterThanOrEqual(0); expect(w).toBeLessThanOrEqual(maxTr * (1 + 1e-9)); }
     }));
   });
 

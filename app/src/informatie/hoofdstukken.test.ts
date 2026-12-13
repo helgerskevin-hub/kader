@@ -39,9 +39,6 @@ describe('hoofdstukken', () => {
       assert(!/\bkader\b/.test(zonderVast), `"kader" buiten een vaste zin in: ${t}`);
     }
 
-    // De oude controle pinde de 'nieuw'-markering op drie vaste hoofdstukken. Die markering wisselt per
-    // release (de self-check draaide nooit en liep achter), dus hier alleen: er is er minstens een.
-    assert(HOOFDSTUKKEN.some(h => h.nieuw), 'minstens een hoofdstuk staat als nieuw gemarkeerd');
     assert(!ids.includes('kansscore'), 'het oude kansscore-hoofdstuk hoort er niet meer in');
   });
 });

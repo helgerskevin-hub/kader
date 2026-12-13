@@ -47,11 +47,21 @@ async function httpGet<T = unknown>(url: string, params?: Record<string, string>
 }
 
 // Een candle waar de indicatoren en de niveaus op mogen rekenen: alle koersen eindig en boven nul,
-// het volume eindig en niet negatief. Alles anders (NaN, oneindig, nul, negatief) valt weg, want
-// zo'n koers zou stil een entry, stop of doel met onzin-bedragen worden.
+// het volume eindig en niet negatief (nul mag: CoinGecko levert geen volume), de high niet onder de
+// open, close of low, de low niet boven de open of close, en een eventuele tijd eindig. Alles anders
+// valt weg, want zo'n koers zou stil een entry, stop of doel met onzin-bedragen worden.
 export function geldigeCandle(c: Candle): boolean {
   return [c.open, c.high, c.low, c.close].every(x => Number.isFinite(x) && x > 0)
-    && Number.isFinite(c.volume) && c.volume >= 0;
+    && Number.isFinite(c.volume) && c.volume >= 0
+    && c.high >= Math.max(c.open, c.close, c.low)
+    && c.low <= Math.min(c.open, c.close)
+    && (c.tijd === undefined || Number.isFinite(c.tijd));
+}
+
+// Afgekeurde rijen vallen weg (een gat in de reeks en soms een eerdere terugval op CoinGecko zijn
+// bekende gevolgen), maar niet stil: een waarschuwing per ophaalactie met route en aantal.
+function meldAfgekeurd(route: string, aantal: number): void {
+  if (aantal > 0) console.warn(`marketData: ${aantal} kapotte candle(s) afgekeurd bij ${route}`);
 }
 
 export function parseBinanceKlines(data: unknown[][]): Candle[] {
@@ -63,6 +73,21 @@ export function parseBinanceKlines(data: unknown[][]): Candle[] {
     volume: parseFloat(row[5] as string),
     tijd: Number(row[0]),
   })).filter(geldigeCandle);
+}
+
+// CoinGecko /ohlc: rijen van [tijd, open, high, low, close]. Geen volume, dus volume 0.
+export function parseCoingeckoOhlc(data: number[][]): Candle[] {
+  return data.map(row => ({
+    open: row[1], high: row[2], low: row[3], close: row[4], volume: 0, tijd: row[0],
+  })).filter(geldigeCandle);
+}
+
+// CoinGecko /market_chart: punten van [tijd, prijs]. Open, high, low en close krijgen dezelfde waarde.
+export function parseCoingeckoMarktChart(punten: [number, number][]): Candle[] {
+  return punten
+    .filter(p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number')
+    .map(([tijd, prijs]) => ({ open: prijs, high: prijs, low: prijs, close: prijs, volume: 0, tijd }))
+    .filter(geldigeCandle);
 }
 
 export async function haalBinanceKlines(
@@ -79,6 +104,7 @@ export async function haalBinanceKlines(
     });
     if (Array.isArray(data) && data.length >= minimum) {
       const candles = parseBinanceKlines(data);
+      meldAfgekeurd('Binance', data.length - candles.length);
       if (candles.length >= minimum) return candles;
     }
   }
@@ -97,9 +123,9 @@ export async function haalCoingeckoOhlc(symbool: string, days = 30): Promise<Can
     vs_currency: 'usd', days: String(days),
   });
   if (!Array.isArray(data) || data.length <= EMA_LANG) return null;
-  return data.map(row => ({
-    open: row[1], high: row[2], low: row[3], close: row[4], volume: 0, tijd: row[0],
-  })).filter(geldigeCandle);
+  const candles = parseCoingeckoOhlc(data);
+  meldAfgekeurd('CoinGecko ohlc', data.length - candles.length);
+  return candles;
 }
 
 export async function haalData(symbool: string): Promise<{ candles: Candle[]; bron: string } | null> {
@@ -150,10 +176,9 @@ async function haalCoingeckoMarktChart(symbool: string, dagen: number): Promise<
   );
   const punten = data?.prices;
   if (!Array.isArray(punten) || punten.length === 0) return null;
-  return punten
-    .filter(p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number')
-    .map(([tijd, prijs]) => ({ open: prijs, high: prijs, low: prijs, close: prijs, volume: 0, tijd }))
-    .filter(geldigeCandle);
+  const candles = parseCoingeckoMarktChart(punten);
+  meldAfgekeurd('CoinGecko market_chart', punten.length - candles.length);
+  return candles;
 }
 
 export async function haalCoingeckoMarkten(perPage = 250): Promise<Record<string, unknown>[]> {

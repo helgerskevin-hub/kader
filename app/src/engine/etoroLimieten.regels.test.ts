@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { grens, kiesLimiet, bepaalStop, etoroNiveaus, type StopLossLimiet } from './etoroLimieten';
 
-const positief = fc.double({ min: 0.001, max: 1e6, noNaN: true });
+const positief = fc.double({ min: 1e-9, max: 1e6, noNaN: true });
 const limiet = fc.record({
   symbool: fc.constant('BTC'),
   bewerkbaar: fc.constant(true),

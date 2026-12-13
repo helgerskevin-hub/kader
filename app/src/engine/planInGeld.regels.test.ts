@@ -1,10 +1,10 @@
-// Geldregels van planInGeld.ts, zie docs/testregels.md (regels P1 t/m P8).
+// Geldregels van planInGeld.ts, zie docs/testregels.md (regels P1 t/m P12).
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { planInGeld, schatSluiting, inlegVoorRisico, maxBedrag, deelVanSaldo, stapGrootte, klem, greepBereik } from './planInGeld';
 import { bepaalStop, type StopLossLimiet } from './etoroLimieten';
 
-const positief = fc.double({ min: 0.0001, max: 1e6, noNaN: true });
+const positief = fc.double({ min: 1e-9, max: 1e6, noNaN: true });
 const onbruikbaar = fc.oneof(fc.constant(NaN), fc.constant(Infinity), fc.constant(-Infinity), fc.constant(0), fc.double({ max: -1e-9, noNaN: true }));
 
 describe('planInGeld', () => {

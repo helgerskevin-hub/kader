@@ -99,6 +99,14 @@ export function stopAfstandStructuur(
   return Math.min(Math.max(ruwAfstand, 0.5 * atr), capAtr * atr);
 }
 
+// Haalt een R/R de drempel? Een NaN of oneindige R/R nooit: `NaN >= drempel` is onwaar maar
+// `NaN < drempel` ook, dus zonder deze eis glipt een kapotte R/R door een filter die op "kleiner dan"
+// afkeurt. Defence in depth: geldigeCandle weigert kapotte candles al eerder, dit vangt wat daar
+// toch doorheen komt.
+export function haaltRRDrempel(rr: number, minRR: number): boolean {
+  return Number.isFinite(rr) && rr >= minRR - 1e-9;
+}
+
 // Minimaal aantal candles voordat EMA50 en consorten iets betekenen.
 export const MIN_CANDLES = EMA_LANG + 5;
 
@@ -271,7 +279,7 @@ export function scoorCandles(
   // Een te lage R/R laat de coin niet meer verdwijnen, hij mag alleen geen koopsignaal geven.
   // De analyse blijft dus leesbaar (score, onderbouwing, niveaus) terwijl de discipline staat:
   // onder 1:2 zegt de app nooit KOOP.
-  const voldoetAanRR = Number.isFinite(rr) && rr >= minRR - 1e-9;
+  const voldoetAanRR = haaltRRDrempel(rr, minRR);
 
   const vuurt = score >= DREMPEL_KOOP;
   const signaalTekst: 'KOOP' | 'WATCH' = vuurt && voldoetAanRR ? 'KOOP' : 'WATCH';
