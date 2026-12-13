@@ -187,13 +187,18 @@ export function openTeBeoordelen(alle: PortfolioTrade[], gesloten: Set<number | 
   return alle.filter(t => t.status === 'open' && !(t.bron === 'etoro' && isGenegeerd(gesloten, t)));
 }
 
+// Een eindig getal boven nul: alles wat als prijs bruikbaar is.
+const bruikbaar = (waarde: number) => Number.isFinite(waarde) && waarde > 0;
+
 /**
- * Vormcontrole vóór er data opgehaald wordt: stop en doel boven nul, stop < entry < doel. Klopt dat
- * niet, dan is de trade niet te beoordelen en sturen we liever geen melding dan een verkeerde.
+ * Vormcontrole vóór er data opgehaald wordt: entry, stop en doel zijn eindige getallen boven nul en
+ * stop < entry < doel. Klopt dat niet, dan is de trade niet te beoordelen en sturen we liever geen
+ * melding dan een verkeerde. Eerder liet de controle NaN door (elke vergelijking met NaN is onwaar),
+ * en dan noemde een melding "$NaN" of liep fmtPrijs vast.
  */
 export function tradeTeBeoordelen(trade: PortfolioTrade): boolean {
-  if (trade.stopLoss <= 0 || trade.takeProfit <= 0) return false;
-  return !(trade.stopLoss >= trade.entryPrijs || trade.takeProfit <= trade.entryPrijs);
+  if (!bruikbaar(trade.entryPrijs) || !bruikbaar(trade.stopLoss) || !bruikbaar(trade.takeProfit)) return false;
+  return trade.stopLoss < trade.entryPrijs && trade.entryPrijs < trade.takeProfit;
 }
 
 /** Een mandje-trade heeft geen doel nodig, alleen een stop boven nul. */
@@ -234,6 +239,9 @@ export function stopMelding(
   voorstelStop: StopVoorsteller = voorstelTrailingStop,
 ): Melding[] {
   const { koers, atr, histogram } = markt;
+  // Dezelfde vormcontrole als vóór het ophalen, zodat deze functie ook los nooit iets meldt over een
+  // trade met onbruikbare niveaus; en zonder bruikbare koers valt er niets te zeggen.
+  if (!tradeTeBeoordelen(trade) || !bruikbaar(koers)) return [];
   const n = histogram.length;
   if (n < 2) return [];
   const histogramStijgt = histogram[n - 1] > histogram[n - 2];
