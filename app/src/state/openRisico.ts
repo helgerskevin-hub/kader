@@ -3,7 +3,7 @@
 // is 0: die positie kan je geen inleg meer kosten. Een positie zonder stop heeft geen grens, en
 // die tellen we apart in plaats van er een getal voor te verzinnen.
 //
-// Self-check onderaan: `npx tsx src/state/openRisico.ts` vanuit app/.
+// Tests: openRisico.test.ts.
 
 import type { PortfolioTrade } from './portfolioTypes';
 
@@ -54,25 +54,4 @@ export function alsPctVan(usd: number, kapitaal: number | null): number | null {
 
 export function fmtPctKort(pct: number): string {
   return `${pct.toFixed(1)}%`;
-}
-
-if (typeof require !== 'undefined' && require.main === module) {
-  const basis = { naam: '', rr: 3, datum: '', takeProfit: 0, id: 'x' } as const;
-  const trades: PortfolioTrade[] = [
-    { ...basis, symbool: 'BTC', entryPrijs: 100, stopLoss: 90, aantalCoins: 2, status: 'open', bron: 'etoro' },
-    { ...basis, symbool: 'SOL', entryPrijs: 50, stopLoss: 55, aantalCoins: 1, status: 'open', bron: 'etoro' },
-    { ...basis, symbool: 'ADA', entryPrijs: 10, stopLoss: 0, aantalCoins: 5, status: 'open', bron: 'etoro' },
-    { ...basis, symbool: 'ETH', entryPrijs: 20, stopLoss: 18, bedragUsd: 200, status: 'open', bron: 'handmatig' },
-    { ...basis, symbool: 'DOT', entryPrijs: 20, stopLoss: 10, aantalCoins: 1, status: 'verloren', bron: 'etoro' },
-  ];
-  const echt = berekenOpenRisico(trades, 'real');
-  console.assert(echt.risicoUsd === 20 + 20, `echt risico 40, kreeg ${echt.risicoUsd}`);
-  console.assert(echt.metRisico === 2, 'twee posities met risico');
-  console.assert(echt.zonderRisico.join() === 'SOL', 'stop boven instap telt als 0');
-  console.assert(echt.zonderStop.join() === 'ADA', 'zonder stop apart');
-  const demo = berekenOpenRisico(trades, 'demo');
-  console.assert(demo.risicoUsd === 20, 'handmatige trade telt niet in demo');
-  console.assert(alsPctVan(40, 1000) === 4, '4% van 1000');
-  console.assert(alsPctVan(40, null) === null, 'zonder kapitaal geen pct');
-  console.log('openRisico.ts self-check klaar');
 }

@@ -1231,7 +1231,7 @@ export function useVergrendeling(): VergrendelContextWaarde {
 }
 
 // Zelfde waarde, maar null buiten de provider in plaats van een fout. Voor componenten die ook
-// buiten de boom kunnen staan (of in een self-check).
+// buiten de boom kunnen staan (of in een test).
 export function useVergrendelingOpt(): VergrendelContextWaarde | null {
   return useContext(VergrendelContext);
 }

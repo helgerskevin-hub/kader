@@ -9,7 +9,7 @@ import type { WidgetVolgorde } from './widgetStand';
 // je bedragen uit, dan valt de widget terug op procenten en het open resultaat. Zo bestaat er geen
 // stand waarin een keuze stil niets doet.
 //
-// Self-check onderaan: `npx tsx src/state/widgetWeergave.ts` vanuit app/.
+// Tests: widgetWeergave.test.ts.
 
 export type WidgetIndeling = 'resultaat' | 'vermogen';
 export type WidgetHoofdgetal = 'pct' | 'usd' | 'r';
@@ -103,17 +103,4 @@ export function useWidgetWeergave(opTekenen: () => Promise<void>) {
   }, [opTekenen]);
 
   return { weergave, kies };
-}
-
-if (typeof require !== 'undefined' && require.main === module) {
-  const check = (ok: boolean, m: string) => { if (!ok) throw new Error(m); };
-  check(leesWeergave(null, false).hoofdgetal === 'pct', 'standaard procenten');
-  check(leesWeergave({ hoofdgetal: 'usd', indeling: 'vermogen' }, false).hoofdgetal === 'pct', 'zonder bedragen geen dollars');
-  check(leesWeergave({ indeling: 'vermogen' }, false).indeling === 'resultaat', 'zonder bedragen geen vermogen');
-  check(leesWeergave({ aantal: 9, volgorde: 'raar' }, true).aantal === 3, 'onzin valt terug');
-  check(pasToe(STANDAARD_WEERGAVE, { hoofdgetal: 'usd' }).bedragen, 'dollars kiezen zet bedragen aan');
-  check(pasToe(STANDAARD_WEERGAVE, { indeling: 'vermogen' }).bedragen, 'vermogen zet bedragen aan');
-  const uit = pasToe({ ...STANDAARD_WEERGAVE, bedragen: true, hoofdgetal: 'usd', indeling: 'vermogen' }, { bedragen: false });
-  check(uit.hoofdgetal === 'pct' && uit.indeling === 'resultaat', 'bedragen uit: terug naar procenten');
-  console.log('widgetWeergave self-check geslaagd');
 }

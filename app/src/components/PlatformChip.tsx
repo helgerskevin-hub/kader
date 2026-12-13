@@ -20,7 +20,7 @@ import { radii } from '../theme/tokens';
 import { PlatformId, platformInfo } from '../engine/platforms';
 
 // Buiten platforms.ts, met opzet: dat bestand is pure logica die ook onder node draait (het heeft
-// een eigen self-check), en een require() van een PNG hoort daar niet thuis.
+// eigen tests), en een require() van een PNG hoort daar niet thuis.
 //
 // Demo krijgt hetzelfde logo als echt. Het is dezelfde eToro; dat het om speelgeld gaat, staat in
 // de DEMO-pil naast de naam en niet in een tweede versie van hun merk.

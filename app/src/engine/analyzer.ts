@@ -1,6 +1,6 @@
 import { Candle, Trade, Scoreprofiel } from './types';
 import { rsi as berekenRsi, ema as berekenEma, macd as berekenMacd, atr as berekenAtr } from './indicators';
-import { haalData } from './marketData';
+import { haalData, geldigeCandle } from './marketData';
 import { bepaalKlimaat, poortOpen, Marktklimaat } from './marktklimaat';
 import { berekenRelatieveSterkte, RelatieveSterkte } from './relatieveSterkte';
 import {
@@ -99,6 +99,14 @@ export function stopAfstandStructuur(
   return Math.min(Math.max(ruwAfstand, 0.5 * atr), capAtr * atr);
 }
 
+// Haalt een R/R de drempel? Een NaN of oneindige R/R nooit: `NaN >= drempel` is onwaar maar
+// `NaN < drempel` ook, dus zonder deze eis glipt een kapotte R/R door een filter die op "kleiner dan"
+// afkeurt. Defence in depth: geldigeCandle weigert kapotte candles al eerder, dit vangt wat daar
+// toch doorheen komt.
+export function haaltRRDrempel(rr: number, minRR: number): boolean {
+  return Number.isFinite(rr) && rr >= minRR - 1e-9;
+}
+
 // Minimaal aantal candles voordat EMA50 en consorten iets betekenen.
 export const MIN_CANDLES = EMA_LANG + 5;
 
@@ -121,6 +129,9 @@ export function scoorCandles(
   opties?: { minRR?: number; profiel?: Scoreprofiel },
 ): Trade | null {
   if (candles.length < MIN_CANDLES) return null;
+  // Kapotte marktdata (NaN, nul, negatief) wordt hier geweigerd, ook als de aanroeper hem niet al
+  // weggefilterd heeft: liever geen analyse dan een koopsignaal op onzin.
+  if (!candles.every(geldigeCandle)) return null;
   const minRR = opties?.minRR ?? MIN_RISK_REWARD;
   const profiel = opties?.profiel ?? 'momentum';
 
@@ -268,7 +279,7 @@ export function scoorCandles(
   // Een te lage R/R laat de coin niet meer verdwijnen, hij mag alleen geen koopsignaal geven.
   // De analyse blijft dus leesbaar (score, onderbouwing, niveaus) terwijl de discipline staat:
   // onder 1:2 zegt de app nooit KOOP.
-  const voldoetAanRR = rr >= minRR - 1e-9;
+  const voldoetAanRR = haaltRRDrempel(rr, minRR);
 
   const vuurt = score >= DREMPEL_KOOP;
   const signaalTekst: 'KOOP' | 'WATCH' = vuurt && voldoetAanRR ? 'KOOP' : 'WATCH';
@@ -514,63 +525,4 @@ export async function analyseerMarkt(options?: {
     relatieveSterkte,
     bekeken: opgehaald.length,
   };
-}
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/engine/analyzer.ts`
-if (require.main === module) {
-  // Vlakke candles met een duidelijke swing-low en swing-high in het laatste venster, zodat de
-  // structuurstop iets te pakken heeft dat niet op de ATR-clamp landt.
-  const bouw = (n: number): Candle[] =>
-    Array.from({ length: n }, (_, i) => ({ open: 100, high: 101, low: 99, close: 100, volume: 1000 + i }));
-
-  const c = bouw(80);
-  c[75] = { open: 100, high: 104, low: 96, close: 100, volume: 1000 }; // swing binnen SWING_PERIODE
-
-  const atr = 2;
-  const risicoLong = stopAfstandStructuur(c, 100, atr);
-  // Meet naar de low van 96, min een buffertje.
-  console.assert(Math.abs(risicoLong - (100 - (96 - 0.1 * atr))) < 1e-9, `long-afstand klopt niet: ${risicoLong}`);
-
-  const lang = scoorCandles('TEST', c, 'Binance');
-  console.assert(lang !== null, 'de testcandles horen een uitkomst te geven');
-  console.assert(lang !== null && lang.sparkline?.length === SPARKLINE_DAGEN_MARKT + 1
-    && lang.sparkline[SPARKLINE_DAGEN_MARKT] === c[c.length - 1].close,
-    'sparkline hoort de laatste 31 closes te zijn, de nieuwste achteraan');
-  console.assert(lang !== null && lang.stopLoss < lang.entry && lang.takeProfit > lang.entry,
-    'de long-niveaus mogen niet veranderd zijn');
-  // 4-uurs candles van de fallback mogen nooit als 30 dagen getoond worden.
-  const fallback = scoorCandles('TEST', c, 'CoinGecko (fallback)');
-  console.assert(fallback !== null && fallback.sparkline === undefined,
-    'bij de CoinGecko-fallback hoort er geen sparkline te zijn');
-
-  console.assert(poortOpen(null) === true, 'zonder klimaat hoort de koop-poort juist open te blijven');
-
-  // metPlan: stop 3x ATR onder de koers van nu, doel op 3R; de score blijft die van de candles.
-  const metNu = metPlan(lang!, 110);
-  console.assert(metNu.prijs === 110 && metNu.entry === 110 && metNu.rr === 3 && metNu.voldoetAanRR
-    && Math.abs(110 - metNu.stopLoss - 3 * lang!.atr) < 1e-9 && Math.abs(metNu.takeProfit - 110 - 9 * lang!.atr) < 1e-9,
-    `metPlan klopt niet: ${JSON.stringify({ s: metNu.stopLoss, d: metNu.takeProfit })}`);
-  console.assert(metNu.score === lang!.score && metNu.sparkline?.length === SPARKLINE_DAGEN_MARKT + 1
-    && metNu.sparkline[SPARKLINE_DAGEN_MARKT] === 110, 'score blijft, de grafiek eindigt op de koers van nu');
-  console.assert(metPlan(lang!, null).prijs === lang!.prijs, 'zonder koers van nu telt het laatste slot');
-
-  // metLabels: het ruwe signaal volgt score en poort; wat getoond wordt volgt de schakelaars.
-  const sterk = { ...lang!, score: 80, highConviction: true };
-  const open = metLabels(sterk, true);
-  console.assert(open.ruwSignaal === 'KOOP' && open.ruwHighConviction === true, 'score 80 met de poort open is een ruw koopsignaal');
-  console.assert(open.signaal === (LABEL_KOOP_BEWEZEN ? 'KOOP' : 'WATCH'), 'het getoonde signaal volgt LABEL_KOOP_BEWEZEN');
-  console.assert(open.highConviction === (LABEL_KOOP_BEWEZEN && LABEL_STERK_BEWEZEN), 'BEVESTIGD volgt LABEL_STERK_BEWEZEN');
-  const dicht = metLabels(sterk, false);
-  console.assert(dicht.ruwSignaal === 'WATCH' && dicht.signaal === 'WATCH' && !dicht.highConviction && !dicht.ruwHighConviction,
-    'met de poort dicht is er geen signaal, ook geen ruw');
-  console.assert(metLabels({ ...sterk, score: 40 }, true).ruwSignaal === 'WATCH', 'onder de drempel geen ruw signaal');
-  console.assert(metLabels({ ...sterk, bron: 'CoinGecko (fallback)' }, true).ruwSignaal === 'WATCH', 'op vier-uurs candles geen ruw signaal');
-
-  // splitsLopendeDag: een candle die minder dan een dag oud is loopt nog.
-  const dagen = bouw(60).map((x, i) => ({ ...x, tijd: i * DAG_MS }));
-  const g = splitsLopendeDag(dagen, 59 * DAG_MS + 3_600_000);
-  console.assert(g.gesloten.length === 59 && g.prijsNu === dagen[59].close, 'de lopende dag hoort eraf te gaan');
-  console.assert(splitsLopendeDag(dagen, 61 * DAG_MS).gesloten.length === 60, 'zonder lopende dag blijft alles staan');
-
-  console.log('analyzer.ts self-check geslaagd');
 }

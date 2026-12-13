@@ -52,25 +52,3 @@ export function beoordeelBlootstelling(
     bovenPlafondUsd: Math.max(0, inMarktUsd - plafondUsd),
   };
 }
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/state/blootstelling.ts`
-if (require.main === module) {
-  const zonder = beoordeelBlootstelling(500, null, 'ongunstig');
-  console.assert(zonder.plafondPct === 20, 'het plafond hangt alleen van het klimaat af en is altijd bekend');
-  console.assert(zonder.huidigPct === null && zonder.binnenPlafond === null,
-    'zonder kapitaal hoort er geen percentage uit te komen');
-
-  const teVeel = beoordeelBlootstelling(500, 1000, 'ongunstig');
-  console.assert(teVeel.huidigPct === 50, `50% verwacht, was ${teVeel.huidigPct}`);
-  console.assert(teVeel.binnenPlafond === false, '50% zit boven het plafond van 20%');
-  console.assert(teVeel.bovenPlafondUsd === 300, `300 boven het plafond verwacht, was ${teVeel.bovenPlafondUsd}`);
-
-  const precies = beoordeelBlootstelling(200, 1000, 'ongunstig');
-  console.assert(precies.binnenPlafond === true, 'precies op het plafond telt als binnen');
-  console.assert(precies.bovenPlafondUsd === 0, 'op het plafond steekt er niets bovenuit');
-
-  const bull = beoordeelBlootstelling(1000, 1000, 'gunstig');
-  console.assert(bull.binnenPlafond === true, 'in een gunstig klimaat is er geen plafond onder 100%');
-
-  console.log('blootstelling.ts self-check geslaagd');
-}

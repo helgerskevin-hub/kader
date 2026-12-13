@@ -1,6 +1,6 @@
 // Rekenwerk achter het morphen van de koerslijn bij een periodewissel. Apart van PrijsGrafiek.tsx
 // omdat dat bestand react-native binnentrekt en niet in Node draait; dit bestand wel, met de
-// self-check onderaan.
+// tests in morph.test.ts.
 //
 // Twee lijnen kun je alleen punt voor punt in elkaar laten overlopen als ze evenveel punten op
 // dezelfde x-posities hebben. 1M heeft 31 punten, Alles er 200. Beide naar een vast aantal (zeg
@@ -53,35 +53,4 @@ export function metAlfa(hex: string, alfa: number): string {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
   if (!m) return hex;
   return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alfa})`;
-}
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/components/grafiek/morph.ts`
-if (require.main === module) {
-  const gelijk = (a: number, b: number) => Math.abs(a - b) < 1e-9;
-
-  // ---------- Vereniging van x-rasters ----------
-  const drie = fractiesVoor(3);   // 0, 0.5, 1
-  const vijf = fractiesVoor(5);   // 0, 0.25, 0.5, 0.75, 1
-  const unie = unieFracties(drie, vijf);
-  console.assert(unie.join(',') === '0,0.25,0.5,0.75,1', `unie zonder dubbelen, was: ${unie.join(',')}`);
-  const vier = fractiesVoor(4);   // 0, 1/3, 2/3, 1
-  console.assert(unieFracties(drie, vier).length === 5, 'derden en helften geven vijf punten');
-
-  // ---------- Elk echt punt zit exact in de bemonstering ----------
-  const ys = [10, 50, 20];
-  const opUnie = bemonster(drie, ys, unieFracties(drie, vier));
-  console.assert(gelijk(opUnie[0], 10) && gelijk(opUnie[2], 50) && gelijk(opUnie[4], 20),
-    `echte punten blijven exact, was: ${opUnie.join(',')}`);
-  // 1/3 ligt op tweederde van het eerste stuk: 10 + (50 - 10) * 2/3.
-  console.assert(gelijk(opUnie[1], 10 + 40 * (2 / 3)), `tussenpunt ligt op de lijn, was: ${opUnie[1]}`);
-
-  // ---------- Randen ----------
-  console.assert(bemonster([0, 1], [5, 5], [0, 0.5, 1]).every(y => y === 5), 'vlakke lijn blijft vlak');
-  console.assert(bemonster([0, 1], [0, 10], [1])[0] === 10, 'laatste punt wordt exact geraakt');
-
-  // ---------- Kleur ----------
-  console.assert(metAlfa('#16A34A', 0) === 'rgba(22, 163, 74, 0)', `hex naar rgba, was: ${metAlfa('#16A34A', 0)}`);
-  console.assert(metAlfa('red', 0) === 'red', 'onbekend formaat blijft ongemoeid');
-
-  console.log('morph.ts self-check geslaagd');
 }

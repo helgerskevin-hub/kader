@@ -1,0 +1,9 @@
+{
+  "level": 1,
+  "stack": "ts-vitest",
+  "test": "npm --prefix app test",
+  "typecheck": "npm --prefix app run typecheck",
+  "validate": null,
+  "mutation": null,
+  "notes": "Vitest in app/ (node-omgeving, geen React Native-rendering). Geldregels staan in docs/testregels.md. Mutatietesten volgen in een aparte stap (K2). Beslislogica in tradeChecks.ts is nog niet apart toetsbaar (K3)."
+}

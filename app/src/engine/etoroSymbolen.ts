@@ -45,23 +45,3 @@ export function vanEtoroSymbool(etoro: string): string {
 export function koersFactor(kaderSymbool: string): number {
   return ETORO_ALIAS[kaderSymbool.trim().toUpperCase()]?.factor ?? 1;
 }
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/engine/etoroSymbolen.ts`
-if (require.main === module) {
-  for (const [kader, alias] of Object.entries(ETORO_ALIAS)) {
-    console.assert(naarEtoroSymbool(kader) === alias.symbool, `${kader} moet naar ${alias.symbool} vertalen`);
-    console.assert(naarEtoroSymbool(kader.toLowerCase()) === alias.symbool, `${kader} in kleine letters moet ook vertalen`);
-    console.assert(vanEtoroSymbool(alias.symbool) === kader, `${alias.symbool} moet terug naar ${kader}`);
-    console.assert(vanEtoroSymbool(alias.symbool.toUpperCase()) === kader, `${alias.symbool.toUpperCase()} moet ook terug naar ${kader}`);
-    console.assert(vanEtoroSymbool(alias.symbool.toLowerCase()) === kader, `${alias.symbool.toLowerCase()} moet ook terug naar ${kader}`);
-    console.assert(koersFactor(kader) === alias.factor, `koersfactor van ${kader} moet ${alias.factor} zijn`);
-  }
-
-  // Onbekend symbool (BTC) blijft zichzelf, met factor 1.
-  console.assert(naarEtoroSymbool('BTC') === 'BTC', 'een onbekend symbool blijft zichzelf');
-  console.assert(vanEtoroSymbool('BTC') === 'BTC', 'een onbekend eToro-symbool blijft zichzelf');
-  console.assert(koersFactor('BTC') === 1, 'een onbekende coin heeft factor 1');
-  console.assert(naarEtoroSymbool('btc') === 'BTC', 'kleine letters worden hoofdletters');
-
-  console.log('etoroSymbolen.ts self-check geslaagd');
-}

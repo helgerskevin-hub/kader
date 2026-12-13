@@ -13,7 +13,7 @@ type Opties = { valuta?: Valuta };
 // Aantal decimalen voor een koers onder de cent. Een vaste 5 decimalen maakte SHIB ($0,00000547)
 // en PEPE onleesbaar: die werden allebei "$0.00001", en alles onder $0,000005 werd zelfs
 // "$0.00000". Daarom schalen we mee met de grootteorde en houden we drie betekenisvolle cijfers.
-function decimalenOnderCent(p: number): number {
+export function decimalenOnderCent(p: number): number {
   const nullenNaKomma = Math.max(0, Math.ceil(-Math.log10(p)) - 1);
   return Math.min(nullenNaKomma + 3, 12);
 }
@@ -89,42 +89,4 @@ export function fmtMarktcap(cap: number, opties?: Opties): string {
   if (waarde >= 1e9) return `${teken}${(waarde / 1e9).toFixed(1)}B`;
   if (waarde >= 1e6) return `${teken}${(waarde / 1e6).toFixed(0)}M`;
   return `${teken}${waarde.toFixed(0)}`;
-}
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/engine/format.ts`
-if (require.main === module) {
-  const { zetValutaStand } = require('./valuta');
-
-  console.assert(fmtBedrag(10) === '$10.00', `een inleg van 10 moet $10.00 zijn, niet $10.000; was ${fmtBedrag(10)}`);
-  console.assert(fmtBedrag(250) === '$250.00', 'een rond bedrag krijgt twee decimalen');
-  console.assert(fmtBedrag(74749.84) === '$74,749.84', 'grote bedragen houden hun duizendtalscheiding');
-  console.assert(fmtPrijs(10) === '$10.000', 'fmtPrijs blijft ongewijzigd voor koersen');
-  console.assert(fmtPrijs(0.219) === '$0.21900', `boven de cent blijft het 5 decimalen, was ${fmtPrijs(0.219)}`);
-
-  // De reden dat decimalenOnderCent bestaat: deze twee waren allebei "$0.00001" resp. "$0.00000".
-  console.assert(fmtPrijs(0.00000547) === '$0.00000547', `SHIB moet leesbaar blijven, was ${fmtPrijs(0.00000547)}`);
-  console.assert(fmtPrijs(0.0000012) === '$0.00000120', `PEPE moet leesbaar blijven, was ${fmtPrijs(0.0000012)}`);
-  console.assert(fmtPrijs(0.0000000123) === '$0.0000000123', `ook tien nullen moet werken, was ${fmtPrijs(0.0000000123)}`);
-  console.assert(fmtPrijs(0.005) === '$0.00500', `net onder de cent, was ${fmtPrijs(0.005)}`);
-  console.assert(fmtPrijs(0) === '$0.00000', `nul mag niet in een log10 lopen, was ${fmtPrijs(0)}`);
-
-  console.assert(fmtResultaatUsd(4.21) === '+$4.21', 'winst krijgt een plus');
-  console.assert(fmtResultaatUsd(-4.21) === '−$4.21', `verlies krijgt een minteken, was ${fmtResultaatUsd(-4.21)}`);
-  console.assert(fmtResultaatUsd(0) === '+$0.00', 'nul telt als niet-negatief');
-  console.assert(fmtPct(-16.8) === '−16.8%', 'percentage krijgt een minteken');
-  console.assert(fmtR(0.153) === '+0.15 R', `R krijgt twee decimalen en een spatie, was ${fmtR(0.153)}`);
-  console.assert(fmtR(-1) === '−1.00 R', `verlies in R krijgt een minteken, was ${fmtR(-1)}`);
-  console.assert(fmtR(-0.001) === '+0.00 R', `wat op nul afrondt is geen verlies, was ${fmtR(-0.001)}`);
-
-  // Euro's: alleen als er ook echt een koers is opgehaald.
-  zetValutaStand({ valuta: 'EUR' });
-  console.assert(fmtBedrag(10) === '$10.00', `zonder koers blijft het dollars, was ${fmtBedrag(10)}`);
-  zetValutaStand({ eurPerUsd: 0.92 });
-  console.assert(fmtBedrag(10) === '€9.20', `10 dollar bij 0.92 is 9.20 euro, was ${fmtBedrag(10)}`);
-  console.assert(fmtResultaatUsd(-10) === '−€9.20', `verlies rekent net zo om, was ${fmtResultaatUsd(-10)}`);
-  console.assert(fmtBedrag(10, { valuta: 'USD' }) === '$10.00', 'orderschermen kunnen dollars afdwingen');
-  console.assert(fmtMarktcap(2e9) === '€1.8B', `marktcap rekent mee, was ${fmtMarktcap(2e9)}`);
-  zetValutaStand({ valuta: 'USD', eurPerUsd: null });
-
-  console.log('format.ts self-check geslaagd');
 }
