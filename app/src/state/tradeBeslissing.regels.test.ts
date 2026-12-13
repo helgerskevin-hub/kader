@@ -89,7 +89,7 @@ describe('tradeBeslissing: suppressie', () => {
   it('TB4: een oude regel ({tijd, niveau}) telt als zijn tijdstip, al het andere dat geen getal is als niets bekend', () => {
     expect(leesSuppressie(null)).toEqual({});
     expect(leesSuppressie({
-      getal: 5, oud: { tijd: 7, niveau: 3 }, leeg: null, tekst: 'x', tijdTekst: { tijd: '7' }, zonder: {}, waar: true,
+      getal: 5, oud: { tijd: 7, niveau: 3 }, leeg: null, ontbreekt: undefined, tekst: 'x', tijdTekst: { tijd: '7' }, zonder: {}, waar: true,
     })).toEqual({ getal: 5, oud: 7 });
   });
 
@@ -206,6 +206,8 @@ describe('tradeBeslissing: stop aantrekken', () => {
     const zonderR = trade({ initieleStop: 120 });
     expect(stopMelding(zonderR, { koers: 150, atr: 2, histogram: stijgt }, voorsteller)).toEqual([]);
     expect(stopMelding(zonderR, { koers: 150, atr: 2, histogram: vlak }, voorsteller)[0].titel).toBe('BTC: momentum vlakt af');
+    // Ook een winst groter dan de hele instap telt dan niet als 1R.
+    expect(stopMelding(zonderR, { koers: 250, atr: 2, histogram: stijgt }, voorsteller)).toEqual([]);
   });
 
   it('TB11: de melding noemt koers, huidige stop en voorstel; een eToro-trade krijgt het voorstel in het doel, een handmatige niet', () => {
@@ -230,6 +232,9 @@ describe('tradeBeslissing: stop aantrekken', () => {
     expect(stopMelding(trade(), { koers: 105, atr: 2, histogram: vlak }, () => 100 + 1e-10)[0].tekst).toContain('je instapprijs (break-even)');
     expect(stopMelding(trade(), { koers: 105, atr: 2, histogram: vlak }, () => 100.01)[0].tekst).toContain('dan staat de winst tot daar vast');
     expect(stopMelding(trade(), { koers: 105, atr: 2, histogram: vlak }, () => 99.99)[0].tekst).toContain('dan staat de winst tot daar vast');
+    // Bij een coin van een fractie van een cent is een voorstel op het dubbele van de instap geen break-even.
+    const klein = trade({ entryPrijs: 1e-9, stopLoss: 5e-10, takeProfit: 4e-9 });
+    expect(stopMelding(klein, { koers: 3e-9, atr: 1e-10, histogram: vlak }, () => 2e-9)[0].tekst).toContain('dan staat de winst tot daar vast');
   });
 });
 
@@ -331,10 +336,10 @@ describe('tradeBeslissing: marktronde', () => {
     }
   });
 
-  it('TB14: een open trade met een entry, stop of doel dat geen eindig getal is, krijgt nooit een afbouwmelding', () => {
+  it('TB14: een open trade met een stop of doel dat geen eindig getal boven nul is, krijgt nooit een afbouwmelding', () => {
     const markt = [marktTrade({ symbool: 'BTC', prijs: 110, ema50: 120 })];
     expect(afbouwMeldingen([trade()], markt, 'ongunstig', new Set()).meldingen).toHaveLength(1);
-    for (const slecht of [NaN, Infinity]) {
+    for (const slecht of [NaN, Infinity, 0, -1]) {
       expect(afbouwMeldingen([trade({ stopLoss: slecht })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
       expect(afbouwMeldingen([trade({ takeProfit: slecht })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
     }
