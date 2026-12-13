@@ -157,7 +157,7 @@ describe('portfolioWaarde', () => {
     const koersen = { BTC: [{ tijd: new Date(2026, 5, 14, 21).getTime(), close: 110 }] };
     const reeks = berekenWaardeReeks({ trades, koersen, livePrijzen: { BTC: 130 }, momentopnames: [], nu, waardeNu: 1000 });
     const eindeGisteren = new Date(2026, 5, 14, 23, 59, 59, 999).getTime();
-    // Aan het einde van gisteren stond BTC op 110: 20 lager dan nu. Een middag zonder die positie zou 970 geven.
+    // Aan het einde van gisteren stond BTC op 110: 20 lager dan nu. De 970 is de waarde op 13 juni, de dag voor het openen van de positie.
     expect(reeks.find(p => p.tijd === eindeGisteren)).toEqual({ tijd: eindeGisteren, waarde: 980, berekend: true });
     expect(reeks.find(p => p.tijd === new Date(2026, 5, 13, 23, 59, 59, 999).getTime())!.waarde).toBe(970);
   });

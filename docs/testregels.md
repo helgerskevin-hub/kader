@@ -268,7 +268,7 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | PW11 | Een dag waarvan het resultaat onbekend is geeft geen teruggerekend punt, en een opname van zo een dag is geen uitgangspunt. |
 | PW12 | Opnames van vóór de oudste trade verlengen de reeks tot de oudste opname. |
 | PW13 | De reeks kijkt hooguit WAARDE_DAGEN dagen terug, ook bij oudere trades of opnames. |
-| PW14 | Een teruggerekende dag wordt gemeten aan het einde van die kalenderdag. |
+| PW14 | Een teruggerekende dag wordt gemeten aan het einde van die kalenderdag. Dit geldt buiten zomer- en wintertijdwisselingen; rond een wisseling schuift het dageinde een uur op (bekend probleem, apart op te lossen). |
 
 ## Marktklimaat (`engine/marktklimaat.test.ts`)
 

@@ -49,8 +49,9 @@ export const grens = (waarde: unknown): number | null =>
 // inleg gelijk aan de koersdaling, bij x5 zou een stop van 2% onder de entry 10% van je inleg zijn.
 export function kiesLimiet(item: EtoroEligibility): StopLossLimiet | null {
   const symbool = (item.symbol ?? '').toUpperCase();
-  // Mutation note (no difference found): de lege lijst als terugval vervangen door een lijst met een tekst, en `configs.length === 0` vervangen door false. Een lege of onbruikbare lijst vindt hieronder geen koop-config en geeft dus ook null. Tried: E8 en kiesLimiet zonder leverageConfigs.
+  // Mutation note (no difference found): de lege lijst als terugval vervangen door een lijst met een tekst. Een lege of onbruikbare lijst vindt hieronder geen koop-config en geeft dus ook null. Tried: E8 en kiesLimiet zonder leverageConfigs.
   const configs = item.leverageConfigs ?? [];
+  // Mutation note (no difference found): `configs.length === 0` vervangen door false. Een lege of onbruikbare lijst vindt hieronder geen koop-config en geeft dus ook null. Tried: E8 en kiesLimiet zonder leverageConfigs.
   if (!symbool || configs.length === 0) return null;
 
   // Geen terugval op de verkoop-config: die heeft andere grenzen, en een verkeerde grens is erger
