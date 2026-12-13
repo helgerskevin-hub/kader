@@ -1,4 +1,4 @@
-// Regels van periodeResultaat.ts, zie docs/testregels.md (PR1 t/m PR9).
+// Regels van periodeResultaat.ts, zie docs/testregels.md (PR1 t/m PR12).
 import { describe, it, expect } from 'vitest';
 import { periodeGrens, koersOp, berekenPeriodeResultaat } from './periodeResultaat';
 import type { PortfolioTrade } from './portfolioTypes';
@@ -117,5 +117,47 @@ describe('periodeResultaat', () => {
     expect(alleenGesloten.totaalUsd).toBe(50);
     const metBasis = berekenPeriodeResultaat([gesloten, goed], { BTC: 110 }, {}, '1M', nu);
     expect(metBasis.pct).toBeCloseTo((60 / 200) * 100, 9);
+  });
+
+  it('PR10: een gesloten trade telt nooit als ongerealiseerd, ook niet met een aantal en een live koers', () => {
+    const gesloten = trade({ id: 'dicht', symbool: 'BTC', status: 'gewonnen', aantalCoins: 2, exitPrijs: 130, slotTijd: nu });
+    const uit = berekenPeriodeResultaat([gesloten], { BTC: 200 }, {}, 'alles', nu);
+    expect(uit.ongerealiseerdUsd).toBe(0);
+    expect(uit.meegewogen).toBe(0);
+    expect(uit.zonderReferentie).toBe(0);
+    expect(uit.gerealiseerdUsd).toBe(60);
+    expect(uit.status).toBe('compleet');
+  });
+
+  it('PR11: een aantal telt alleen mee als het groter is dan nul: een negatief aantal geeft geen resultaat en geen basis', () => {
+    const r = (t: Partial<PortfolioTrade>) => berekenPeriodeResultaat([trade({ status: 'gewonnen', slotTijd: nu, ...t })], {}, {}, 'alles', nu);
+    const negatief = r({ aantalCoins: -2, exitPrijs: 130 });
+    expect(negatief.gerealiseerdUsd).toBe(0);
+    expect(negatief.gesloten).toBe(1);
+    expect(negatief.pct).toBeNull();
+    const nul = r({ aantalCoins: 0, exitPrijs: 130 });
+    expect(nul.gerealiseerdUsd).toBe(0);
+    expect(nul.pct).toBeNull();
+    // Een negatief aantal naast een gewone trade verlaagt de basis van het percentage niet.
+    const gewoon = trade({ id: 'g', status: 'gewonnen', aantalCoins: 1, exitPrijs: 120, slotTijd: nu });
+    const raar = trade({ id: 'r', status: 'gewonnen', aantalCoins: -1, exitPrijs: 130, slotTijd: nu });
+    const samen = berekenPeriodeResultaat([gewoon, raar], {}, {}, 'alles', nu);
+    expect(samen.gerealiseerdUsd).toBe(20);
+    expect(samen.pct).toBeCloseTo(20, 9);
+  });
+
+  it('PR12: een gesloten eToro-trade zonder aantal telt in het bedrag maar niet in de basis, en een entry van nul is geen referentie', () => {
+    const grens = periodeGrens('1M', nu)!;
+    const zonderAantal = trade({ id: 'e', status: 'gewonnen', resultaatUsd: 10, slotTijd: nu });
+    const gewoon = trade({ id: 'g', status: 'gewonnen', aantalCoins: 1, exitPrijs: 120, slotTijd: nu });
+    const samen = berekenPeriodeResultaat([zonderAantal, gewoon], {}, {}, 'alles', nu);
+    expect(samen.gerealiseerdUsd).toBe(30);
+    expect(samen.pct).toBeCloseTo(30, 9);
+    // Een nieuwere positie met entry nul heeft geen bruikbare referentie, ook niet binnen een periode.
+    const nieuw = trade({ symbool: 'BTC', entryPrijs: 0, aantalCoins: 1, openTijd: grens + DAG });
+    const uit = berekenPeriodeResultaat([nieuw], { BTC: 130 }, {}, '1M', nu);
+    expect(uit.zonderReferentie).toBe(1);
+    expect(uit.meegewogen).toBe(0);
+    expect(uit.ongerealiseerdUsd).toBe(0);
   });
 });

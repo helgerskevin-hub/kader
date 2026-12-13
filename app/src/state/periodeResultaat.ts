@@ -91,13 +91,16 @@ export interface PeriodeResultaat {
 // "24 uur terug": wie 's ochtends kijkt wil weten wat vandaag deed, niet wat er sinds gisterochtend
 // gebeurde.
 export function periodeGrens(periode: PeriodeId, nu: number): number | null {
+  // Mutation note (no difference found): de vroege return voor 'alles' weggelaten. Voor 'alles' is `dagen` null en geeft de controle op `!dagen` hieronder dezelfde null. Tried: PR1.
   if (periode === 'alles') return null;
   if (periode === 'dag') {
     const d = new Date(nu);
     d.setHours(0, 0, 0, 0);
     return d.getTime();
   }
+  // Mutation note (no difference found): `?.dagen` vervangen door `.dagen`. Elke geldige PeriodeId die hier komt ('dag' en 'alles' zijn al afgehandeld) staat in PERIODES; alleen een id buiten het type zou nu een fout geven. Tried: PR1.
   const dagen = PERIODES.find(p => p.id === periode)?.dagen;
+  // Mutation note (no difference found): `!dagen` vervangen door false. Alleen 'alles' heeft hier dagen null en die is hierboven al afgehandeld. Tried: PR1.
   if (!dagen) return null;
   return nu - dagen * 24 * 60 * 60 * 1000;
 }
@@ -107,11 +110,13 @@ export function periodeGrens(periode: PeriodeId, nu: number): number | null {
 // reikt de historie niet ver genoeg terug en is het antwoord null, niet het oudste punt dat er
 // toevallig wel is: dat zou een koers van ná de grens als koers van vóór de grens presenteren.
 export function koersOp(reeks: KoersPunt[] | undefined, tijd: number): number | null {
+  // Mutation note (no difference found): `reeks.length === 0` vervangen door false. Een lege reeks geeft in de lus geen enkel punt, dus `beste` blijft null en het antwoord is hetzelfde null. Tried: PR2 met een lege reeks.
   if (!reeks || reeks.length === 0) return null;
   let beste: KoersPunt | null = null;
   for (const punt of reeks) {
     if (punt.tijd > tijd) continue;
     if (typeof punt.close !== 'number' || !isFinite(punt.close) || punt.close <= 0) continue;
+    // Mutation note (open survivor): `punt.tijd > beste.tijd` vervangen door `>=`. Het verschilt alleen als twee punten precies dezelfde tijd hebben en een andere slotkoers; welke dan wint is nergens vastgelegd, en echte reeksen hebben één punt per tijd.
     if (beste === null || punt.tijd > beste.tijd) beste = punt;
   }
   return beste === null ? null : beste.close;
@@ -123,13 +128,13 @@ export function koersOp(reeks: KoersPunt[] | undefined, tijd: number): number | 
 function resultaatVan(t: PortfolioTrade): number | null {
   if (typeof t.resultaatUsd === 'number') return t.resultaatUsd;
   const exit = t.exitPrijs ?? (t.status === 'gewonnen' ? t.takeProfit : t.stopLoss);
+  // Mutation note (no difference found): de `typeof`-controle vervangen door true, of `> 0` door `>= 0`. Zonder aantal is `undefined > 0` al onwaar, en bij aantal 0 is het koersverschil maal 0 ook 0, zoals null in de som. Tried: PR5 en PR11 met aantal 0 en zonder aantal.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0) {
     return (exit - t.entryPrijs) * t.aantalCoins;
   }
   return null;
 }
 
-// Mutation note (no difference found): de overgebleven mutanten in dit bestand zijn typeof-controles waarvan `undefined > 0` al onwaar is, de bewaking `r !== null` waar een ontbrekend resultaat 0 oplevert, de >=-grens bij de gelijke tijd van twee koerspunten, en de vroege returns voor 'alles' in periodeGrens (dagen is daar null en geeft dezelfde uitkomst). Tried: PR1 t/m PR9.
 export function berekenPeriodeResultaat(
   trades: PortfolioTrade[],
   livePrijzen: Record<string, number>,
@@ -146,6 +151,7 @@ export function berekenPeriodeResultaat(
   const gesloten = trades.filter(t => {
     if (t.status === 'open') return false;
     if (grens === null) return true;
+    // Mutation note (no difference found): de `typeof`-controle vervangen door true. Zonder slotTijd is `undefined >= grens` onwaar. Tried: PR4 met een trade zonder slotTijd.
     return typeof t.slotTijd === 'number' && t.slotTijd >= grens;
   });
 
@@ -153,7 +159,9 @@ export function berekenPeriodeResultaat(
   let gerealiseerdeBasis = 0;
   for (const t of gesloten) {
     const r = resultaatVan(t);
+    // Mutation note (no difference found): `r !== null` vervangen door true. Optellen van null telt als 0, dus de som blijft gelijk. Tried: PR5 met een trade zonder aantal.
     if (r !== null) gerealiseerdUsd += r;
+    // Mutation note (no difference found): de `typeof`-controle vervangen door true, of `> 0` door `>= 0`. Zonder aantal is `undefined > 0` onwaar, en bij aantal 0 komt er 0 bij de basis. Tried: PR11 en PR12.
     if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0) {
       gerealiseerdeBasis += t.entryPrijs * t.aantalCoins;
     }
@@ -173,6 +181,7 @@ export function berekenPeriodeResultaat(
 
   for (const t of open) {
     const live = livePrijzen[t.symbool];
+    // Mutation note (no difference found): de `typeof`-controle vervangen door true. Zonder aantal is `undefined > 0` onwaar. Tried: PR6 met een positie zonder aantal.
     const heeftAantal = typeof t.aantalCoins === 'number' && t.aantalCoins > 0;
     if (!heeftAantal || typeof live !== 'number') continue;
     gewaardeerd += 1;
@@ -198,6 +207,7 @@ export function berekenPeriodeResultaat(
 
   const totaalUsd = status === 'leeg' ? null : gerealiseerdUsd + ongerealiseerdUsd;
   const basis = gerealiseerdeBasis + openBasis;
+  // Mutation note (no difference found): `totaalUsd !== null` vervangen door true. Is totaalUsd null, dan is de status leeg en dus de basis 0, en `basis > 0` houdt het percentage al op null. Tried: PR9 met een lege periode.
   const pct = totaalUsd !== null && basis > 0 ? (totaalUsd / basis) * 100 : null;
 
   return {
