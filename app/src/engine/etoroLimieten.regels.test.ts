@@ -86,4 +86,57 @@ describe('etoroLimieten', () => {
       }
     }));
   });
+
+  it('E8: een koop-config zonder hefboomlijst of zonder symbool levert geen limiet op; een verbod op stop aanpassen komt altijd terug als niet bewerkbaar', () => {
+    expect(kiesLimiet({ leverageConfigs: [{ direction: 'Buy', leverageValues: [1] }] })).toBeNull();
+    expect(kiesLimiet({ symbol: 'BTC', leverageConfigs: [{ direction: 'Buy', leverageValues: [1] }] })!.symbool).toBe('BTC');
+    // Een config zonder leverageValues mag de zoektocht niet breken: de volgende telt gewoon.
+    const lim = kiesLimiet({
+      symbol: 'btc',
+      leverageConfigs: [{ direction: 'Buy' }, { direction: 'Buy', leverageValues: [1], allowEditStopLoss: false, minStopLossPercentage: 10 }],
+    });
+    expect(lim).toEqual({ symbool: 'BTC', bewerkbaar: false, minPct: 10, maxPct: null });
+    expect(kiesLimiet({ symbol: 'BTC', leverageConfigs: [{ direction: 'Buy', leverageValues: [1], allowEditStopLoss: true }] })!.bewerkbaar).toBe(true);
+  });
+
+  it('E9: de uitleg bij een stop aan de verkeerde kant zegt aan welke prijs hij hangt (koers of aankoopprijs)', () => {
+    const lim: StopLossLimiet = { symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: 50 };
+    const zonder = bepaalStop(100, 105, lim);
+    expect(zonder.soort).toBe('waarschuwing');
+    expect((zonder as { uitleg: string }).uitleg).toContain('aankoopprijs');
+    const met = bepaalStop(100, 125, lim, 120);
+    expect(met.soort).toBe('waarschuwing');
+    expect((met as { uitleg: string }).uitleg).toContain('huidige koers');
+    // Op de basis zelf geldt hetzelfde: een stop op de entry is ook aan de verkeerde kant.
+    expect(bepaalStop(100, 100, lim).soort).toBe('waarschuwing');
+  });
+
+  it('E10: de uitleg bij een aangepaste stop noemt de grens, de afstand en de prijs waarvan hij gemeten wordt', () => {
+    const lim: StopLossLimiet = { symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: 50 };
+    const dichtbij = bepaalStop(100, 95, lim) as { stop: number; uitleg: string };
+    expect(dichtbij.stop).toBeCloseTo(90, 9);
+    expect(dichtbij.uitleg).toContain('minimaal 10,0% onder je aankoopprijs, jouw stop lag 5,0% eronder');
+    const ver = bepaalStop(100, 30, lim) as { stop: number; uitleg: string };
+    expect(ver.stop).toBeCloseTo(50, 9);
+    expect(ver.uitleg).toContain('maximaal 50,0% onder je aankoopprijs, jouw stop lag 70,0% eronder');
+    const metKoers = bepaalStop(100, 115, lim, 120) as { stop: number; uitleg: string };
+    expect(metKoers.stop).toBeCloseTo(108, 9);
+    expect(metKoers.uitleg).toContain('onder de huidige koers');
+  });
+
+  it('E11: etoroNiveaus meldt alleen een aangepaste stop als eToro hem echt verschoof, en een vaste stop alleen als eToro hem niet laat zetten', () => {
+    const lim: StopLossLimiet = { symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: null };
+    const ok = etoroNiveaus(100, 85, 130, lim);
+    expect(ok).toMatchObject({ stop: 85, aangepast: false, vast: false, uitleg: '' });
+    expect(ok.rr).toBeCloseTo(2, 9);
+    const verschoven = etoroNiveaus(100, 95, 130, lim);
+    expect(verschoven.stop).toBeCloseTo(90, 9);
+    expect(verschoven).toMatchObject({ aangepast: true, vast: false, uitleg: '' });
+    expect(verschoven.rr).toBeCloseTo(3, 9);
+    const vast = etoroNiveaus(100, 95, 130, { ...lim, bewerkbaar: false });
+    expect(vast).toMatchObject({ stop: 95, aangepast: false, vast: true });
+    expect(vast.uitleg).not.toBe('');
+    // Stop op de entry: geen risico, dus R/R 0 in plaats van oneindig.
+    expect(etoroNiveaus(100, 100, 130, null).rr).toBe(0);
+  });
 });
