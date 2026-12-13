@@ -28,7 +28,7 @@ export function copyVanPerPositie(herkomst: readonly CopyHerkomst[], omgeving: '
 function waardeVan(t: PortfolioTrade, livePrijs: number | undefined): number {
   // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0 && typeof livePrijs === 'number') return t.aantalCoins * livePrijs;
-  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true, of `> 0` door `>= 0`. Bij een ontbrekend veld is `undefined > 0` al onwaar, en een bedrag van 0 geeft 0 net als het alternatief. Tried: KV2 met een ontbrekend, een nul en een negatief bedrag.
   return typeof t.bedragUsd === 'number' && t.bedragUsd > 0 ? t.bedragUsd : 0;
 }
 

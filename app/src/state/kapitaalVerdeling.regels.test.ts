@@ -23,10 +23,11 @@ describe('kapitaalVerdeling', () => {
     expect([...copyVanPerPositie(lijst, 'real').entries()]).toEqual([[2, 'piet']]);
   });
 
-  it('KV2: een Kader-copy wordt gewaardeerd op aantal maal live koers, zonder aantal of koers op het bedrag, en anders op nul', () => {
+  it('KV2: een Kader-copy wordt gewaardeerd op aantal maal live koers, zonder aantal of koers op het bedrag, en anders op nul, ook bij een negatief bedrag', () => {
     const lijst = [
       herkomst({ etoroPositionID: 1 }), herkomst({ etoroPositionID: 2 }), herkomst({ etoroPositionID: 3 }),
       herkomst({ etoroPositionID: 4 }), herkomst({ etoroPositionID: 5 }), herkomst({ etoroPositionID: 6 }),
+      herkomst({ etoroPositionID: 7 }),
     ];
     const trades = [
       trade({ etoroPositionID: 1, symbool: 'A', aantalCoins: 2, bedragUsd: 999 }),
@@ -35,11 +36,12 @@ describe('kapitaalVerdeling', () => {
       trade({ etoroPositionID: 4, symbool: 'D', aantalCoins: 0, bedragUsd: 20 }),
       trade({ etoroPositionID: 5, symbool: 'E', aantalCoins: 3 }),
       trade({ etoroPositionID: 6, symbool: 'F', bedragUsd: 0 }),
+      trade({ etoroPositionID: 7, symbool: 'G', bedragUsd: -5 }),
     ];
     const a = copyAandeel(invoer({ trades, herkomst: lijst, livePrijzen: { A: 50, C: 7, D: 8, F: 1 } }));
-    // A: 2 x 50. B: geen koers, dus 40. C: geen aantal, dus 30. D: aantal 0, dus 20. E: wel aantal maar geen koers en geen bedrag, dus 0. F: 0.
+    // A: 2 x 50. B: geen koers, dus 40. C: geen aantal, dus 30. D: aantal 0, dus 20. E: wel aantal maar geen koers en geen bedrag, dus 0. F: 0. G: een negatief bedrag telt als 0.
     expect(a.copiesUsd).toBe(100 + 40 + 30 + 20);
-    expect(a.kaderCopies).toBe(6);
+    expect(a.kaderCopies).toBe(7);
   });
 
   it('KV3: alleen open eToro-posities van de gekozen omgeving met een herkende copy tellen mee', () => {
