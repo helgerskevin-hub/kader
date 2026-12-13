@@ -269,6 +269,7 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | PW12 | Opnames van vóór de oudste trade verlengen de reeks tot de oudste opname. |
 | PW13 | De reeks kijkt hooguit WAARDE_DAGEN dagen terug, ook bij oudere trades of opnames. |
 | PW14 | Een teruggerekende dag wordt gemeten aan het einde van die kalenderdag. Dit geldt buiten zomer- en wintertijdwisselingen; rond een wisseling schuift het dageinde een uur op (bekend probleem, apart op te lossen). |
+| PW15 | Elke dag in de waardereeks wordt gemeten aan het einde van die kalenderdag, ook rond zomer- en wintertijd, en elke kalenderdag komt precies een keer voor (getest in Europe/Amsterdam over de wisselingen van 29 maart en 25 oktober 2026). |
 
 ## Marktklimaat (`engine/marktklimaat.test.ts`)
 
