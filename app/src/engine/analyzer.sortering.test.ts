@@ -32,12 +32,12 @@ describe('analyseerMarkt: sortering met bewezen labels', () => {
   it('A41: sterk koop staat voor al het andere, daarna gaat de volgorde op score', async () => {
     const klimaat = KLIMAAT_UNIVERSUM.slice(0, 24);
     for (const c of klimaat) reeksen.set(c, { candles: herstel(), bron: 'Binance' });
-    // MID: score 55 met KOOP. TOP: sterk koop. GECKO: dezelfde reeks als TOP maar van CoinGecko, dus nooit een label.
+    // MID: score 55 met KOOP. TOP: sterk koop, met net genoeg volume (1,35x) voor high conviction. GECKO: dezelfde reeks als TOP met meer volume (2x) maar van CoinGecko, dus nooit een label en een hogere score.
     reeksen.set('MID', { candles: [
       ...Array.from({ length: 70 }, (_, i) => kaars(100 + i, 1000, 100.05 + i, 99.95 + i)),
       ...Array.from({ length: 10 }, (_, i) => { const c = 100 + 69 + i * 0.02; return kaars(c, i === 9 ? 3000 : 1000, c + 0.05, c - 0.05); }),
     ], bron: 'Binance' });
-    reeksen.set('TOP', { candles: driftReeks(5, 2000), bron: 'Binance' });
+    reeksen.set('TOP', { candles: driftReeks(5, 1350), bron: 'Binance' });
     reeksen.set('GECKO', { candles: driftReeks(5, 2000), bron: 'CoinGecko' });
     const uit = await analyseerMarkt({ universum: [...klimaat, 'MID', 'TOP', 'GECKO'], topN: 30 });
     expect(uit.klimaat?.klimaat).toBe('gunstig');
@@ -48,7 +48,10 @@ describe('analyseerMarkt: sortering met bewezen labels', () => {
     expect(mid).toMatchObject({ signaal: 'KOOP', highConviction: false });
     expect(gecko.signaal).toBe('WATCH');
     const volgorde = uit.alle.map(t => t.symbool);
+    // GECKO scoort hoger dan TOP (meer volume, zelfde reeks): alleen high conviction zet TOP ervoor.
+    expect(gecko.score).toBeGreaterThan(top.score);
     expect(volgorde[0]).toBe('TOP');
+    expect(volgorde.indexOf('TOP')).toBeLessThan(volgorde.indexOf('GECKO'));
     expect(gecko.score).toBeGreaterThan(mid.score);
     expect(volgorde.indexOf('GECKO')).toBeLessThan(volgorde.indexOf('MID'));
   });

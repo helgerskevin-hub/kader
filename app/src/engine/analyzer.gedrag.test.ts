@@ -85,7 +85,7 @@ describe('analyzer: score', () => {
     expect(score(1499).score).toBe(28);
     expect(score(1500).score).toBe(35);
     expect(score(1500).redenen).toContain('volume spike (1.5x)');
-    // Een uitschieter 22 dagen terug valt buiten het venster, 21 dagen terug (de oudste van de 20) niet.
+    // Een uitschieter 21 dagen voor de laatste candle valt buiten het venster, 20 dagen ervoor (de oudste van de 20) niet.
     expect(score(1500, { plek: 38, volume: 9000 }).score).toBe(35);
     expect(score(1500, { plek: 39, volume: 9000 }).score).toBe(20);
     // Geen enkel volume, of alleen vandaag: geen verzonnen ratio.

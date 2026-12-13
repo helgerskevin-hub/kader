@@ -180,11 +180,9 @@ export function scoorCandles(
       score += 15;
       redenen.push('prijs boven EMA20');
     }
-    // Mutation note (open survivor): de randen 45 en 68 (>= naar >, <= naar <). Een test zou een reeks met een RSI van precies 45,0 of 68,0 nodig hebben; gebroken getallen uit Wilders gemiddelde zijn niet exact te bouwen. Tried: reeksen met een RSI vlak binnen en buiten de band (A11, A12, A13).
     if (rsiNu >= 45 && rsiNu <= 68) {
       score += 20;
       redenen.push(`RSI gezond (${rsiNu.toFixed(0)})`);
-    // Mutation note (open survivor): de rand 35 (< naar <=), zelfde reden als bij de RSI-band hierboven.
     } else if (rsiNu < 35) {
       score += 10;
       redenen.push(`RSI oversold (${rsiNu.toFixed(0)}) - mogelijke bounce`);
@@ -193,7 +191,6 @@ export function scoorCandles(
       score += 20;
       redenen.push('MACD bullish');
       // histNu is binnen deze tak per definitie > 0; beloon alleen een stíjgend histogram
-      // Mutation note (open survivor): > naar >= bij een histogram dat precies gelijk blijft; dat kan niet terwijl de MACD bullish is. Tried: A36 met een versnellend histogram.
       if (histNu > histogram[n - 2]) score += 5;
     }
     if (volumeRatio >= 1.5) {
@@ -219,11 +216,9 @@ export function scoorCandles(
     // dat er al gekocht wordt. De uitgerektheid onder EMA20 (max 10) zegt alleen iets over hoeveel
     // ruimte er terug omhoog is, dus dat blijft een bonus. Er zijn dus altijd minstens twee
     // ingrediënten nodig voor een KOOP.
-    // Mutation note (open survivor): de rand 30 (< naar <=), zelfde reden als bij de RSI-band hierboven. Tried: A40 met een RSI tussen 25 en 30.
     if (rsiNu < 30) {
       score += 25;
       redenen.push(`RSI diep oversold (${rsiNu.toFixed(0)})`);
-      // Mutation note (open survivor): de rand 25 (< naar <=), zelfde reden als bij de RSI-band hierboven. Tried: A15 en A40.
       if (rsiNu < 25) {
         score += 10;
         redenen.push('uitverkoop op het extreme af (RSI onder 25)');
@@ -251,7 +246,6 @@ export function scoorCandles(
     // Een negatief histogram dat oploopt: nog steeds bearish momentum, maar minder bearish dan de
     // candle ervoor. Boven nul telt niet mee, dan is de omkeer al gebeurd en is dit het verkeerde
     // profiel.
-    // Mutation note (open survivor): histNu <= 0 en histNu >= vorige. Gelijkheid betekent een volkomen vlak histogram, en daar is het signaal nul. Tried: A15 en A37 met vlakke en oplopende reeksen.
     if (histNu < 0 && histNu > histogram[n - 2]) {
       score += 15;
       redenen.push('MACD-histogram loopt op, de daling verliest kracht');
@@ -260,7 +254,6 @@ export function scoorCandles(
     // het gemiddelde te pakken heeft.
     // Mutation note (no difference found): `atrNu > 0` vervangen door true of >= 0. atrNu is hierboven al gecorrigeerd naar een positief getal. Tried: A8 met ATR nul.
     const uitgerekt = atrNu > 0 ? (ema20Nu - prijs) / atrNu : 0;
-    // Mutation note (open survivor): de randen 2,0 en 1,0 ATR (>= naar >). Een uitgerekt van precies 2,0 is met gebroken EMA- en ATR-waarden niet te bouwen. Tried: A35 met 1,4 en 2,1.
     if (uitgerekt >= 2.0) {
       score += 10;
       redenen.push(`koers ver onder EMA20 (${uitgerekt.toFixed(1)}x ATR)`);
@@ -297,11 +290,9 @@ export function scoorCandles(
   // constructie afwezig. Daarom bij dat profiel altijd false; of er een eigen conviction-variant
   // nodig is, moet de backtest-meting uitwijzen.
   const highConviction =
-    // Mutation note (no difference found): `profiel === 'momentum'` vervangen door true. Voor sterk koop moeten EMA20>EMA50 en MACD bullish samen met een score van 75 of meer gelden, en het omkeerprofiel haalt die score niet zonder histogram-punten die een bullish MACD uitsluiten. Tried: A29 met het omkeerprofiel op een sterke reeks.
     profiel === 'momentum' &&
     voldoetAanRR &&
     score >= HIGH_CONVICTION_SCORE &&
-    // Mutation note (open survivor): > naar >= bij EMA20/EMA50 en MACD/signaal. Gelijkheid is een uitzonderlijk toeval met gebroken getallen. Tried: A38 en A39 voor de andere kanten.
     ema20Nu > ema50Nu &&
     macdNu > signaalNu &&
     volumeRatio >= HIGH_CONVICTION_VOLUME_MIN;
