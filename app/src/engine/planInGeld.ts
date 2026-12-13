@@ -6,6 +6,7 @@
 // elk resultaat is aantal * (koers - entry).
 import { bepaalStop, type StopLossLimiet } from './etoroLimieten';
 
+// Mutation note (no difference found): de typeof-controle vervangen door true. Voor elk getal geeft isFinite hetzelfde antwoord; alleen een niet-getal (buiten de typen) zou verschillen. Tried: P1 met NaN, Infinity, nul en negatief.
 const geldig = (n: number | undefined): n is number => typeof n === 'number' && isFinite(n) && n > 0;
 
 export interface PlanInGeld {
@@ -30,6 +31,7 @@ export function planInGeld(invoer: {
   const aantal = bedrag / entry;
   const bijStop = geldig(stop) ? aantal * (stop - entry) : null;
   const bijDoel = geldig(doel) ? aantal * (doel - entry) : null;
+  // Mutation note (no difference found): `bijStop !== null` of `bijDoel !== null` vervangen door true, of && door ||. null < 0 en null > 0 zijn allebei onwaar, dus de rest van de voorwaarde sluit null al uit. Tried: P13 met een ontbrekende stop en een ontbrekend doel.
   const rr = bijStop !== null && bijDoel !== null && bijStop < 0 && bijDoel > 0 ? bijDoel / -bijStop : null;
   return { bijStop, bijDoel, rr };
 }
@@ -65,6 +67,7 @@ export function stapGrootte(prijs: number): number {
   for (const f of [1, 2, 5, 10]) {
     if (f * macht >= doel) return f * macht;
   }
+  // Mutation note (no difference found): 10 * macht vervangen door 10 / macht. Onbereikbaar: de lus hierboven eindigt altijd bij f = 10, omdat macht <= doel < 10 * macht. Tried: P14 over stappen van 1, 2, 5 en 10.
   return 10 * macht;
 }
 
@@ -80,6 +83,7 @@ export function opStap(waarde: number, stap: number): number {
 // grens is zelden een rond getal), dan een raster-tik terug naar binnen, zodat het veld nooit een
 // stop toont die bepaalStop zou bijstellen.
 export function alsVeldTekst(waarde: number, stap: number, bereik: Bereik | null): string {
+  // Mutation note (no difference found): de isFinite-controle weggelaten. NaN en oneindig komen dan via toFixed en Number terug als NaN of oneindig, en zonderExponent geeft daar toch ''. Tried: P16 met NaN en oneindig.
   if (!isFinite(waarde)) return '';
   if (!geldig(stap)) return String(waarde);
   const decimalen = Math.max(0, -Math.floor(Math.log10(stap / 2)) + 1);
@@ -124,6 +128,7 @@ export function greepBereik(invoer: {
   const { entry, live, referentie, plafond, limiet, stap } = invoer;
   if (!geldig(entry) || !geldig(stap)) return { stop: null, doel: null };
   const heeftLive = geldig(live);
+  // Mutation note (no difference found): `limiet && limiet.bewerkbaar` vervangen door true. Een niet-bewerkbare limiet is hierboven al afgehandeld, dus hier is limiet null of bewerkbaar. Tried: P20 met bewerkbaar false.
   const eToroGrens = limiet && limiet.bewerkbaar ? limiet : null;
 
   let stop: Bereik | null;
@@ -131,6 +136,7 @@ export function greepBereik(invoer: {
     // eToro laat de stop voor deze coin niet zetten: niets te slepen.
     stop = null;
   } else {
+    // Mutation note (no difference found): [Infinity] vervangen door []. Math.min van een lege lijst is Infinity. Tried: P19 zonder koers en zonder grens.
     const plafonds = [Infinity];
     const vloeren = [stap];
     if (heeftLive) plafonds.push(live - stap);
@@ -167,6 +173,7 @@ export function maxBedrag(vrijSaldo: number, kostenmarge: number): number {
   let max = Math.floor((vrijSaldo / kostenmarge) * 100) / 100;
   // Zwevende komma: 14 * 1.02 is 14.280000000000001, net boven een saldo van 14.28. Dan een cent
   // terug, tot de saldocheck in KooporderSheet (bedrag * marge > saldo) zeker niet afgaat.
+  // Mutation note (no difference found): `max > 0` vervangen door true of `max >= 0`. Bij max = 0 is max * kostenmarge = 0 en vrijSaldo is hier altijd groter dan 0, dus de lus stopt toch. Tried: P22 met een saldo onder een cent.
   while (max > 0 && max * kostenmarge > vrijSaldo) max = Math.round((max - 0.01) * 100) / 100;
   return Math.max(0, max);
 }
@@ -175,6 +182,7 @@ export function maxBedrag(vrijSaldo: number, kostenmarge: number): number {
 // krijgt van parseFloat iets heel anders terug. Tien significante cijfers, staartnullen weg.
 export function zonderExponent(waarde: number): string {
   if (!isFinite(waarde)) return '';
+  // Mutation note (no difference found): de nul-controle weggelaten. 0 geeft via toFixed(20) en het wegknippen van staartnullen ook '0'. Tried: P17 met 0.
   if (waarde === 0) return '0';
   const decimalen = Math.min(20, Math.max(0, 9 - Math.floor(Math.log10(Math.abs(waarde)))));
   const tekst = waarde.toFixed(decimalen);
