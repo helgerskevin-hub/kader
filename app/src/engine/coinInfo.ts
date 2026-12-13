@@ -77,12 +77,3 @@ export function genereerKoopadvies(opts: {
   if (aandacht.length) uitleg += 'Let op: ' + aandacht.join(', ') + '.';
   return { label, kleur, uitleg: uitleg.trim() };
 }
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/engine/coinInfo.ts`
-if (require.main === module) {
-  const koop = genereerKoopadvies({ score: 90, rsi: 60, trendOp: true, macdBullish: true, volumeRatio: 1.6 });
-  console.assert(koop.label === 'Sterke koop' && koop.kleur === 'groen', 'een sterke coin is een sterke koop');
-  console.assert(genereerKoopadvies({ score: 20 }).kleur === 'rood', 'een zwakke coin is rood');
-
-  console.log('coinInfo.ts self-check geslaagd');
-}

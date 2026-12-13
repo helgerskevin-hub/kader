@@ -28,7 +28,7 @@ const DAGEN_LANG = 30;
 const DAGEN_HIGH = 90;
 const EMA_TREND = 20;
 
-function rendement(closes: number[], dagen: number): number | null {
+export function rendement(closes: number[], dagen: number): number | null {
   if (closes.length < dagen + 1) return null;
   const nu = closes[closes.length - 1];
   const toen = closes[closes.length - 1 - dagen];
@@ -204,45 +204,4 @@ export function momentumRedenen(m: MomentumIngredienten): string[] {
     r.push(regel);
   }
   return r;
-}
-
-// ponytail: self-check ipv testframework, run met `npx tsx app/src/engine/momentum.ts`
-if (require.main === module) {
-  // 100 dagen oplopend van 100 naar 199, BTC vlak op 50.
-  const candles: Candle[] = Array.from({ length: 100 }, (_, i) => ({
-    open: 100 + i, high: 100 + i, low: 100 + i, close: 100 + i, volume: 1000,
-  }));
-  const btc = Array.from({ length: 100 }, () => 50);
-  const m = momentumIngredienten(candles, btc);
-  console.assert(m.afstandHigh90d === 0, `op de top hoort de afstand 0 te zijn, was ${m.afstandHigh90d}`);
-  console.assert(momentumScore(m) === 100, `op de top hoort de score 100 te zijn, was ${momentumScore(m)}`);
-  console.assert(Math.abs((m.rendement30d ?? 0) - (199 / 169 - 1) * 100) < 1e-9, `30d-rendement klopt niet: ${m.rendement30d}`);
-  console.assert(m.rsBtc30d === m.rendement30d, 'met een vlakke BTC is de RS gelijk aan het eigen rendement');
-  console.assert(m.volumeTrend === 1, `vlak volume hoort 1 te geven, was ${m.volumeTrend}`);
-  console.assert(m.trendConsistentie === 1, `een stijgende reeks staat elke dag boven zijn EMA20, was ${m.trendConsistentie}`);
-
-  // 15% onder de top: score 50. 30% of meer eronder: 0.
-  console.assert(momentumScore({ ...m, afstandHigh90d: -15 }) === 50, 'halverwege hoort 50 te zijn');
-  console.assert(momentumScore({ ...m, afstandHigh90d: -45 }) === 0, 'ver onder de top hoort 0 te zijn');
-  console.assert(momentumScore({ ...m, afstandHigh90d: null }) === 0, 'zonder cijfer geen score');
-
-  // Te weinig historie: geen verzonnen getallen.
-  const kort = momentumIngredienten(candles.slice(0, 20));
-  console.assert(kort.rendement30d === null && kort.afstandHigh90d === null && kort.rsBtc30d === null,
-    'te weinig candles hoort null te geven');
-  console.assert(momentumIngredienten(candles).rsBtc30d === null, 'zonder BTC geen relatieve sterkte');
-
-  const redenen = momentumRedenen(m);
-  console.assert(redenen[0].includes('hoogste koers'), `eerste reden hoort over de top te gaan: ${redenen[0]}`);
-  console.assert(redenen.every(r => !r.includes('\u2014')), 'geen em-dashes in de redenen');
-
-  // radarNiveaus: koers 100, ATR 5 geeft stop 85 en doel 145, R/R 3.
-  const nv = radarNiveaus(100, 5);
-  console.assert(nv !== null && nv.stopLoss === 85 && nv.takeProfit === 145 && nv.rr === 3,
-    `radarNiveaus klopt niet: ${JSON.stringify(nv)}`);
-  console.assert(radarNiveaus(100, 0) === null, 'zonder ATR geen niveaus');
-  console.assert(radarNiveaus(100, 40) === null, 'een stop onder nul bestaat niet');
-  console.assert(redenen[1].includes('procentpunt meer dan bitcoin'), `tweede reden hoort neutraal te zijn: ${redenen[1]}`);
-
-  console.log('momentum.ts self-check geslaagd');
 }

@@ -26,20 +26,3 @@ export function beoordeelGeplakteSleutel(tekst: string): SleutelBeoordeling {
   if (tekens < MIN_TEKENS) return { schoon, tekens, hint: `Dit lijkt te kort voor een sleutel (${tekens} tekens). Kopieer de hele sleutel.` };
   return { schoon, tekens, hint: null };
 }
-
-if (require.main === module) {
-  const goed = beoordeelGeplakteSleutel('  abcDEF0123456789-_ghijklmnop \n');
-  console.assert(goed.hint === null, 'nette sleutel geeft geen hint');
-  console.assert(goed.schoon === 'abcDEF0123456789-_ghijklmnop', 'witruimte eromheen gaat eraf');
-  console.assert(goed.tekens === 28, 'tekens tellen na het schoonmaken');
-
-  console.assert(beoordeelGeplakteSleutel('   ').hint !== null, 'leeg klembord geeft een hint');
-  console.assert(beoordeelGeplakteSleutel('abcdefgh ijklmnopqrstu').hint !== null, 'spatie midden in geeft een hint');
-  console.assert(beoordeelGeplakteSleutel('abcdefgh\nijklmnopqrstu').hint !== null, 'regelovergang midden in geeft een hint');
-  console.assert(beoordeelGeplakteSleutel('abc123').hint !== null, 'te kort geeft een hint');
-
-  const kort = beoordeelGeplakteSleutel('geheim12');
-  console.assert(kort.hint !== null && !kort.hint.includes('geheim12'), 'de sleutel zelf staat nooit in de hint');
-
-  console.log('sleutelVorm.ts self-check geslaagd');
-}

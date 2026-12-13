@@ -82,22 +82,6 @@ const uitvoer = `// Gegenereerd door scripts/genereer-coinlogos.mjs uit assets/c
 export const COIN_LOGOS: Readonly<Record<string, string>> = {
 ${regels.join('\n')}
 };
-
-// ponytail: self-check ipv testframework, run met \`npx tsx app/src/components/coinLogos.ts\`
-if (require.main === module) {
-  // require binnen de if: analyzer.ts draait zo alleen bij de self-check. Metro ziet de require
-  // wel, maar analyzer.ts zit via MarktProvider toch al in de bundel.
-  const { STANDAARD_UNIVERSUM } = require('../engine/analyzer') as { STANDAARD_UNIVERSUM: string[] };
-
-  // Een coin zonder logo mag (monogram); een logo zonder coin niet.
-  for (const [symbool, logo] of Object.entries(COIN_LOGOS)) {
-    console.assert(STANDAARD_UNIVERSUM.includes(symbool), \`\${symbool} heeft een logo maar staat niet in het universum\`);
-    console.assert(logo.startsWith('<svg'), \`het logo van \${symbool} moet met <svg beginnen\`);
-    console.assert(logo.includes('viewBox'), \`het logo van \${symbool} moet een viewBox hebben\`);
-  }
-
-  console.log('coinLogos.ts self-check geslaagd');
-}
 `;
 
 writeFileSync(UIT, uitvoer);
