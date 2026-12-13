@@ -78,6 +78,14 @@ npm run typecheck   # tsc --noEmit
 
 Dezelfde twee stappen draaien automatisch op elke pull request en op `main` (`.github/workflows/ci.yml`, geen secrets, alleen leesrechten). Een rode check betekent: niet mergen tot hij groen is. De geldregels die de tests bewaken staan in gewone taal in `docs/testregels.md`; verandert een regel bewust, pas dan eerst de regel en daarna de test aan.
 
+### Mutatietests
+
+Level 2: naast de tests draait er een mutatietest (StrykerJS) over de pure bestanden in `app/src/engine` en `app/src/state`. Die past de code op honderden plekken aan en kijkt of een test dan rood wordt. Lokaal, vanuit `app/`: `npm run mutation` (de eerste keer ongeveer een kwartier, daarna sneller dankzij `reports/stryker-incremental.json`; beide zijn niet in git). Een enkel bestand: `npm run mutation -- --mutate src/engine/spread.ts`. Het rapport staat in `app/reports/mutation/mutation.html`.
+
+In GitHub draait `.github/workflows/mutation.yml` alleen als gemuteerde code of tests op `main` veranderen, of handmatig (workflow_dispatch). Er is geen schema. De check faalt onder de `break`-score in `app/stryker.config.json`; die staat gelijk aan `mutation.break` in `qa.json`.
+
+Regel voor overlevende mutanten: sluit ze met een test die een gedrag benoemt (een regel in `docs/testregels.md`), nooit met een test die de code naschrijft. Verandert een mutant echt niets aan het gedrag, zet dan een `Mutation note (no difference found)` bij de code met wat je geprobeerd hebt. Alleen bij geldbestanden (plan, stop, doel, limiet, resultaat) is een overlevende mutant een blokkade; bij de rest volstaat de score.
+
 ## Een release bouwen
 
 Bouw een release-APK **altijd** met `npm run release:apk` (vanuit `app/`), nooit
