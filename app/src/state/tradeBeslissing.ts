@@ -314,11 +314,17 @@ export function mandjeMelding(
 /**
  * Sterke koopsignalen uit de marktscan: alleen high conviction met signaal KOOP, niet in een coin
  * waar al een open positie in staat, en hooguit MAX_KOOP_MELDINGEN, in de volgorde van de scan.
+ *
+ * Een signaal zonder bruikbaar plan (entry, stop of doel geen eindig getal boven nul, of niet
+ * stop < entry < doel) valt weg. De analyse levert dat niet (regels C1 en A1), maar gebeurt het toch,
+ * dan liep fmtPrijs erop vast en ging de hele marktronde verloren, ook de afbouwmeldingen.
  */
 export function koopMeldingen(scan: Trade[], open: PortfolioTrade[]): Melding[] {
   const openSymbolen = new Set(open.map(t => t.symbool));
+  const goedPlan = (t: Trade) => bruikbaar(t.entry) && bruikbaar(t.stopLoss) && bruikbaar(t.takeProfit)
+    && t.stopLoss < t.entry && t.entry < t.takeProfit;
   return scan
-    .filter(t => t.highConviction && t.signaal === 'KOOP' && !openSymbolen.has(t.symbool))
+    .filter(t => t.highConviction && t.signaal === 'KOOP' && !openSymbolen.has(t.symbool) && goedPlan(t))
     .slice(0, MAX_KOOP_MELDINGEN)
     .map(t => ({
       sleutel: sleutelVoor(t.symbool, 'sterkeKoop'),
