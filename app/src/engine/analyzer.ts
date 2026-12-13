@@ -157,6 +157,7 @@ export function scoorCandles(
   // Volume spike t.o.v. 20-daags gemiddelde
   const totalVol = candles.reduce((s, c) => s + c.volume, 0);
   let volumeRatio = 1.0;
+  // Mutation note (no difference found): `totalVol > 0` vervangen door true of >= 0. Bij totaal volume 0 is ook het gemiddelde 0, en dan geeft de volGem-controle hieronder dezelfde ratio 1. Tried: A14 met een reeks zonder volume.
   if (totalVol > 0) {
     // Middel over de vórige N candles (excl. de huidige), anders drukt de spike-candle
     // zijn eigen gemiddelde op en wordt de ratio structureel onderschat.
@@ -179,9 +180,11 @@ export function scoorCandles(
       score += 15;
       redenen.push('prijs boven EMA20');
     }
+    // Mutation note (open survivor): de randen 45 en 68 (>= naar >, <= naar <). Een test zou een reeks met een RSI van precies 45,0 of 68,0 nodig hebben; gebroken getallen uit Wilders gemiddelde zijn niet exact te bouwen. Tried: reeksen met een RSI vlak binnen en buiten de band (A11, A12, A13).
     if (rsiNu >= 45 && rsiNu <= 68) {
       score += 20;
       redenen.push(`RSI gezond (${rsiNu.toFixed(0)})`);
+    // Mutation note (open survivor): de rand 35 (< naar <=), zelfde reden als bij de RSI-band hierboven.
     } else if (rsiNu < 35) {
       score += 10;
       redenen.push(`RSI oversold (${rsiNu.toFixed(0)}) - mogelijke bounce`);
@@ -190,6 +193,7 @@ export function scoorCandles(
       score += 20;
       redenen.push('MACD bullish');
       // histNu is binnen deze tak per definitie > 0; beloon alleen een stíjgend histogram
+      // Mutation note (open survivor): > naar >= bij een histogram dat precies gelijk blijft; dat kan niet terwijl de MACD bullish is. Tried: A36 met een versnellend histogram.
       if (histNu > histogram[n - 2]) score += 5;
     }
     if (volumeRatio >= 1.5) {
@@ -215,9 +219,11 @@ export function scoorCandles(
     // dat er al gekocht wordt. De uitgerektheid onder EMA20 (max 10) zegt alleen iets over hoeveel
     // ruimte er terug omhoog is, dus dat blijft een bonus. Er zijn dus altijd minstens twee
     // ingrediënten nodig voor een KOOP.
+    // Mutation note (open survivor): de rand 30 (< naar <=), zelfde reden als bij de RSI-band hierboven. Tried: A40 met een RSI tussen 25 en 30.
     if (rsiNu < 30) {
       score += 25;
       redenen.push(`RSI diep oversold (${rsiNu.toFixed(0)})`);
+      // Mutation note (open survivor): de rand 25 (< naar <=), zelfde reden als bij de RSI-band hierboven. Tried: A15 en A40.
       if (rsiNu < 25) {
         score += 10;
         redenen.push('uitverkoop op het extreme af (RSI onder 25)');
@@ -245,13 +251,16 @@ export function scoorCandles(
     // Een negatief histogram dat oploopt: nog steeds bearish momentum, maar minder bearish dan de
     // candle ervoor. Boven nul telt niet mee, dan is de omkeer al gebeurd en is dit het verkeerde
     // profiel.
+    // Mutation note (open survivor): histNu <= 0 en histNu >= vorige. Gelijkheid betekent een volkomen vlak histogram, en daar is het signaal nul. Tried: A15 en A37 met vlakke en oplopende reeksen.
     if (histNu < 0 && histNu > histogram[n - 2]) {
       score += 15;
       redenen.push('MACD-histogram loopt op, de daling verliest kracht');
     }
     // Hoe ver de koers onder EMA20 is uitgerekt, gemeten in ATR: de ruimte die een terugveer naar
     // het gemiddelde te pakken heeft.
+    // Mutation note (no difference found): `atrNu > 0` vervangen door true of >= 0. atrNu is hierboven al gecorrigeerd naar een positief getal. Tried: A8 met ATR nul.
     const uitgerekt = atrNu > 0 ? (ema20Nu - prijs) / atrNu : 0;
+    // Mutation note (open survivor): de randen 2,0 en 1,0 ATR (>= naar >). Een uitgerekt van precies 2,0 is met gebroken EMA- en ATR-waarden niet te bouwen. Tried: A35 met 1,4 en 2,1.
     if (uitgerekt >= 2.0) {
       score += 10;
       redenen.push(`koers ver onder EMA20 (${uitgerekt.toFixed(1)}x ATR)`);
@@ -271,6 +280,7 @@ export function scoorCandles(
   const doelAtr = profiel === 'omkeer' ? REWARD_MULTIPLIER_OMKEER : REWARD_MULTIPLIER;
   const takeProfit = entry + doelAtr * atrNu;
   const reward = takeProfit - entry;
+  // Mutation note (no difference found): `risk > 0` vervangen door true of >= 0. De stopafstand is minstens een halve ATR en dus altijd positief. Tried: A8 en A9.
   const rr = risk > 0 ? reward / risk : 0;
 
   const entryLaag = entry - 0.2 * atrNu;
@@ -287,9 +297,11 @@ export function scoorCandles(
   // constructie afwezig. Daarom bij dat profiel altijd false; of er een eigen conviction-variant
   // nodig is, moet de backtest-meting uitwijzen.
   const highConviction =
+    // Mutation note (no difference found): `profiel === 'momentum'` vervangen door true. Voor sterk koop moeten EMA20>EMA50 en MACD bullish samen met een score van 75 of meer gelden, en het omkeerprofiel haalt die score niet zonder histogram-punten die een bullish MACD uitsluiten. Tried: A29 met het omkeerprofiel op een sterke reeks.
     profiel === 'momentum' &&
     voldoetAanRR &&
     score >= HIGH_CONVICTION_SCORE &&
+    // Mutation note (open survivor): > naar >= bij EMA20/EMA50 en MACD/signaal. Gelijkheid is een uitzonderlijk toeval met gebroken getallen. Tried: A38 en A39 voor de andere kanten.
     ema20Nu > ema50Nu &&
     macdNu > signaalNu &&
     volumeRatio >= HIGH_CONVICTION_VOLUME_MIN;
@@ -338,6 +350,7 @@ export interface MarktUitkomst {
 // voorlopige lijst tijdens het laden, zodat die twee nooit verschillend kunnen rangschikken.
 function vergelijkLongs(a: Trade, b: Trade): number {
   if (a.highConviction !== b.highConviction) return a.highConviction ? -1 : 1;
+  // Mutation note (no difference found): deze regel weglaten of omkeren. Via analyseerMarkt is voldoetAanRR altijd waar (metPlan zet hem aan, en de andere coins zijn gescoord met minRR 0), dus de vergelijking beslist daar nooit. Tried: A34.
   if (a.voldoetAanRR !== b.voldoetAanRR) return a.voldoetAanRR ? -1 : 1;
   if (b.score !== a.score) return b.score - a.score;
   return b.rr - a.rr;
@@ -355,6 +368,7 @@ const DAG_MS = 86_400_000;
 export function splitsLopendeDag(candles: Candle[], nu: number): { gesloten: Candle[]; prijsNu: number | null } {
   const laatste = candles[candles.length - 1];
   if (!laatste) return { gesloten: [], prijsNu: null };
+  // Mutation note (no difference found): `laatste.tijd !== undefined` vervangen door true. Zonder tijd is nu - tijd NaN en NaN < DAG_MS onwaar, dus de candle telt toch als afgesloten. Tried: A21 met een candle zonder tijd.
   const loopt = laatste.tijd !== undefined && nu - laatste.tijd < DAG_MS;
   return { gesloten: loopt ? candles.slice(0, -1) : candles, prijsNu: laatste.close };
 }
@@ -370,6 +384,7 @@ export function splitsLopendeDag(candles: Candle[], nu: number): { gesloten: Can
  * scoorCandles gaf.
  */
 export function metPlan(trade: Trade, prijsNu: number | null): Trade {
+  // Mutation note (no difference found): `prijsNu > 0` vervangen door >= 0. Bij prijsNu 0 is `prijsNu &&` al onwaar. Tried: A20 met 0, null en een negatieve koers.
   const prijs = prijsNu && prijsNu > 0 ? prijsNu : trade.prijs;
   const plan = radarNiveaus(prijs, trade.atr);
   if (!plan) return trade;
@@ -489,6 +504,7 @@ export async function analyseerMarkt(options?: {
       if (s) gescoord.push(s.trade);
     }
 
+    // Mutation note (no difference found): `options?.onVoorlopig` vervangen door true. De aanroep eronder zit in een try/catch, dus een ontbrekende callback geeft hier dezelfde uitkomst. Tried: A33 zonder opties.
     if (options?.onVoorlopig) {
       // Een fout in de weergave mag de scan zelf nooit laten mislukken.
       try {
