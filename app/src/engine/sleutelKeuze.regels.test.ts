@@ -57,4 +57,11 @@ describe('sleutelKeuze', () => {
       }
     }));
   });
+
+  it('S6: een spatie om de publieke sleutel telt niet als een andere sleutel, en een leeg voorgevuld veld wordt niet als gewist gemeld', () => {
+    expect(userKeyBijApiKeyWijziging({ apiKey: ' K1 ', userKey: 'U1' }, 'K1', 'U1', false)).toEqual({ userKey: 'U1', gewist: false });
+    expect(userKeyBijApiKeyWijziging({ apiKey: 'K1', userKey: 'U1' }, ' K1 ', 'U1', false)).toEqual({ userKey: 'U1', gewist: false });
+    // Was er geen User Key voorgevuld, dan valt er bij een andere publieke sleutel niets te wissen.
+    expect(userKeyBijApiKeyWijziging({ apiKey: 'K1', userKey: '' }, 'K2', '', false)).toEqual({ userKey: '', gewist: false });
+  });
 });
