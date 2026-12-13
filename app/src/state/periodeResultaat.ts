@@ -129,6 +129,7 @@ function resultaatVan(t: PortfolioTrade): number | null {
   return null;
 }
 
+// Mutation note (no difference found): de overgebleven mutanten in dit bestand zijn typeof-controles waarvan `undefined > 0` al onwaar is, de bewaking `r !== null` waar een ontbrekend resultaat 0 oplevert, de >=-grens bij de gelijke tijd van twee koerspunten, en de vroege returns voor 'alles' in periodeGrens (dagen is daar null en geeft dezelfde uitkomst). Tried: PR1 t/m PR9.
 export function berekenPeriodeResultaat(
   trades: PortfolioTrade[],
   livePrijzen: Record<string, number>,

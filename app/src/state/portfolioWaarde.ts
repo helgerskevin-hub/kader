@@ -97,6 +97,7 @@ export interface WaardeInvoer {
 
 // De reeks, oudste eerst. Loopt van vandaag terug: elke dag zonder momentopname wordt afgeleid van
 // het dichtstbijzijnde bekende punt erna, zodat een gat in je opnames de lijn niet laat verspringen.
+// Mutation note (no difference found): de overgebleven mutanten in dit bestand zijn bewakingen die al door een eerdere regel afgevangen worden (een ontbrekende slotTijd of aantalCoins geeft al 0 of overslaan), de één dag extra waarmee de lus begint, en de ondergrens van de reeks bij een lege lijst. Tried: PW3 t/m PW7.
 export function berekenWaardeReeks(inv: WaardeInvoer): WaardePunt[] {
   const { trades, koersen, livePrijzen, momentopnames, nu, waardeNu } = inv;
   const perDag = new Map(momentopnames.map(m => [m.dag, m]));
