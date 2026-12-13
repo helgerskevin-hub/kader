@@ -179,6 +179,8 @@ describe('planInGeld: grenzen en afronding', () => {
     expect(alsVeldTekst(NaN, 1, null)).toBe('');
     expect(alsVeldTekst(Infinity, 1, null)).toBe('');
     expect(alsVeldTekst(1.5, 0, null)).toBe('1.5');
+    expect(alsVeldTekst(NaN, 0, null)).toBe('');
+    expect(alsVeldTekst(Infinity, 0, null)).toBe('');
     const bereik = { min: 10, max: 20 };
     expect(alsVeldTekst(20, 1, bereik)).toBe('20');
     expect(alsVeldTekst(10, 1, bereik)).toBe('10');
@@ -239,7 +241,7 @@ describe('planInGeld: grenzen en afronding', () => {
   it('P22: Max bedrag blijft precies op het saldo staan als dat zonder kostenmarge uitkomt, en geeft bij een saldo onder een cent niets', () => {
     expect(maxBedrag(10, 1)).toBe(10);
     expect(maxBedrag(0.005, 1.02)).toBe(0);
-    expect(maxBedrag(14.28, 1.02)).toBeLessThanOrEqual(14);
+    expect(maxBedrag(14.28, 1.02)).toBe(13.99);
     expect(maxBedrag(14.28, 1.02) * 1.02).toBeLessThanOrEqual(14.28);
   });
 });

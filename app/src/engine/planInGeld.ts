@@ -83,7 +83,6 @@ export function opStap(waarde: number, stap: number): number {
 // grens is zelden een rond getal), dan een raster-tik terug naar binnen, zodat het veld nooit een
 // stop toont die bepaalStop zou bijstellen.
 export function alsVeldTekst(waarde: number, stap: number, bereik: Bereik | null): string {
-  // Mutation note (no difference found): de isFinite-controle weggelaten. NaN en oneindig komen dan via toFixed en Number terug als NaN of oneindig, en zonderExponent geeft daar toch ''. Tried: P16 met NaN en oneindig.
   if (!isFinite(waarde)) return '';
   if (!geldig(stap)) return String(waarde);
   const decimalen = Math.max(0, -Math.floor(Math.log10(stap / 2)) + 1);
