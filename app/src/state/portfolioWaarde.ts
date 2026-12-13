@@ -86,6 +86,14 @@ function eindeVanDag(tijd: number): number {
   return d.getTime();
 }
 
+// Einde van de dag vóór de dag van `tijd`. Telt kalenderdagen, geen 24 uur: op een dag met
+// zomer- of wintertijd duurt een dag 23 of 25 uur.
+function eindeVorigeDag(tijd: number): number {
+  const d = new Date(tijd);
+  d.setDate(d.getDate() - 1);
+  return eindeVanDag(d.getTime());
+}
+
 export interface WaardeInvoer {
   trades: PortfolioTrade[];
   koersen: Record<string, KoersPunt[]>;
@@ -121,7 +129,7 @@ export function berekenWaardeReeks(inv: WaardeInvoer): WaardePunt[] {
   // Gisteren en verder terug. Vandaag is hierboven al gedaan met de live waarde; zonder live waarde
   // telt de opname van vandaag als eerste punt.
   // Mutation note (open survivor): `dag >= begin - DAG_MS` vervangen door `>`. Het verschilt alleen als een dageinde precies op `begin - DAG_MS` valt, dus als het begin (de oudste opname of trade, of de grens van WAARDE_DAGEN) precies om 23:59:59.999 valt; de extra dag vóór het oudste punt is dan weg.
-  for (let dag = waardeNu !== null ? eindeVanDag(nu) - DAG_MS : eindeVanDag(nu); dag >= begin - DAG_MS; dag -= DAG_MS) {
+  for (let dag = waardeNu !== null ? eindeVorigeDag(nu) : eindeVanDag(nu); dag >= begin - DAG_MS; dag = eindeVorigeDag(dag)) {
     const tijd = Math.min(dag, nu);
     const opname = perDag.get(dagSleutel(tijd));
     const r = resultaatOp(trades, opDag(tijd), tijd);
