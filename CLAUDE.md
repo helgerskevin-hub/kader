@@ -23,7 +23,18 @@ Building the APK needs **JDK 17 exactly** (niet de JBR van Android Studio, die i
 
 Stack: Expo SDK 56, React Native 0.85, React 19, TypeScript 6. Expo's API is recent, dus [app/AGENTS.md](app/AGENTS.md) verwijst naar de versie-specifieke docs op `docs.expo.dev/versions/v56.0.0/`, lees die voor je Expo-code schrijft. Reanimated, worklets, Skia, gesture-handler, expo-haptics, expo-clipboard en de widget-bibliotheek (`react-native-android-widget`) zijn native deps: na het pullen van code die ze toevoegt of bijwerkt is één keer `npm run android` nodig (volledige rebuild), daarna volstaat hot reload weer.
 
-There is **no test suite** and no linter configured. Verification is `npx tsc --noEmit` in `app/` plus de **`run-android`** skill om een wijziging op de emulator te verifiëren. Losse scripts in `app/scripts/` doen metingen en self-checks; het zijn geen suites: `backtest.ts` (`npm run backtest`), `meting-algoritme.ts`, `meting-kansen.ts`, `meting-markt.ts`, de `etoro-*.ts`-metingen (`npm run etoro:demo` plaatst een demo-order), `etoro-mock-server.ts` en `test-traderChecks.ts` (speelt `checkFavorieteTraders` na met nagebootste opslag; draaien met `npx tsx scripts/test-traderChecks.ts`). `bouw-release.mjs` is de release-build achter `npm run release:apk`.
+Tests: Vitest in `app/` (node-omgeving, geen UI-rendering). `npm test` draait alles en geeft een exitcode bij falen, `npm run typecheck` is `tsc --noEmit`; beide draaien in CI (`.github/workflows/ci.yml`) op elke pull request en op `main`. Tests staan naast hun bronbestand (`<bestand>.test.ts`); de geldregels in gewone taal staan in [docs/testregels.md](docs/testregels.md) en hun tests heten naar de regelcode (P1, A3, ...). De oude `console.assert`-self-checks onderaan de bronbestanden bestaan niet meer: een nieuwe regel hoort als test, niet als blok in de bron. Er is geen linter. Voor UI-wijzigingen blijft de **`run-android`** skill nodig om op de emulator te verifiëren. Losse scripts in `app/scripts/` doen metingen en zijn geen suites: `backtest.ts` (`npm run backtest`), `meting-algoritme.ts`, `meting-kansen.ts`, `meting-markt.ts`, de `etoro-*.ts`-metingen (`npm run etoro:demo` plaatst een demo-order) en `etoro-mock-server.ts`. `bouw-release.mjs` is de release-build achter `npm run release:apk`.
+
+## QA
+
+Level 1 (ts-vitest), vastgelegd in `qa.json`. Commando's vanuit de root van de repo, het liefst via qa-run zodat de uitslag wordt bijgehouden:
+
+- test: `npm --prefix app test`
+- typecheck: `npm --prefix app run typecheck`
+- validate: geen
+- mutation: nog niet (volgt in een aparte stap)
+
+Run: `node ~/.claude/qa/run.mjs <test|typecheck|all|show>`. Werk is pas af als er na de laatste wijziging een groene testrun is. Niet gemeten: UI-componenten en `notifications/tradeChecks.ts` (de beslislogica daarin wordt later naar een pure module verplaatst).
 
 ## Architecture (`app/src/`)
 

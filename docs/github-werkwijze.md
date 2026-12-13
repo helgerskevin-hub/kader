@@ -67,6 +67,17 @@ PluginError: Failed to resolve plugin for module "expo-splash-screen"
 
 Zo'n "kan module X niet vinden" betekent bijna altijd: je hebt `npm install` nog niet gedraaid. Draai het en probeer opnieuw. Draaien terwijl er niets veranderd is, kan geen kwaad; het is dan gewoon meteen klaar.
 
+## Tests en CI
+
+Draai voor je een PR opent, vanuit `app/`:
+
+```
+npm test            # Vitest, geeft een exitcode bij falen
+npm run typecheck   # tsc --noEmit
+```
+
+Dezelfde twee stappen draaien automatisch op elke pull request en op `main` (`.github/workflows/ci.yml`, geen secrets, alleen leesrechten). Een rode check betekent: niet mergen tot hij groen is. De geldregels die de tests bewaken staan in gewone taal in `docs/testregels.md`; verandert een regel bewust, pas dan eerst de regel en daarna de test aan.
+
 ## Een release bouwen
 
 Bouw een release-APK **altijd** met `npm run release:apk` (vanuit `app/`), nooit
