@@ -1,4 +1,4 @@
-// Regel: kapotte marktdata (NaN, oneindig, nul of negatieve koersen) mag nooit een koopsignaal of
+// Regels C1 en C2 uit docs/testregels.md: kapotte marktdata (NaN, oneindig, nul of negatieve koersen) mag nooit een koopsignaal of
 // een stop/doel met NaN opleveren. Komt uit docs/security-review-2026-07-13.md (bevinding over
 // parseBinanceKlines en de R/R-filter in analyzer.ts).
 import { describe, it, expect } from 'vitest';
