@@ -32,7 +32,7 @@ Level 2 (ts-vitest), vastgelegd in `qa.json`. Commando's vanuit de root van de r
 - test: `npm --prefix app test`
 - typecheck: `npm --prefix app run typecheck`
 - validate: geen
-- mutation: `npm --prefix app run mutation` (StrykerJS, scope en `break` in `app/stryker.config.json` en `qa.json`)
+- mutation: `npm --prefix app run mutation` (StrykerJS). De scope (`mutate` in `app/stryker.config.json`, `mutation.scope` in `qa.json`) en de `break` staan op twee plekken en moeten samen veranderen; een verse volledige meting is `npm --prefix app run mutation -- --force`
 
 Run: `node ~/.claude/qa/run.mjs <test|typecheck|mutation|all|show>`. Werk is pas af als er na de laatste wijziging een groene testrun is. Niet gemeten: UI-componenten en `notifications/tradeChecks.ts` (de beslislogica daarin wordt later naar een pure module verplaatst).
 

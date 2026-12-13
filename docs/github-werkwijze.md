@@ -82,9 +82,11 @@ Dezelfde twee stappen draaien automatisch op elke pull request en op `main` (`.g
 
 Level 2: naast de tests draait er een mutatietest (StrykerJS) over de pure bestanden in `app/src/engine` en `app/src/state`. Die past de code op honderden plekken aan en kijkt of een test dan rood wordt. Lokaal, vanuit `app/`: `npm run mutation` (de eerste keer ongeveer een kwartier, daarna sneller dankzij `reports/stryker-incremental.json`; beide zijn niet in git). Een enkel bestand: `npm run mutation -- --mutate src/engine/spread.ts`. Het rapport staat in `app/reports/mutation/mutation.html`.
 
+Voor een verse, volledige meting (voor je een `break` vastlegt of verhoogt): `npm --prefix app run mutation -- --force`. De incrementele run hergebruikt uitslagen van mutanten waarvan de eigen code en de tests niet veranderden, maar ziet niet als een bestand verandert dat niet gemuteerd wordt en wel door gemuteerde code geladen wordt (zoals `types.ts`, `drempels.ts` of `marketData.ts`); dan kan een oude uitslag blijven staan.
+
 In GitHub draait `.github/workflows/mutation.yml` alleen als gemuteerde code of tests op `main` veranderen, of handmatig (workflow_dispatch). Er is geen schema. De check faalt onder de `break`-score in `app/stryker.config.json`; die staat gelijk aan `mutation.break` in `qa.json`.
 
-Regel voor overlevende mutanten: sluit ze met een test die een gedrag benoemt (een regel in `docs/testregels.md`), nooit met een test die de code naschrijft. Verandert een mutant echt niets aan het gedrag, zet dan een `Mutation note (no difference found)` bij de code met wat je geprobeerd hebt. Alleen bij geldbestanden (plan, stop, doel, limiet, resultaat) is een overlevende mutant een blokkade; bij de rest volstaat de score.
+Regel voor overlevende mutanten: sluit ze met een test die een gedrag benoemt (een regel in `docs/testregels.md`), nooit met een test die de code naschrijft. Verandert een mutant echt niets aan het gedrag, zet dan een `Mutation note (no difference found)` bij de code met wat je geprobeerd hebt. Alleen bij de geldbestanden is een overlevende mutant een blokkade: `planInGeld`, `sleutelKeuze`, `analyzer`, `momentum`, `etoroLimieten`, `spread`, `statistieken`, `openRisico`, `verliesRem`, `kapitaalVerdeling`, `orderUitkomsten`, `periodeResultaat` en `portfolioWaarde` (dezelfde lijst als in `docs/testregels.md`). Bij de rest volstaat de score.
 
 ## Een release bouwen
 
