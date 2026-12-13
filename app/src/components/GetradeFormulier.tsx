@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Trade } from '../engine/types';
 import { infoVoor } from '../engine/coinInfo';
-import { bepaalStop, StopAdvies } from '../engine/etoroLimieten';
+import { bepaalStopBijEntryveld, StopAdvies } from '../engine/etoroLimieten';
 import { planInGeld } from '../engine/planInGeld';
 import { usePortfolio } from '../state/PortfolioProvider';
 import { useStopLossLimiet } from '../state/useStopLossLimiet';
@@ -90,7 +90,7 @@ export function GetradeFormulier({ zichtbaar, trade, onSluiten }: Props) {
   const stopLimiet = useStopLossLimiet(trade?.symbool);
   const ingevuldeEntry = parseFloat(form.entryPrijs.replace(',', '.'));
   const advies: StopAdvies = trade
-    ? bepaalStop(ingevuldeEntry, trade.stopLoss, stopLimiet)
+    ? bepaalStopBijEntryveld(ingevuldeEntry, trade.stopLoss, stopLimiet)
     : { soort: 'ok' };
 
   // Wat we tonen is ook wat we opslaan: tradeChecks.ts bewaakt later precies deze niveaus.

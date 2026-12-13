@@ -79,8 +79,10 @@ export type StopAdvies =
 
 // Kader rekent zijn eigen stop uit, eToro accepteert niet elke afstand. Waar het kan schuiven we de
 // stop naar de dichtstbijzijnde waarde die eToro wel neemt, zodat het formulier geen niveau toont
-// dat het tegelijk afkeurt. Zonder limiet (geen koppeling of een API-fout) zeggen we niets: een
-// verzonnen grens is erger dan geen grens.
+// dat het tegelijk afkeurt. Zonder limiet (geen koppeling of een API-fout) zeggen we niets over
+// eToro's grens: een verzonnen grens is erger dan geen grens. Uitzondering is invoer die zelf niet
+// deugt (een entry of stop die geen getal boven nul is): die krijgt ook zonder limiet een
+// waarschuwing.
 //
 // `referentie` is de huidige koers, alleen voor het wijzigen van de stop van een LOPENDE positie. Bij
 // het openen meet eToro de afstand tegen de aankoopprijs, bij het wijzigen vermoedelijk tegen de
@@ -151,6 +153,18 @@ export function bepaalStop(
   return { soort: 'ok' };
 }
 
+// Voor een formulier waarvan de gebruiker de entry zelf typt (GetradeFormulier): een leeg of half
+// getypt veld (leeg, "0", "0,") is nog geen fout, dus dan zwijgen we. Dat formulier stuurt niets naar
+// eToro en toetst de prijs bij het opslaan zelf. Alleen een bruikbare entry gaat door bepaalStop.
+export function bepaalStopBijEntryveld(
+  entry: number,
+  stop: number,
+  limiet: StopLossLimiet | null,
+): StopAdvies {
+  if (!isFinite(entry) || entry <= 0) return { soort: 'ok' };
+  return bepaalStop(entry, stop, limiet);
+}
+
 // De stop van Kader is een structuurniveau (net onder de swing low), de grenzen van eToro zijn een
 // percentage van je entry. Die twee botsen vaker wel dan niet: voor BTC x1 eist eToro minimaal 10%
 // en Kaders ATR-stop ligt daar meestal ruim binnen. Tot nu toe corrigeerde alleen de kooporder-sheet
@@ -191,9 +205,9 @@ export function etoroNiveaus(
 
   const advies = bepaalStop(entry, eigenStop, limiet);
 
-  // 'waarschuwing' betekent dat de stop aan de verkeerde kant van de entry ligt. Dat komt uit de
-  // engine niet voor, en als het toch gebeurt is Kaders eigen niveau tonen eerlijker dan een
-  // verzonnen correctie.
+  // 'waarschuwing' betekent dat de stop aan de verkeerde kant van de entry ligt, of dat entry of stop
+  // geen getal boven nul is. Dat komt uit de engine niet voor, en als het toch gebeurt is Kaders
+  // eigen niveau tonen eerlijker dan een verzonnen correctie.
   if (advies.soort === 'ok' || advies.soort === 'waarschuwing') return eigen;
 
   if (advies.soort === 'vast') {

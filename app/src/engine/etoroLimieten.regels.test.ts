@@ -1,7 +1,7 @@
 // Regels van etoroLimieten.ts, zie docs/testregels.md (E1 t/m E7).
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { grens, kiesLimiet, bepaalStop, etoroNiveaus, type StopLossLimiet } from './etoroLimieten';
+import { grens, kiesLimiet, bepaalStop, bepaalStopBijEntryveld, etoroNiveaus, type StopLossLimiet } from './etoroLimieten';
 
 const positief = fc.double({ min: 1e-9, max: 1e6, noNaN: true });
 const limiet = fc.record({
@@ -49,6 +49,19 @@ describe('etoroLimieten', () => {
     }
     // etoroNiveaus houdt bij zo'n waarschuwing gewoon Kaders eigen niveaus aan.
     expect(etoroNiveaus(100, NaN, 130, lim)).toMatchObject({ aangepast: false, vast: false, uitleg: '' });
+  });
+
+  it('E12: een leeg of half getypt entryveld (geen getal boven nul) geeft geen waarschuwing; een bruikbare entry gaat gewoon door de toets', () => {
+    const lim: StopLossLimiet = { symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: 50 };
+    const vast: StopLossLimiet = { ...lim, bewerkbaar: false };
+    for (const l of [lim, vast, null]) {
+      for (const leeg of [NaN, 0, -5, Infinity, -Infinity]) {
+        expect(bepaalStopBijEntryveld(leeg, 90, l)).toEqual({ soort: 'ok' });
+      }
+      expect(bepaalStopBijEntryveld(100, 95, l)).toEqual(bepaalStop(100, 95, l));
+      expect(bepaalStopBijEntryveld(100, NaN, l).soort).toBe('waarschuwing');
+      if (l && l.bewerkbaar) expect(bepaalStopBijEntryveld(100, 105, l).soort).toBe('waarschuwing');
+    }
   });
 
   it('E4: een stop op of boven de entry (of de koers) wordt nooit stil verschoven, maar krijgt een waarschuwing', () => {
