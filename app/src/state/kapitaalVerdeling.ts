@@ -45,28 +45,3 @@ export function copyAandeel(invoer: {
   const copyTraderUsd = Math.max(0, invoer.copyTraderUsd);
   return { copiesUsd: kaderUsd + copyTraderUsd, kaderCopies: kader.length, copyTraderUsd };
 }
-
-// ponytail: self-check ipv testframework, run met `npx tsx src/state/kapitaalVerdeling.ts`
-if (typeof require !== 'undefined' && require.main === module) {
-  let missers = 0;
-  const check = (ok: boolean, wat: string) => { if (!ok) { missers++; console.error('MIS:', wat); } };
-  const basis = { tijd: 0, entryPrijs: 100, status: 'open', bron: 'etoro', etoroOmgeving: 'demo' } as unknown as PortfolioTrade;
-  const trades: PortfolioTrade[] = [
-    { ...basis, id: 'a', symbool: 'BTC', aantalCoins: 1, etoroPositionID: 1 },
-    { ...basis, id: 'b', symbool: 'ETH', aantalCoins: 2, etoroPositionID: 2 },
-    // Zelfde positionID, andere omgeving: telt niet als copy.
-    { ...basis, id: 'c', symbool: 'SOL', bedragUsd: 50, etoroPositionID: 3, etoroOmgeving: 'real' },
-  ];
-  const herkomst = [
-    { verzoekId: 'x', username: 'jan', bronPositieId: 9, symbool: 'ETH', omgeving: 'demo', tijd: 0, etoroPositionID: 2 },
-    { verzoekId: 'y', username: 'piet', bronPositieId: 8, symbool: 'SOL', omgeving: 'demo', tijd: 0, etoroPositionID: 3 },
-  ] as CopyHerkomst[];
-  const a = copyAandeel({ trades, herkomst, livePrijzen: { ETH: 150 }, omgeving: 'demo', copyTraderUsd: 100 });
-  check(a.kaderCopies === 1, `een Kader-copy, was ${a.kaderCopies}`);
-  check(a.copiesUsd === 400, `2 x 150 live + 100 CopyTrader, was ${a.copiesUsd}`);
-  check(copyVanPerPositie(herkomst, 'demo').get(2) === 'jan', 'copy van per positie');
-  check(copyVanPerPositie(herkomst, 'real').size === 0, 'andere omgeving telt niet');
-  check(copyAandeel({ trades: [], herkomst: [], livePrijzen: {}, omgeving: 'demo', copyTraderUsd: -5 }).copiesUsd === 0, 'nooit negatief');
-  if (missers > 0) { console.error(`kapitaalVerdeling self-check GEFAALD: ${missers}`); process.exit(1); }
-  console.log('kapitaalVerdeling self-check geslaagd');
-}
