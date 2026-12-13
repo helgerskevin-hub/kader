@@ -18,6 +18,8 @@ describe('etoroLimieten', () => {
       if (typeof w === 'number' && Number.isFinite(w) && w > 0) expect(g).toBe(w);
       else expect(g).toBeNull();
     }));
+    // Een getal als tekst is geen getal: de API levert getallen, en tekst als '5' telt niet als grens.
+    for (const tekst of ['5', '0.5', ' 7 ', '1e3']) expect(grens(tekst)).toBeNull();
   });
 
   it('E2: de limiet komt alleen uit de koop-config met hefboom 1, nooit uit een verkoop-config of hogere hefboom', () => {

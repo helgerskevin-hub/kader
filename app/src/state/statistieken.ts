@@ -48,7 +48,7 @@ export function berekenPortfolioWaarde(
 
   for (const t of open) {
     const livePrijs = livePrijzen[t.symbool];
-    // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden. Hetzelfde geldt voor de typeof-controle op bedragUsd verderop.
+    // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
     const heeftAantal = typeof t.aantalCoins === 'number' && t.aantalCoins > 0;
     if (heeftAantal && typeof livePrijs === 'number') {
       // Ingelegd is het geld dat werkelijk is ingezet: entry * aantal.
@@ -56,6 +56,7 @@ export function berekenPortfolioWaarde(
       ingelegdMetKoersUsd += t.entryPrijs * t.aantalCoins!;
       ongerealiseerdUsd += (livePrijs - t.entryPrijs) * t.aantalCoins!;
       gewaardeerd += 1;
+    // Mutation note (no difference found): de `typeof ... === 'number'`-controle op bedragUsd vervangen door true. Zonder bedrag is `undefined > 0` onwaar, dus de positie valt in de laatste tak. Tried: ST10 en ST12 met een positie zonder bedrag.
     } else if (typeof t.bedragUsd === 'number' && t.bedragUsd > 0) {
       // Geen aantal of live koers, maar eToro gaf wel het bedrag door. Op kostprijs waarderen is
       // beter dan de positie stil laten wegvallen; het ongerealiseerde deel is dan onbekend en
@@ -111,7 +112,7 @@ export function behaaldeRR(t: PortfolioTrade): number | null {
 // bruto koersverschil de beste schatting.
 export function resultaatVan(t: PortfolioTrade): number | null {
   if (typeof t.resultaatUsd === 'number') return t.resultaatUsd;
-  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden. Hetzelfde geldt voor de typeof-controle op bedragUsd verderop.
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0) {
     return (behaaldeExit(t) - t.entryPrijs) * t.aantalCoins;
   }
