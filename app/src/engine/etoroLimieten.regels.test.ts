@@ -1,4 +1,4 @@
-// Regels van etoroLimieten.ts, zie docs/testregels.md (E1 t/m E7).
+// Regels van etoroLimieten.ts, zie docs/testregels.md (E1 t/m E12).
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { grens, kiesLimiet, bepaalStop, bepaalStopBijEntryveld, etoroNiveaus, type StopLossLimiet } from './etoroLimieten';
