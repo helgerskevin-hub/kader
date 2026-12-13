@@ -144,7 +144,7 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 |------|-------|
 | E1 | Alleen een eindig getal boven nul telt als grens; NaN, nul, negatief of tekst is "geen grens". |
 | E2 | De limiet komt alleen uit de koop-config met hefboom 1, nooit uit een verkoop-config of hogere hefboom. |
-| E3 | Zonder limiet, of met NaN, nul of negatieve prijzen, verzint Kader geen advies. |
+| E3 | Zonder limiet verzint Kader geen advies. Een entry of stop die NaN, oneindig, nul of negatief is geeft nooit `ok` maar een waarschuwing, met of zonder limiet: bij `ok` ging een kooporder zonder stop naar eToro (de body laat een onbruikbare stop stil weg). Kaders eigen niveaus in `etoroNiveaus` blijven dan staan. |
 | E4 | Een stop op of boven de entry (of de koers) wordt nooit stil verschoven, maar krijgt een waarschuwing. |
 | E5 | Een aangepaste stop ligt onder de basis, boven nul, en precies op de grens die eToro eist. |
 | E6 | Een stop binnen de grenzen van eToro blijft ongemoeid. |
@@ -305,10 +305,6 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 RSI ligt tussen 0 en 100 (vlak is 50, alleen stijgen 100, alleen dalen 0); EMA blijft binnen het
 laagste en hoogste punt van de reeks; het MACD-histogram is macd min signaal; ATR is nooit negatief
 en nul bij een vlakke reeks; een lege reeks geeft een lege uitkomst.
-
-## Open punten
-
-- E3 legt nu vast dat een NaN, nul of negatieve stop (of entry) bij `bepaalStop` `soort: 'ok'` geeft, dus zonder waarschuwing. Of dat de goede uitkomst is, is een beslissing voor K3 (beslislogica uit `tradeChecks.ts`); de test beschrijft het huidige gedrag.
 
 ## Wat deze tests niet doen
 

@@ -94,8 +94,17 @@ export function bepaalStop(
   limiet: StopLossLimiet | null,
   referentie?: number,
 ): StopAdvies {
+  // Een entry of stop die geen getal boven nul is, is nooit 'ok': dan ging er een stop van NaN of
+  // nul naar eToro (de kooporder en het stop-venster sturen bij 'ok' de stop zoals hij is). Een
+  // waarschuwing blokkeert het versturen en noemt geen verzonnen niveau. Dit geldt ook zonder
+  // limiet, want het gaat om de invoer zelf, niet om eToro's grens.
+  if (!isFinite(entry) || !isFinite(stop) || entry <= 0 || stop <= 0) {
+    return {
+      soort: 'waarschuwing',
+      uitleg: 'De aankoopprijs of de stop is geen geldig getal boven nul. Kijk beide na voor je verder gaat.',
+    };
+  }
   if (!limiet) return { soort: 'ok' };
-  if (!isFinite(entry) || !isFinite(stop) || entry <= 0 || stop <= 0) return { soort: 'ok' };
 
   if (!limiet.bewerkbaar) {
     return {

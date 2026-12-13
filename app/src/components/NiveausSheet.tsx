@@ -176,10 +176,13 @@ export function NiveausSheet({ zichtbaar, onSluiten, trade, huidigePrijs, afbouw
     return stop >= verseKoers;
   };
 
-  // Wissen is geen niveau, dus dan valt er niets te toetsen. Komt de stop die zou uitgaan (ook een
-  // door bepaalStop bijgestelde) voorbij de instap en voorbij de koers, dan gaat er niets uit. Een stop
-  // die al zo bij eToro staat en niet wijzigt, blokkeert een wijziging van alleen het doel niet.
-  const eToroAdvies: StopAdvies = wisStop
+  // Wissen is geen niveau, dus dan valt er niets te toetsen. Een leeg stopveld ook niet: dat is een
+  // positie zonder stop waarvan je alleen het doel wijzigt, en er gaat dan geen stop uit. Al het andere
+  // gaat door bepaalStop, dat een onleesbare of niet-positieve stop met een waarschuwing tegenhoudt.
+  // Komt de stop die zou uitgaan (ook een door bepaalStop bijgestelde) voorbij de instap en voorbij de
+  // koers, dan gaat er niets uit. Een stop die al zo bij eToro staat en niet wijzigt, blokkeert een
+  // wijziging van alleen het doel niet.
+  const eToroAdvies: StopAdvies = wisStop || stopVeld.trim() === ''
     ? { soort: 'ok' }
     : bepaalStop(trade.entryPrijs, ingevuldeStop, limiet, koersReferentie);
   const stopNaToets = eToroAdvies.soort === 'aangepast' ? eToroAdvies.stop : ingevuldeStop;
