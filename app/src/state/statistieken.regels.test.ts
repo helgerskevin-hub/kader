@@ -81,4 +81,60 @@ describe('statistieken', () => {
     expect(berekenPortfolioWaarde([echt, demo], { BTC: 100 }, { etoroOmgeving: 'real' }).openPosities).toBe(1);
     expect(berekenPortfolioWaarde([echt, demo], { BTC: 100 }, { etoroOmgeving: 'demo' }).openPosities).toBe(1);
   });
+
+  it('ST9: met een eToro-omgeving telt alleen wat in die omgeving bij eToro staat, en een ontbrekende omgeving is echt', () => {
+    const open = (extra: Partial<PortfolioTrade>) => trade({ status: 'open', bedragUsd: 100, ...extra });
+    const trades = [
+      open({ id: 'a', bron: 'etoro' }),
+      open({ id: 'b', bron: 'etoro', etoroOmgeving: 'real' }),
+      open({ id: 'c', bron: 'etoro', etoroOmgeving: 'demo' }),
+      open({ id: 'd' }),
+      open({ id: 'e', bron: 'handmatig' as PortfolioTrade['bron'] }),
+      trade({ id: 'f', status: 'gewonnen', bron: 'etoro' }),
+    ];
+    expect(berekenPortfolioWaarde(trades, {}).openPosities).toBe(5);
+    expect(berekenPortfolioWaarde(trades, {}, { etoroOmgeving: 'real' }).openPosities).toBe(2);
+    expect(berekenPortfolioWaarde(trades, {}, { etoroOmgeving: 'demo' }).openPosities).toBe(1);
+  });
+
+  it('ST10: een positie met aantal en live koers telt met ingelegd en ongerealiseerd resultaat, een zonder op kostprijs, en zonder allebei telt hij niet mee', () => {
+    const w = berekenPortfolioWaarde([
+      trade({ id: 'live', symbool: 'BTC', entryPrijs: 100, aantalCoins: 2, bedragUsd: 999 }),
+      trade({ id: 'zonderKoers', symbool: 'ETH', entryPrijs: 50, aantalCoins: 4, bedragUsd: 300 }),
+      trade({ id: 'zonderAantal', symbool: 'SOL', entryPrijs: 10, bedragUsd: 70 }),
+      trade({ id: 'aantalNul', symbool: 'ADA', entryPrijs: 10, aantalCoins: 0, bedragUsd: 30 }),
+      trade({ id: 'niets', symbool: 'XRP', entryPrijs: 10 }),
+      trade({ id: 'bedragNul', symbool: 'DOT', entryPrijs: 10, bedragUsd: 0 }),
+    ], { BTC: 130, SOL: 12, ADA: 20, DOT: 11, XRP: 9 });
+    // BTC: ingelegd 200, +60. ETH: geen koers, 300 op kostprijs. SOL: geen aantal, 70 op kostprijs. ADA: aantal 0, 30 op kostprijs.
+    expect(w.ingelegdUsd).toBe(200 + 300 + 70 + 30);
+    expect(w.ongerealiseerdUsd).toBe(60);
+    expect(w.ingelegdMetKoersUsd).toBe(200);
+    expect(w.ongerealiseerdPct).toBeCloseTo(30, 9);
+    expect(w.huidigeWaardeUsd).toBe(660);
+    expect(w.gewaardeerd).toBe(4);
+    expect(w.opKostprijs).toBe(3);
+    expect(w.zonderLivePrijs).toBe(2);
+    expect(w.openPosities).toBe(6);
+  });
+
+  it('ST11: zonder positie met live koers is er geen ongerealiseerd percentage, en het verlies drukt de waarde nooit onder nul', () => {
+    const kostprijs = berekenPortfolioWaarde([trade({ entryPrijs: 10, bedragUsd: 70 })], {});
+    expect(kostprijs.ongerealiseerdPct).toBeNull();
+    expect(kostprijs.ingelegdMetKoersUsd).toBe(0);
+    expect(berekenPortfolioWaarde([], {}).ongerealiseerdPct).toBeNull();
+    const crash = berekenPortfolioWaarde([trade({ symbool: 'BTC', entryPrijs: 100, aantalCoins: 1 })], { BTC: 0 });
+    expect(crash.ongerealiseerdUsd).toBe(-100);
+    expect(crash.huidigeWaardeUsd).toBe(0);
+  });
+
+  it('ST12: het resultaat van een trade zonder resultaat van eToro en zonder aantal coins is onbekend, en een onbekend resultaat telt niet als nul in het totaal', () => {
+    expect(resultaatVan(trade({ status: 'gewonnen', exitPrijs: 130 }))).toBeNull();
+    expect(resultaatVan(trade({ status: 'gewonnen', exitPrijs: 130, aantalCoins: 0 }))).toBeNull();
+    expect(resultaatVan(trade({ status: 'gewonnen', exitPrijs: 130, aantalCoins: 2 }))).toBe(60);
+    expect(resultaatVan(trade({ status: 'verloren', aantalCoins: 2 }))).toBe(-20);
+    expect(resultaatVan(trade({ status: 'verloren', resultaatUsd: 0, aantalCoins: 2 }))).toBe(0);
+    expect(berekenStatistieken([trade({ status: 'gewonnen' })]).totaalResultaatUsd).toBeNull();
+    expect(berekenStatistieken([trade({ status: 'gewonnen' }), trade({ status: 'verloren', resultaatUsd: -15 })]).totaalResultaatUsd).toBe(-15);
+  });
 });

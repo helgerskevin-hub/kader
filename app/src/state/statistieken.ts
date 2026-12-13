@@ -48,6 +48,7 @@ export function berekenPortfolioWaarde(
 
   for (const t of open) {
     const livePrijs = livePrijzen[t.symbool];
+    // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden. Hetzelfde geldt voor de typeof-controle op bedragUsd verderop.
     const heeftAantal = typeof t.aantalCoins === 'number' && t.aantalCoins > 0;
     if (heeftAantal && typeof livePrijs === 'number') {
       // Ingelegd is het geld dat werkelijk is ingezet: entry * aantal.
@@ -100,6 +101,7 @@ export function behaaldeRR(t: PortfolioTrade): number | null {
   const stop = risicoStop(t);
   if (stop === null) return null;
   const risico = t.entryPrijs - stop;
+  // Mutation note (no difference found): `risico <= 0` weglaten of naar < 0. risicoStop geeft alleen een stop onder de entry terug, dus het risico is hier altijd positief. Tried: ST4 en ST5.
   if (risico <= 0) return null;
   return (behaaldeExit(t) - t.entryPrijs) / risico;
 }
@@ -109,6 +111,7 @@ export function behaaldeRR(t: PortfolioTrade): number | null {
 // bruto koersverschil de beste schatting.
 export function resultaatVan(t: PortfolioTrade): number | null {
   if (typeof t.resultaatUsd === 'number') return t.resultaatUsd;
+  // Mutation note (no difference found): de `typeof ... === 'number'`-controle vervangen door true. Bij een ontbrekend veld is `undefined > 0` al onwaar, dus de uitkomst is gelijk. Tried: ST10 en ST12 met ontbrekende velden. Hetzelfde geldt voor de typeof-controle op bedragUsd verderop.
   if (typeof t.aantalCoins === 'number' && t.aantalCoins > 0) {
     return (behaaldeExit(t) - t.entryPrijs) * t.aantalCoins;
   }
