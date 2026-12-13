@@ -53,6 +53,7 @@
     "src/state/sluitReden.ts",
     "src/state/statistieken.ts",
     "src/state/syncStatus.ts",
+    "src/state/tradeBeslissing.ts",
     "src/state/verliesRem.ts",
     "src/state/widgetStand.ts"
   ],

@@ -300,6 +300,36 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | AD5 | Tussen stop en doel is het advies nooit winst of verlies; onder de entry is het "in verlies". |
 | AD6 | De grens voor "bijna op doel" ligt tussen de entry en het doel. |
 
+## Trade-meldingen (`state/tradeBeslissing.regels.test.ts`)
+
+De beslislogica achter de trade-meldingen staat puur in `state/tradeBeslissing.ts`;
+`notifications/tradeChecks.ts` haalt de data op en doet de bijwerkingen (opslaan, versturen, loggen).
+Het gedrag van die schil ligt vast in `notifications/tradeChecks.test.ts` (karakterisering, zonder regelcodes).
+
+| Code | Regel |
+|------|-------|
+| TB1 | Een opgeslagen tijdstip dat geen eindig getal is telt als lang geleden (0). |
+| TB2 | Binnen een uur na de vorige melding loopt de rem, vanaf precies een uur niet meer; de marktscan mag hooguit eens per uur, vanaf precies een uur weer. |
+| TB3 | Dezelfde melding hooguit eens per zes uur; precies zes uur is nog te vroeg, een melding zonder eerdere regel mag altijd. |
+| TB4 | Een oude suppressieregel ({tijd, niveau}) telt als zijn tijdstip; al het andere dat geen getal is telt als niets bekend. |
+| TB5 | Snoei houdt een regel zolang zijn trade open is of hij binnen zes uur valt; elke open trade heeft drie levende sleutels (stop aantrekken, afbouwen, mandje-stop). |
+| TB6 | Afbouwen heeft geen tijdvenster: oude afbouwregels en verstuurde afbouwmeldingen gaan naar de gemeld-lijst, elke andere verstuurde melding krijgt het tijdstip van nu. De invoer verandert niet. |
+| TB7 | Alleen open trades worden beoordeeld, en geen eToro-positie waarvan de sluiting al gemeld is; een handmatige trade met hetzelfde positie-id wel. |
+| TB8 | Alleen een trade met entry, stop en doel als eindige getallen boven nul, en stop < entry < doel, wordt beoordeeld (en kost een verzoek). Een mandje-trade heeft alleen een stop boven nul nodig. |
+| TB9 | Een trade die de vormcontrole niet haalt, of een koers die geen eindig getal boven nul is, geeft nooit een stopmelding. |
+| TB10 | Een stopmelding alleen in winst, en dan bij minstens 1R of een afvlakkend momentum (een gelijk histogram telt als afvlakken), en alleen met een voorstel. De R rekent met de oorspronkelijke stop; zonder bruikbare oorspronkelijke stop telt alleen het momentum. |
+| TB11 | De stopmelding noemt koers, huidige stop en voorstel; een voorstel op de instapprijs heet break-even. Een eToro-trade krijgt het voorstel in het doel (bevestigbaar), een handmatige niet. |
+| TB12 | De mandje-stop werkt alleen op Binance-dagcandles; het voorstel is het laagste punt van de laatste 20 afgesloten dagen (afgesloten volgens de meegegeven tijd), alleen hoger dan de huidige stop en onder de koers. |
+| TB13 | Een koopsignaal wordt gemeld met high conviction en KOOP, niet in een coin met een open positie, hooguit drie in de volgorde van de scan, en nooit met een entry, stop of doel dat geen eindig getal boven nul is of niet in de volgorde stop < entry < doel staat. |
+| TB14 | Alleen het afbouwniveau 'afbouwen' geeft een melding, niet als hij al gemeld is. Herstel telt alleen voor een trade met marktdata en een eindige koers zonder afbouwadvies. Een trade met een entry, stop of doel dat geen eindig getal boven nul is krijgt nooit een afbouwmelding. |
+| TB15 | Een enkele melding houdt titel, tekst en doel; meer worden een bundel met het aantal, de titels en zonder doel; niets geeft niets. |
+| TB16 | Een geraakte prijsalert meldt richting, niveau en koers; alleen geraakte alerts gaan af, met tijd en koers. |
+| TB17 | Het meldingenlog zet de nieuwste voorop en houdt er hooguit 50; een onleesbaar doel valt weg, de regel blijft. |
+
+TB8, TB9, TB13 en TB14 kwamen uit K3: de oude vormcontrole liet NaN door (elke vergelijking met NaN
+is onwaar) en `fmtPrijs` loopt vast op NaN, dus een kapot niveau gaf een melding met een fout niveau
+of liet een hele ronde wegvallen.
+
 ## Indicatoren (`engine/indicators.test.ts`)
 
 RSI ligt tussen 0 en 100 (vlak is 50, alleen stijgen 100, alleen dalen 0); EMA blijft binnen het
@@ -309,9 +339,9 @@ en nul bij een vlakke reeks; een lege reeks geeft een lege uitkomst.
 ## Wat deze tests niet doen
 
 - Ze meten niet of het algoritme geld oplevert; daarvoor zijn `backtest.ts` en de metingen in `docs/metingen.md`.
-- Beslislogica in `notifications/tradeChecks.ts` is nog niet apart toetsbaar; dat volgt in een eigen stap (verplaatsen naar een pure module).
+- Ze testen de schil `notifications/tradeChecks.ts` (opslag, netwerk, meldingen) alleen als karakterisering met nagebootste modules; de regels zelf staan in `state/tradeBeslissing.ts`.
 - Ze bewijzen niet dat elke regel in de code zit; dat doen de mutatietests (zie hieronder). In de geldbestanden staat een overlevende mutant als `Mutation note` bij de code, met wat er geprobeerd is.
 
 ## Mutatietests
 
-`npm --prefix app run mutation` (StrykerJS) past de code op honderden plekken aan en kijkt of een test dan rood wordt. Een mutant die overleeft betekent dat een gedrag niet getest is, of dat de wijziging echt geen verschil maakt. Voor de geldbestanden (planInGeld, sleutelKeuze, analyzer, momentum, etoroLimieten, spread, statistieken, openRisico, verliesRem, kapitaalVerdeling, orderUitkomsten, periodeResultaat, portfolioWaarde) is het zo geregeld: elke mutant die overleeft of door geen enkele test geraakt wordt heeft een `Mutation note` direct boven de regel, en alle andere mutanten zijn gedood (een mutant die de test laat vastlopen telt als gedood). `Mutation note (no difference found)` zegt dat de wijziging niets aan het gedrag verandert, met wat er geprobeerd is; `Mutation note (open survivor)` zegt dat er wel een verschil kan zijn waar geen regel over gaat. Voor de andere bestanden in de scope is niet elke overlevende bekeken: daar bewaakt alleen de `break`-score (in `app/stryker.config.json` en `qa.json`) dat het niet slechter wordt. Mutanten in constanten op moduleniveau worden niet gemeten (`ignoreStatic`). Een nieuwe regel hoort bij een overlevende mutant die gedrag raakt; een test die alleen de implementatie naschrijft telt niet.
+`npm --prefix app run mutation` (StrykerJS) past de code op honderden plekken aan en kijkt of een test dan rood wordt. Een mutant die overleeft betekent dat een gedrag niet getest is, of dat de wijziging echt geen verschil maakt. Voor de geldbestanden (planInGeld, sleutelKeuze, analyzer, momentum, etoroLimieten, spread, statistieken, openRisico, verliesRem, kapitaalVerdeling, orderUitkomsten, periodeResultaat, portfolioWaarde, tradeBeslissing) is het zo geregeld: elke mutant die overleeft of door geen enkele test geraakt wordt heeft een `Mutation note` direct boven de regel, en alle andere mutanten zijn gedood (een mutant die de test laat vastlopen telt als gedood). `Mutation note (no difference found)` zegt dat de wijziging niets aan het gedrag verandert, met wat er geprobeerd is; `Mutation note (open survivor)` zegt dat er wel een verschil kan zijn waar geen regel over gaat. Voor de andere bestanden in de scope is niet elke overlevende bekeken: daar bewaakt alleen de `break`-score (in `app/stryker.config.json` en `qa.json`) dat het niet slechter wordt. Mutanten in constanten op moduleniveau worden niet gemeten (`ignoreStatic`). Een nieuwe regel hoort bij een overlevende mutant die gedrag raakt; een test die alleen de implementatie naschrijft telt niet.
