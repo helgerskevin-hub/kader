@@ -77,7 +77,7 @@ Voorwaarde bij A1: de koers staat niet volkomen stil. Bij een perfect vlakke ree
 afrondingsstofje en valt de stop door zwevende komma samen met de entry; de R/R is dan 0 en het
 signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar niet strikt.
 
-## Analyse: gedrag (`engine/analyzer.gedrag.test.ts`, `analyzer.markt.test.ts`, `analyzer.labels.*.test.ts`, `analyzer.sortering.test.ts`)
+## Analyse: gedrag (`engine/analyzer.gedrag.test.ts`, `analyzer.markt.test.ts`, `analyzer.labels.*.test.ts`, `analyzer.sortering.test.ts`, `analyzer.randen.test.ts`)
 
 | Code | Regel |
 |------|-------|
@@ -115,8 +115,12 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | A38 | Bij een score van 75 of meer is sterk koop uit als de EMA20 niet boven de EMA50 ligt, of als de MACD niet bullish is. |
 | A39 | Trend, MACD en volume alleen zijn niet genoeg voor sterk koop: de score moet ook 75 halen. |
 | A40 | Een RSI tussen 25 en 30 is diep oversold maar nog niet extreem: 25 punten in plaats van 35. |
-| A41 | Sterk koop staat voor al het andere, daarna gaat de volgorde op score. |
+| A41 | Sterk koop staat voor al het andere, ook voor een coin met een hogere score; daarna gaat de volgorde op score. |
 | A42 | Een enkele coin geeft zijn analyse met de bron die de data leverde, en zonder data niets. |
+| A43 | De RSI-banden en de uitgerektheid hebben vaste randen: RSI 45 tot en met 68 is gezond, onder 35 oversold, bij omkeer onder 30 en onder 25 diep oversold, en 2,0 en 1,0 ATR onder de EMA20 geven 10 en 5 punten. |
+| A44 | Het MACD-histogram geeft alleen punten als het echt stijgt: een gelijk histogram telt niet, en bij omkeer moet het onder nul liggen en oplopen. |
+| A45 | Het omkeerprofiel geeft nooit high conviction, ook niet als alle eisen van momentum toevallig gelden. |
+| A46 | Een gelijke EMA20 en EMA50, of een gelijke MACD en signaallijn, is voor sterk koop geen opwaartse trend of bullish MACD. |
 
 ## Radar (`engine/momentum.regels.test.ts`, `radarNiveaus`)
 
@@ -210,7 +214,7 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | Code | Regel |
 |------|-------|
 | KV1 | Een copy-herkomst telt alleen voor de gekozen omgeving en alleen met een positionID. |
-| KV2 | Een Kader-copy wordt gewaardeerd op aantal maal live koers, zonder aantal of koers op het bedrag, en anders op nul. |
+| KV2 | Een Kader-copy wordt gewaardeerd op aantal maal live koers, zonder aantal of koers op het bedrag, en anders op nul, ook bij een negatief bedrag. |
 | KV3 | Alleen open eToro-posities van de gekozen omgeving met een herkende copy tellen mee. |
 | KV4 | Een ontbrekende omgeving op een trade is echt. |
 | KV5 | Het geld in CopyTrader-relaties telt bij het totaal op en is nooit negatief. |
@@ -243,6 +247,9 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | PR7 | Binnen een periode is de referentie de koers op de grens voor een positie die er al was, en de entry voor een nieuwere. |
 | PR8 | Een positie op precies de grens telt als nieuw (entry), en zonder openingstijd of zonder historie telt hij niet mee en wordt dat gemeld. |
 | PR9 | De status is leeg zonder iets te melden, deels als een positie geen referentie had, alleen-gerealiseerd als geen enkele meetelde, en het percentage heeft een basis nodig. |
+| PR10 | Een gesloten trade telt nooit als ongerealiseerd, ook niet met een aantal en een live koers. |
+| PR11 | Een aantal telt alleen mee als het groter is dan nul: een negatief aantal geeft geen resultaat en geen basis. |
+| PR12 | Een gesloten eToro-trade zonder aantal telt in het bedrag maar niet in de basis van het percentage, en een entry van nul is geen referentie. |
 
 ## Waardereeks (`state/portfolioWaarde.regels.test.ts`)
 
@@ -255,6 +262,32 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | PW5 | Een open positie zonder koers maakt het resultaat onbekend in plaats van een gat te laten vallen. |
 | PW6 | De reeks eindigt met de waarde van nu, een echte opname gaat voor terugrekenen, en teruggerekende dagen verschuiven met wat er sindsdien verdiend is. |
 | PW7 | Zonder waarde van nu eindigt de reeks bij de opname van vandaag, en zonder bekende punten blijft hij leeg. |
+| PW8 | Een positie zonder positief aantal telt niet mee in het resultaat, ook niet als de koers onbekend is. |
+| PW9 | Een trade zonder openingstijd verkort de reeks van de andere posities niet. |
+| PW10 | Zonder koers van nu voor een open positie wordt er niet teruggerekend en bevat de reeks geen onbekende waarden. |
+| PW11 | Een dag waarvan het resultaat onbekend is geeft geen teruggerekend punt, en een opname van zo een dag is geen uitgangspunt. |
+| PW12 | Opnames van vóór de oudste trade verlengen de reeks tot de oudste opname. |
+| PW13 | De reeks kijkt hooguit WAARDE_DAGEN dagen terug, ook bij oudere trades of opnames. |
+| PW14 | Een teruggerekende dag wordt gemeten aan het einde van die kalenderdag. |
+
+## Marktklimaat (`engine/marktklimaat.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| MK1 | BTC heeft minstens 55 candles nodig voor een klimaat, en zonder genoeg historie is er geen klimaat. |
+| MK2 | De breedte telt alleen coins met genoeg historie (55 candles nu, 75 voor het verleden) en vraagt er minstens 20 van, op beide momenten. |
+| MK3 | De breedte is het aandeel coins met een slotkoers boven de eigen EMA50, en BTC staat er alleen boven bij een koers strikt erboven. |
+| MK4 | De breedte stijgt alleen als hij hoger is dan 20 candles terug, en gelijk is niet stijgend. |
+| MK5 | Het klimaat is gunstig bij BTC boven de EMA50 en een stijgende breedte, ongunstig bij geen van beide, anders gemengd. |
+| MK6 | De uitkomst bewaart de laatste BTC-koers, en de poort is open zonder klimaat en bij een gunstig klimaat, anders dicht. |
+
+## Trade-types (`state/portfolioTypes.test.ts`)
+
+| Code | Regel |
+|------|-------|
+| PT1 | Een nieuw id is een niet-lege tekst van cijfers en kleine letters en verschilt van elk eerder id. |
+| PT2 | Een trade is alleen eToro als dat er expliciet staat, en zonder bron of met iets anders handmatig. |
+| PT3 | Het risico staat op de oorspronkelijke stop, anders op de huidige, en alleen zolang die onder de instap ligt. |
 
 ## Advies per trade (`state/advies.test.ts`)
 
@@ -281,8 +314,8 @@ en nul bij een vlakke reeks; een lege reeks geeft een lege uitkomst.
 
 - Ze meten niet of het algoritme geld oplevert; daarvoor zijn `backtest.ts` en de metingen in `docs/metingen.md`.
 - Beslislogica in `notifications/tradeChecks.ts` is nog niet apart toetsbaar; dat volgt in een eigen stap (verplaatsen naar een pure module).
-- Ze bewijzen niet dat elke regel in de code zit; dat doen de mutatietests (zie hieronder). Een overlevende mutant die geen verschil in gedrag maakt staat als `Mutation note` bij de code, met wat er geprobeerd is.
+- Ze bewijzen niet dat elke regel in de code zit; dat doen de mutatietests (zie hieronder). In de geldbestanden staat een overlevende mutant als `Mutation note` bij de code, met wat er geprobeerd is.
 
 ## Mutatietests
 
-`npm --prefix app run mutation` (StrykerJS) past de code op honderden plekken aan en kijkt of een test dan rood wordt. Een mutant die overleeft betekent dat een gedrag niet getest is, of dat de wijziging echt geen verschil maakt. Voor de geldbestanden (planInGeld, sleutelKeuze, analyzer, momentum, etoroLimieten, spread, statistieken, openRisico, verliesRem, kapitaalVerdeling, orderUitkomsten, periodeResultaat, portfolioWaarde) is elke overlevende mutant bekeken: ofwel gedood met een regel hierboven, ofwel als `Mutation note (no difference found)` of `Mutation note (open survivor)` bij de code vastgelegd. Een nieuwe regel hoort bij een overlevende mutant die gedrag raakt; een test die alleen de implementatie naschrijft telt niet.
+`npm --prefix app run mutation` (StrykerJS) past de code op honderden plekken aan en kijkt of een test dan rood wordt. Een mutant die overleeft betekent dat een gedrag niet getest is, of dat de wijziging echt geen verschil maakt. Voor de geldbestanden (planInGeld, sleutelKeuze, analyzer, momentum, etoroLimieten, spread, statistieken, openRisico, verliesRem, kapitaalVerdeling, orderUitkomsten, periodeResultaat, portfolioWaarde) is het zo geregeld: elke mutant die overleeft of door geen enkele test geraakt wordt heeft een `Mutation note` direct boven de regel, en alle andere mutanten zijn gedood (een mutant die de test laat vastlopen telt als gedood). `Mutation note (no difference found)` zegt dat de wijziging niets aan het gedrag verandert, met wat er geprobeerd is; `Mutation note (open survivor)` zegt dat er wel een verschil kan zijn waar geen regel over gaat. Voor de andere bestanden in de scope is niet elke overlevende bekeken: daar bewaakt alleen de `break`-score (in `app/stryker.config.json` en `qa.json`) dat het niet slechter wordt. Mutanten in constanten op moduleniveau worden niet gemeten (`ignoreStatic`). Een nieuwe regel hoort bij een overlevende mutant die gedrag raakt; een test die alleen de implementatie naschrijft telt niet.
