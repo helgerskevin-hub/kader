@@ -47,7 +47,9 @@
     "web": "expo start --web",
     "release:apk": "node scripts/bouw-release.mjs",
     "backtest": "tsx scripts/backtest.ts",
-    "etoro:demo": "tsx scripts/etoro-demo-order.ts"
+    "etoro:demo": "tsx scripts/etoro-demo-order.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "private": true
 }
