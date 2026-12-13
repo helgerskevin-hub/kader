@@ -46,7 +46,15 @@ async function httpGet<T = unknown>(url: string, params?: Record<string, string>
   }
 }
 
-function parseBinanceKlines(data: unknown[][]): Candle[] {
+// Een candle waar de indicatoren en de niveaus op mogen rekenen: alle koersen eindig en boven nul,
+// het volume eindig en niet negatief. Alles anders (NaN, oneindig, nul, negatief) valt weg, want
+// zo'n koers zou stil een entry, stop of doel met onzin-bedragen worden.
+export function geldigeCandle(c: Candle): boolean {
+  return [c.open, c.high, c.low, c.close].every(x => Number.isFinite(x) && x > 0)
+    && Number.isFinite(c.volume) && c.volume >= 0;
+}
+
+export function parseBinanceKlines(data: unknown[][]): Candle[] {
   return data.map(row => ({
     open: parseFloat(row[1] as string),
     high: parseFloat(row[2] as string),
@@ -54,7 +62,7 @@ function parseBinanceKlines(data: unknown[][]): Candle[] {
     close: parseFloat(row[4] as string),
     volume: parseFloat(row[5] as string),
     tijd: Number(row[0]),
-  })).filter(c => !isNaN(c.close));
+  })).filter(geldigeCandle);
 }
 
 export async function haalBinanceKlines(
@@ -91,7 +99,7 @@ export async function haalCoingeckoOhlc(symbool: string, days = 30): Promise<Can
   if (!Array.isArray(data) || data.length <= EMA_LANG) return null;
   return data.map(row => ({
     open: row[1], high: row[2], low: row[3], close: row[4], volume: 0, tijd: row[0],
-  }));
+  })).filter(geldigeCandle);
 }
 
 export async function haalData(symbool: string): Promise<{ candles: Candle[]; bron: string } | null> {
@@ -144,7 +152,8 @@ async function haalCoingeckoMarktChart(symbool: string, dagen: number): Promise<
   if (!Array.isArray(punten) || punten.length === 0) return null;
   return punten
     .filter(p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number')
-    .map(([tijd, prijs]) => ({ open: prijs, high: prijs, low: prijs, close: prijs, volume: 0, tijd }));
+    .map(([tijd, prijs]) => ({ open: prijs, high: prijs, low: prijs, close: prijs, volume: 0, tijd }))
+    .filter(geldigeCandle);
 }
 
 export async function haalCoingeckoMarkten(perPage = 250): Promise<Record<string, unknown>[]> {

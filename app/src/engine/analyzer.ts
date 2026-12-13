@@ -1,6 +1,6 @@
 import { Candle, Trade, Scoreprofiel } from './types';
 import { rsi as berekenRsi, ema as berekenEma, macd as berekenMacd, atr as berekenAtr } from './indicators';
-import { haalData } from './marketData';
+import { haalData, geldigeCandle } from './marketData';
 import { bepaalKlimaat, poortOpen, Marktklimaat } from './marktklimaat';
 import { berekenRelatieveSterkte, RelatieveSterkte } from './relatieveSterkte';
 import {
@@ -121,6 +121,9 @@ export function scoorCandles(
   opties?: { minRR?: number; profiel?: Scoreprofiel },
 ): Trade | null {
   if (candles.length < MIN_CANDLES) return null;
+  // Kapotte marktdata (NaN, nul, negatief) wordt hier geweigerd, ook als de aanroeper hem niet al
+  // weggefilterd heeft: liever geen analyse dan een koopsignaal op onzin.
+  if (!candles.every(geldigeCandle)) return null;
   const minRR = opties?.minRR ?? MIN_RISK_REWARD;
   const profiel = opties?.profiel ?? 'momentum';
 
@@ -268,7 +271,7 @@ export function scoorCandles(
   // Een te lage R/R laat de coin niet meer verdwijnen, hij mag alleen geen koopsignaal geven.
   // De analyse blijft dus leesbaar (score, onderbouwing, niveaus) terwijl de discipline staat:
   // onder 1:2 zegt de app nooit KOOP.
-  const voldoetAanRR = rr >= minRR - 1e-9;
+  const voldoetAanRR = Number.isFinite(rr) && rr >= minRR - 1e-9;
 
   const vuurt = score >= DREMPEL_KOOP;
   const signaalTekst: 'KOOP' | 'WATCH' = vuurt && voldoetAanRR ? 'KOOP' : 'WATCH';
