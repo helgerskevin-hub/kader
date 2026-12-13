@@ -32,15 +32,23 @@ describe('etoroLimieten', () => {
     expect(goed).toEqual({ symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: null });
   });
 
-  it('E3: zonder limiet, of met NaN, nul of negatieve prijzen, verzint Kader geen advies', () => {
+  it('E3: zonder limiet verzint Kader geen advies; een entry of stop die NaN, oneindig, nul of negatief is geeft nooit ok maar een waarschuwing', () => {
     fc.assert(fc.property(positief, positief, (entry, stop) => {
       expect(bepaalStop(entry, stop, null)).toEqual({ soort: 'ok' });
     }));
     const lim: StopLossLimiet = { symbool: 'BTC', bewerkbaar: true, minPct: 10, maxPct: 50 };
-    for (const slecht of [NaN, 0, -5, Infinity]) {
-      expect(bepaalStop(slecht, 90, lim).soort).toBe('ok');
-      expect(bepaalStop(100, slecht, lim).soort).toBe('ok');
+    const vast: StopLossLimiet = { ...lim, bewerkbaar: false };
+    for (const slecht of [NaN, 0, -5, Infinity, -Infinity]) {
+      for (const l of [lim, vast, null]) {
+        for (const uit of [bepaalStop(slecht, 90, l), bepaalStop(100, slecht, l), bepaalStop(100, slecht, l, 95)]) {
+          expect(uit.soort).toBe('waarschuwing');
+          // De uitleg zegt wat er mis is, en noemt geen verzonnen niveau.
+          if (uit.soort === 'waarschuwing') expect(uit.uitleg).toMatch(/geen geldig/);
+        }
+      }
     }
+    // etoroNiveaus houdt bij zo'n waarschuwing gewoon Kaders eigen niveaus aan.
+    expect(etoroNiveaus(100, NaN, 130, lim)).toMatchObject({ aangepast: false, vast: false, uitleg: '' });
   });
 
   it('E4: een stop op of boven de entry (of de koers) wordt nooit stil verschoven, maar krijgt een waarschuwing', () => {
