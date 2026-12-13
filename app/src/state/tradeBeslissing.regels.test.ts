@@ -339,10 +339,24 @@ describe('tradeBeslissing: marktronde', () => {
   it('TB14: een open trade met een stop of doel dat geen eindig getal boven nul is, krijgt nooit een afbouwmelding', () => {
     const markt = [marktTrade({ symbool: 'BTC', prijs: 110, ema50: 120 })];
     expect(afbouwMeldingen([trade()], markt, 'ongunstig', new Set()).meldingen).toHaveLength(1);
-    for (const slecht of [NaN, Infinity, 0, -1]) {
+    for (const slecht of ONBRUIKBAAR) {
+      expect(afbouwMeldingen([trade({ entryPrijs: slecht })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
       expect(afbouwMeldingen([trade({ stopLoss: slecht })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
       expect(afbouwMeldingen([trade({ takeProfit: slecht })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
     }
+  });
+
+  it('TB14: een stop op of boven de entry, of een doel op of onder de entry, geeft geen afbouwmelding', () => {
+    const markt = [marktTrade({ symbool: 'BTC', prijs: 110, ema50: 120 })];
+    for (const stopLoss of [100, 105]) {
+      expect(afbouwMeldingen([trade({ stopLoss })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
+    }
+    for (const takeProfit of [100, 95]) {
+      expect(afbouwMeldingen([trade({ takeProfit })], markt, 'ongunstig', new Set()).meldingen).toEqual([]);
+    }
+    // Net binnen de vorm blijft het wel een melding.
+    expect(afbouwMeldingen([trade({ stopLoss: 99 })], markt, 'ongunstig', new Set()).meldingen).toHaveLength(1);
+    expect(afbouwMeldingen([trade({ takeProfit: 101 })], markt, 'ongunstig', new Set()).meldingen).toHaveLength(1);
   });
 });
 
@@ -384,7 +398,7 @@ describe('tradeBeslissing: bundelen, prijsalerts en log', () => {
     ]);
     expect(log[49].titel).toBe('oud47');
     fc.assert(fc.property(fc.nat(60), fc.nat(60), (nieuw, oud) => {
-      const uit = nieuwLog(Array.from({ length: nieuw }, (_, i) => melding(String(i))), bestaand.slice(0, 0).concat(Array.from({ length: oud }, () => bestaand[0])), NU);
+      const uit = nieuwLog(Array.from({ length: nieuw }, (_, i) => melding(String(i))), Array.from({ length: oud }, () => bestaand[0]), NU);
       expect(uit.length).toBe(Math.min(50, nieuw + oud));
     }));
     expect(schoonLog([

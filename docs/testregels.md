@@ -153,6 +153,7 @@ signaal WATCH, dus er gebeurt niets, maar de regel "stop onder entry" geldt daar
 | E9 | De uitleg bij een stop aan de verkeerde kant zegt aan welke prijs hij hangt (koers of aankoopprijs). |
 | E10 | De uitleg bij een aangepaste stop noemt de grens, de afstand en de prijs waarvan hij gemeten wordt. |
 | E11 | EtoroNiveaus meldt alleen een aangepaste stop als eToro hem echt verschoof, en een vaste stop alleen als eToro hem niet laat zetten. |
+| E12 | Een entryveld dat geen getal boven nul geeft (leeg, "0", half getypt) geeft in het getrade-formulier geen waarschuwing; een bruikbare entry gaat gewoon door de toets van E3 t/m E5. |
 
 ## Spread (`engine/spread.regels.test.ts`)
 
@@ -321,7 +322,7 @@ Het gedrag van die schil ligt vast in `notifications/tradeChecks.test.ts` (karak
 | TB11 | De stopmelding noemt koers, huidige stop en voorstel; een voorstel op de instapprijs heet break-even. Een eToro-trade krijgt het voorstel in het doel (bevestigbaar), een handmatige niet. |
 | TB12 | De mandje-stop werkt alleen op Binance-dagcandles; het voorstel is het laagste punt van de laatste 20 afgesloten dagen (afgesloten volgens de meegegeven tijd), alleen hoger dan de huidige stop en onder de koers. |
 | TB13 | Een koopsignaal wordt gemeld met high conviction en KOOP, niet in een coin met een open positie, hooguit drie in de volgorde van de scan, en nooit met een entry, stop of doel dat geen eindig getal boven nul is of niet in de volgorde stop < entry < doel staat. |
-| TB14 | Alleen het afbouwniveau 'afbouwen' geeft een melding, niet als hij al gemeld is. Herstel telt alleen voor een trade met marktdata en een eindige koers zonder afbouwadvies. Een trade met een entry, stop of doel dat geen eindig getal boven nul is krijgt nooit een afbouwmelding. |
+| TB14 | Alleen het afbouwniveau 'afbouwen' geeft een melding, niet als hij al gemeld is. Herstel telt alleen voor een trade met marktdata en een eindige koers zonder afbouwadvies. Een trade met een entry, stop of doel dat geen eindig getal boven nul is krijgt nooit een afbouwmelding, en een stop op of boven de entry of een doel op of onder de entry ook niet. |
 | TB15 | Een enkele melding houdt titel, tekst en doel; meer worden een bundel met het aantal, de titels en zonder doel; niets geeft niets. |
 | TB16 | Een geraakte prijsalert meldt richting, niveau en koers; alleen geraakte alerts gaan af, met tijd en koers. |
 | TB17 | Het meldingenlog zet de nieuwste voorop en houdt er hooguit 50; een onleesbaar doel valt weg, de regel blijft. |
