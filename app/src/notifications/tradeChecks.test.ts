@@ -21,6 +21,7 @@ const staat = vi.hoisted(() => ({
   prijzen: {} as Record<string, number>,
   prijsVerzoeken: [] as string[][],
   optrekken: false,
+  logGooit: false,
 }));
 
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -64,6 +65,18 @@ vi.mock('../engine/indicators', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../engine/indicators')>()),
   macd: () => ({ histogram: staat.histogram }),
 }));
+// Het log schrijven vangt opslagfouten zelf af, dus om een gooiende loggeMeldingen na te bootsen gooit
+// nieuwLog hier op verzoek.
+vi.mock('../state/tradeBeslissing', async (importOriginal) => {
+  const echt = await importOriginal<typeof import('../state/tradeBeslissing')>();
+  return {
+    ...echt,
+    nieuwLog: (...args: Parameters<typeof echt.nieuwLog>) => {
+      if (staat.logGooit) throw new Error('log stuk');
+      return echt.nieuwLog(...args);
+    },
+  };
+});
 // Het optrekken van de stop staat in productie uit (STOP_OPTREKKEN_BEWEZEN). Om ook dat pad vast te
 // leggen schakelen de tests het hier per geval aan, met de echte berekening.
 vi.mock('../state/afbouw', async (importOriginal) => {
@@ -132,6 +145,7 @@ beforeEach(() => {
   staat.vers = {};
   staat.histogram = [1, 2];
   staat.scan = null;
+  staat.logGooit = false;
   staat.scanAanroepen = 0;
   staat.prijzen = {};
   staat.prijsVerzoeken = [];
@@ -211,6 +225,8 @@ describe('checkOpenTrades: stop aantrekken', () => {
         trade({ id: '2', takeProfit: -1 }),
         trade({ id: '3', stopLoss: 100 }),
         trade({ id: '4', takeProfit: 100 }),
+        trade({ id: '5', stopLoss: NaN }),
+        trade({ id: '6', takeProfit: Infinity }),
       ],
     });
     expect(staat.dataVerzoeken).toEqual([]);
@@ -449,6 +465,17 @@ describe('checkOpenTrades: marktronde', () => {
     expect(lees(SLEUTELS.afbouwGemeld)).toEqual(['t1']);
     // Afbouwen loopt niet via het tijdvenster.
     expect(lees(SLEUTELS.meldingSuppressie)).toEqual({});
+  });
+
+  it('gooit het loggen na het versturen, dan staat het afbouwadvies toch al als gemeld', async () => {
+    staat.opslag.delete(SLEUTELS.laatsteSterkeKoopScan);
+    staat.scan = { trades: [], alle: [marktTrade({ symbool: 'BTC', prijs: 110, ema50: 120 })], klimaat: { klimaat: 'ongunstig' } };
+    staat.logGooit = true;
+    await expect(checkOpenTrades({ trades: [trade()] })).rejects.toThrow('log stuk');
+    expect(staat.verstuurd).toHaveLength(1);
+    expect(lees(SLEUTELS.afbouwGemeld)).toEqual(['t1']);
+    // De cooldown blijft geclaimd, dus ook de volgende poll stuurt het niet nog eens.
+    expect(leesTekst(SLEUTELS.laatsteMelding)).toBe(String(NU));
   });
 
   it('al gemeld afbouwadvies komt niet opnieuw; herstel zet hem weer klaar', async () => {
