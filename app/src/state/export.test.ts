@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { PortfolioTrade } from './portfolioTypes';
 import { ExportKoersen, twee, beschikbareJaren, bouwJaaroverzicht, getal, maakCsv, maakHtml } from './export';
 
-// Omgezet uit het self-check-blok dat onderaan export.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan export.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('export', () => {
   it('zelfcontrole', () => {
     const dag = (j: number, m: number, d: number) => new Date(j, m - 1, d, 12).getTime();

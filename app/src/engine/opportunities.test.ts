@@ -6,7 +6,7 @@ import { StopLossLimiet } from './etoroLimieten';
 import { momentumScore, RADAR_DREMPEL, RadarNiveaus } from './momentum';
 import { SPARKLINE_DAGEN, DAG_MS, etoroPlan, bouwRadar, btcUitgelijnd, maakKans } from './opportunities';
 
-// Omgezet uit het self-check-blok dat onderaan opportunities.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan opportunities.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('opportunities', () => {
   it('zelfcontrole', () => {
     // maakKans: 100 dagen oplopend staat op zijn top, dus score 100. Te weinig historie geeft null.

@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { beoordeelBlootstelling } from './blootstelling';
 
-// Omgezet uit het self-check-blok dat onderaan blootstelling.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan blootstelling.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('blootstelling', () => {
   it('zelfcontrole', () => {
     const zonder = beoordeelBlootstelling(500, null, 'ongunstig');

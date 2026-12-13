@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { KoersPunt, koersOp, berekenPeriodeResultaat } from './periodeResultaat';
 
-// Omgezet uit het self-check-blok dat onderaan periodeResultaat.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan periodeResultaat.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('periodeResultaat', () => {
   it('zelfcontrole', () => {
     const DAG = 24 * 60 * 60 * 1000;

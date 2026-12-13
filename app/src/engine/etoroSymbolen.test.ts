@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { ETORO_ALIAS, naarEtoroSymbool, vanEtoroSymbool, koersFactor } from './etoroSymbolen';
 
-// Omgezet uit het self-check-blok dat onderaan etoroSymbolen.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan etoroSymbolen.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('etoroSymbolen', () => {
   it('zelfcontrole', () => {
     for (const [kader, alias] of Object.entries(ETORO_ALIAS)) {

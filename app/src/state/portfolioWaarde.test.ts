@@ -4,7 +4,7 @@ import { PortfolioTrade } from './portfolioTypes';
 import { KoersPunt } from './periodeResultaat';
 import {Momentopname, dagSleutel, metMomentopname, berekenWaardeReeks} from './portfolioWaarde';
 
-// Omgezet uit het self-check-blok dat onderaan portfolioWaarde.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan portfolioWaarde.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('portfolioWaarde', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;

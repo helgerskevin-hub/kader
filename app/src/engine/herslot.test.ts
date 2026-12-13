@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SLOT_TERMIJNEN, KlokStand, LeesUitkomst, PinRecord, SlotTermijn } from '../state/vergrendelTypes';
 import { moetHervergrendelen, bepaalSlotStatus, magSlotUit } from './herslot';
 
-// Omgezet uit het self-check-blok dat onderaan herslot.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan herslot.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('herslot', () => {
   it('zelfcontrole', () => {
 

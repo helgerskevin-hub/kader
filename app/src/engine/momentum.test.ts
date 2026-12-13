@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { Candle } from './types';
 import { rendement, momentumIngredienten, momentumScore, radarNiveaus, momentumRedenen } from './momentum';
 
-// Omgezet uit het self-check-blok dat onderaan momentum.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan momentum.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('momentum', () => {
   it('zelfcontrole', () => {
     // 100 dagen oplopend van 100 naar 199, BTC vlak op 50.

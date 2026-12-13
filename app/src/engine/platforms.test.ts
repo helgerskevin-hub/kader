@@ -3,16 +3,9 @@ import { assert } from '../testHulp';
 import { PortfolioTrade, bronVan } from '../state/portfolioTypes';
 import { PLATFORMS, platformVanTrade, handelbaarOp, isAlleenBekijken, noemPlatforms } from './platforms';
 
-// Omgezet uit het self-check-blok dat onderaan platforms.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan platforms.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('platforms', () => {
   it('zelfcontrole', () => {
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const trade = (extra: Partial<PortfolioTrade>): PortfolioTrade => ({
       id: '1', symbool: 'BTC', naam: 'Bitcoin', entryPrijs: 100, stopLoss: 90, takeProfit: 130,
       rr: 3, datum: '', status: 'open', ...extra,
@@ -55,9 +48,5 @@ describe('platforms', () => {
       'elk monogram is één hoofdletter',
     );
 
-    if (missers > 0) {
-      console.error(`platforms.ts self-check: ${missers} misser(s)`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

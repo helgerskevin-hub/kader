@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { PortfolioTrade } from './portfolioTypes';
 import { bepaalRem } from './verliesRem';
 
-// Omgezet uit het self-check-blok dat onderaan verliesRem.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan verliesRem.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('verliesRem', () => {
   it('zelfcontrole', () => {
     const UUR = 60 * 60 * 1000;

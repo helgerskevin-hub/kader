@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { PortfolioTrade } from './portfolioTypes';
 import { berekenOpenRisico, alsPctVan } from './openRisico';
 
-// Omgezet uit het self-check-blok dat onderaan openRisico.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan openRisico.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('openRisico', () => {
   it('zelfcontrole', () => {
     const basis = { naam: '', rr: 3, datum: '', takeProfit: 0, id: 'x' } as const;

@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { drempelDichtBijStop, kiesPosities, berekenWidgetStand } from './widgetStand';
 
-// Omgezet uit het self-check-blok dat onderaan widgetStand.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan widgetStand.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('widgetStand', () => {
   it('zelfcontrole', () => {
     const basis = { naam: '', rr: 3, datum: '', status: 'open', bron: 'etoro' } as const;

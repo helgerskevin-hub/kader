@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { bepaalSyncStand } from './syncStatus';
 
-// Omgezet uit het self-check-blok dat onderaan syncStatus.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan syncStatus.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('syncStatus', () => {
   it('zelfcontrole', () => {
     const nu = Date.UTC(2026, 6, 12, 12, 0, 0);

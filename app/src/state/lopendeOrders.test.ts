@@ -3,18 +3,9 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { OnbekendeOrder, VERLOOPT_NA_MS, ruimOnbekendeOrdersOp, omschrijfOnbekendeOrder } from './lopendeOrders';
 
-// Omgezet uit het self-check-blok dat onderaan lopendeOrders.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan lopendeOrders.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('lopendeOrders', () => {
   it('zelfcontrole', () => {
-    // console.assert gooit niet in Node en zet de exitcode niet; zonder deze wrapper zou dit bestand
-    // "geslaagd" printen terwijl de verzoening stuk is.
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const nu = 1_800_000_000_000;
     const koop: OnbekendeOrder = { verzoekId: 'a', soort: 'koop', symbool: 'BTC', omgeving: 'demo', bedragUsd: 50, bekendePosities: [], tijd: nu - 1000 };
 
@@ -87,9 +78,5 @@ describe('lopendeOrders', () => {
     assert(omschrijfOnbekendeOrder(koop).includes('BTC'), 'de omschrijving noemt de coin');
     assert(!omschrijfOnbekendeOrder(koop).includes('mislukt'), 'de omschrijving mag niet beweren dat het misging');
 
-    if (missers > 0) {
-      console.error(`lopendeOrders.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

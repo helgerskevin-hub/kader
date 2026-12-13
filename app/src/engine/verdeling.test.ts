@@ -3,18 +3,9 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from '../state/portfolioTypes';
 import { OVERIG_SLEUTEL, MAX_SEGMENTEN, berekenVerdeling, aandeelTekst, spreekAandeel, berekenVolledigeVerdeling, duidingen } from './verdeling';
 
-// Omgezet uit het self-check-blok dat onderaan verdeling.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan verdeling.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('verdeling', () => {
   it('zelfcontrole', () => {
-    // console.assert gooit niet in Node en zet de exitcode niet. Zonder deze teller zou dit bestand
-    // "geslaagd" printen terwijl er van alles fout is.
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const open = (id: string, symbool: string, aantalCoins?: number): PortfolioTrade => ({
       id, symbool, naam: symbool, entryPrijs: 100, stopLoss: 90, takeProfit: 130, rr: 3,
       datum: '', status: 'open', aantalCoins,
@@ -189,9 +180,5 @@ describe('verdeling', () => {
     assert(spreekAandeel(0.343) === '34,3 procent', `spreekAandeel gaf ${spreekAandeel(0.343)}`);
     assert(spreekAandeel(0.0004) === 'minder dan 0,1 procent', `spreekAandeel gaf ${spreekAandeel(0.0004)}`);
 
-    if (missers > 0) {
-      console.error(`verdeling.ts self-check: ${missers} misser(s)`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

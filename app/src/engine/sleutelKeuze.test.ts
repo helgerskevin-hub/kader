@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { Sleutelpaar, Sleutelbron, kiesSleutelbron, userKeyBijApiKeyWijziging, standaardOmgeving } from './sleutelKeuze';
 
-// Omgezet uit het self-check-blok dat onderaan sleutelKeuze.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan sleutelKeuze.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('sleutelKeuze', () => {
   it('zelfcontrole', () => {
     const leeg: Sleutelpaar = { apiKey: '', userKey: '' };

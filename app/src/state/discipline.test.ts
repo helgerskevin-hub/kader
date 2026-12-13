@@ -3,16 +3,9 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { beoordeelTrade, berekenDiscipline } from './discipline';
 
-// Omgezet uit het self-check-blok dat onderaan discipline.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan discipline.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('discipline', () => {
   it('zelfcontrole', () => {
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const trade = (over: Partial<PortfolioTrade> = {}): PortfolioTrade => ({
       id: 'x', symbool: 'BTC', naam: 'Bitcoin', entryPrijs: 100, stopLoss: 90, initieleStop: 90, takeProfit: 130, rr: 3,
       datum: '1 jan 2026', status: 'verloren', ...over,
@@ -43,9 +36,5 @@ describe('discipline', () => {
     assert(stand.kostenR === -3 && stand.stopAfwijkingen === 2, `kosten -2 en -1, was ${stand.kostenR}`);
     assert(berekenDiscipline([trade({ exitPrijs: 90 })]).score === null, 'onder 5 trades geen score');
 
-    if (missers > 0) {
-      console.error(`discipline.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

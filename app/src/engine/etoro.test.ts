@@ -3,19 +3,9 @@ import { assert } from '../testHulp';
 import { naarEtoroSymbool, koersFactor } from './etoroSymbolen';
 import { EtoroPositie, EtoroWachtendeOrder, demoPad, EtoroFout, duidOrderStatus, magHandelenVolgensScopes, bepaalSaldoStand, berekenHandelskapitaal, leesWachtendeOrders, duidFout, ZoekTreffer, kiesInstrumentTreffer, zoekInstrumentId, afgerond, bouwKooporderBody, leesSluitOrderId, bouwNiveauBody, ORDER_BESTAAT_NIET_MEER, annuleerOrder, isDefinitieveStatus, statusInGewoneTaal, naarPortfolioTrade, naarGeslotenTrade } from './etoro';
 
-// Omgezet uit het self-check-blok dat onderaan etoro.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan etoro.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('etoro', () => {
   it('zelfcontrole', () => {
-    // console.assert gooit niet in Node en zet de exitcode niet, dus zonder deze wrapper zou dit
-    // bestand "geslaagd" printen terwijl bijvoorbeeld demoPad stuk is. De poort uit het plan moet
-    // echt een poort zijn.
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const mock: EtoroPositie = {
       positionID: 123, instrumentID: 1, isBuy: true, amount: 500, units: 0.01,
       openRate: 50000, openDateTime: '2026-01-15T10:00:00Z', stopLossRate: 45000, takeProfitRate: 65000,
@@ -482,9 +472,5 @@ describe('etoro', () => {
     }
 
     // Helemaal onderaan: stond eerder halverwege, en de controles daarna telden dan niet mee.
-    if (missers > 0) {
-      console.error(`etoro.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

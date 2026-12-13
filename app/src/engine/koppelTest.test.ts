@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { bouwKoppelBeeld } from './koppelTest';
 
-// Omgezet uit het self-check-blok dat onderaan koppelTest.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan koppelTest.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('koppelTest', () => {
   it('zelfcontrole', () => {
     const alles = bouwKoppelBeeld({

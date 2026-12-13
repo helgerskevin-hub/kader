@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { Candle } from './types';
 import {spanInDagen, beschikbareBereiken, geldigBereik, reeksVoorBereik} from './grafiekBereik';
 
-// Omgezet uit het self-check-blok dat onderaan grafiekBereik.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan grafiekBereik.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('grafiekBereik', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;

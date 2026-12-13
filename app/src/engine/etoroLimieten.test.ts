@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { EtoroEligibility, grens, kiesLimiet, bepaalStop, etoroNiveaus } from './etoroLimieten';
 
-// Omgezet uit het self-check-blok dat onderaan etoroLimieten.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan etoroLimieten.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('etoroLimieten', () => {
   it('zelfcontrole', () => {
     const ruw: EtoroEligibility = {

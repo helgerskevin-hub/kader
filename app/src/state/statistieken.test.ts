@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { berekenPortfolioWaarde, berekenStatistieken } from './statistieken';
 
-// Omgezet uit het self-check-blok dat onderaan statistieken.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan statistieken.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('statistieken', () => {
   it('zelfcontrole', () => {
     const trades: PortfolioTrade[] = [

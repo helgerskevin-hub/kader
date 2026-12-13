@@ -5,7 +5,7 @@ import { PortfolioTrade } from './portfolioTypes';
 import { STOP_OPTREKKEN_BEWEZEN } from '../engine/drempels';
 import { EenDingInvoer, kiesEenDing, dagSleutel, toonEenDing } from './eenDing';
 
-// Omgezet uit het self-check-blok dat onderaan eenDing.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan eenDing.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('eenDing', () => {
   it('zelfcontrole', () => {
     const markt = (over: Partial<Trade> = {}): Trade => ({

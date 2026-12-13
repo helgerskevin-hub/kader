@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { GROEPEN, HOOFDSTUKKEN, BRONNEN } from './hoofdstukken';
 
-// Omgezet uit het self-check-blok dat onderaan hoofdstukken.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan hoofdstukken.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('hoofdstukken', () => {
   it('zelfcontrole', () => {
     const alle = HOOFDSTUKKEN;

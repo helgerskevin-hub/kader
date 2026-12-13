@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { Candle } from './types';
 import { heeftEchteOhlc, bundelCandles } from './kaarsen';
 
-// Omgezet uit het self-check-blok dat onderaan kaarsen.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan kaarsen.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('kaarsen', () => {
   it('zelfcontrole', () => {
     const c = (open: number, high: number, low: number, close: number, tijd?: number): Candle =>

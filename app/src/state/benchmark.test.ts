@@ -5,7 +5,7 @@ import type { PortfolioTrade } from './portfolioTypes';
 import type { WaardePunt } from './portfolioWaarde';
 import { btcOp, vergelijkMetBtc, btcLijn } from './benchmark';
 
-// Omgezet uit het self-check-blok dat onderaan benchmark.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan benchmark.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('benchmark', () => {
   it('zelfcontrole', () => {
     const DAG = 24 * 60 * 60 * 1000;

@@ -3,17 +3,10 @@ import { assert } from '../testHulp';
 import type { PortfolioTrade } from '../state/portfolioTypes';
 import {weekSleutel, bouwWeekrapport} from './weekrapportTekst';
 
-// Omgezet uit het self-check-blok dat onderaan weekrapportTekst.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan weekrapportTekst.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('weekrapportTekst', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const nu = new Date(2026, 10, 8, 18, 30).getTime(); // zondag
     const t = (over: Partial<PortfolioTrade>): PortfolioTrade => ({
       id: 'x', symbool: 'BTC', naam: 'Bitcoin', entryPrijs: 100, stopLoss: 90, initieleStop: 90, takeProfit: 130, rr: 3,
@@ -29,9 +22,5 @@ describe('weekrapportTekst', () => {
     assert(weekSleutel(nu) === weekSleutel(new Date(2026, 10, 2, 0, 1).getTime()), 'maandag en zondag vallen in dezelfde week');
     assert(weekSleutel(nu) !== weekSleutel(new Date(2026, 10, 9, 0, 1).getTime()), 'de maandag erna is een nieuwe week');
 
-    if (missers > 0) {
-      console.error(`weekrapportTekst.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

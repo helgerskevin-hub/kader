@@ -3,18 +3,9 @@ import { assert } from '../testHulp';
 import { WachtendeOrder } from '../engine/etoro';
 import { GeplaatsteOrder, OPVRAAG_VENSTER_MS, BEWAAR_MS, MAX_PER_SYNC, moetOpvragen, kiesOmOpTeVragen, isMeldenswaard, ruimOp, isAfgerond, saldoOverOrders, EXTRA_SYNC_VENSTER_MS, heeftVerseLopendeOrder, omschrijfUitkomst, adviesBijUitkomst, meldingNaAnnuleren } from './orderUitkomsten';
 
-// Omgezet uit het self-check-blok dat onderaan orderUitkomsten.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan orderUitkomsten.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('orderUitkomsten', () => {
   it('zelfcontrole', () => {
-    // console.assert gooit niet in Node en zet de exitcode niet; zonder deze wrapper zou dit bestand
-    // "geslaagd" printen terwijl de regels hierboven stuk zijn.
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const nu = 1_800_000_000_000;
     const basis: GeplaatsteOrder = {
       verzoekId: 'a', orderId: 384361926, soort: 'koop', symbool: 'SOL', omgeving: 'demo', bedragUsd: 50, tijd: nu - 1000,
@@ -142,9 +133,5 @@ describe('orderUitkomsten', () => {
       assert(!meldingNaAnnuleren(id).succes, `status ${id}: geen succeshaptiek`);
     }
 
-    if (missers > 0) {
-      console.error(`orderUitkomsten.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

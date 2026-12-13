@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { Candle } from './types';
 import {samenhangVan, dagRendementen, correlatie, effectiefAantal, berekenSpreiding, sterkMeeMet, opsomming} from './correlatie';
 
-// Omgezet uit het self-check-blok dat onderaan correlatie.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan correlatie.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('correlatie', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;

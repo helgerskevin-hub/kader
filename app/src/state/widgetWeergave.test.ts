@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { STANDAARD_WEERGAVE, leesWeergave, pasToe } from './widgetWeergave';
 
-// Omgezet uit het self-check-blok dat onderaan widgetWeergave.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan widgetWeergave.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('widgetWeergave', () => {
   it('zelfcontrole', () => {
     const check = (ok: boolean, m: string) => { if (!ok) throw new Error(m); };

@@ -5,7 +5,7 @@ import { HIGH_CONVICTION_SCORE, HIGH_CONVICTION_VOLUME_MIN, LABEL_STERK_BEWEZEN 
 import { MIN_RISK_REWARD } from './analyzer';
 import { bevestigingen } from './bevestigingen';
 
-// Omgezet uit het self-check-blok dat onderaan bevestigingen.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan bevestigingen.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('bevestigingen', () => {
   it('zelfcontrole', () => {
     // Zonder bewezen keurmerk is de kop bij vier van vier altijd kaal '4 VAN 4'.

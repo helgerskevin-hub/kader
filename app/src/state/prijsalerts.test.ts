@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { Prijsalert, richtingVoor, niveauProbleem, geraakteAlerts, wachtendeSymbolen } from './prijsalerts';
 
-// Omgezet uit het self-check-blok dat onderaan prijsalerts.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan prijsalerts.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('prijsalerts', () => {
   it('zelfcontrole', () => {
     const basis = { id: 'a', symbool: 'BTC', aangemaakt: 0 };

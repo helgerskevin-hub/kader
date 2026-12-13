@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { Candle, Trade } from './types';
 import {GelogdSignaal, nettoR, voegSignalenToe, bepaalUitkomst, vatSamen} from './signaalLog';
 
-// Omgezet uit het self-check-blok dat onderaan signaalLog.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan signaalLog.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('signaalLog', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;

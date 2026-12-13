@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { leesKoers, naarKaderKoers, spreadInR, nettoRR } from './spread';
 
-// Omgezet uit het self-check-blok dat onderaan spread.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan spread.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('spread', () => {
   it('zelfcontrole', () => {
     const k = leesKoers({ rates: [{ instrumentID: 1, bid: 99, ask: 100 }, { instrumentID: 2, bid: 10, ask: 11 }] }, 2);

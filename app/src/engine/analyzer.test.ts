@@ -5,7 +5,7 @@ import { poortOpen } from './marktklimaat';
 import { LABEL_KOOP_BEWEZEN, LABEL_STERK_BEWEZEN } from './drempels';
 import {SWING_PERIODE, stopAfstandStructuur, SPARKLINE_DAGEN_MARKT, scoorCandles, splitsLopendeDag, metPlan, metLabels} from './analyzer';
 
-// Omgezet uit het self-check-blok dat onderaan analyzer.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan analyzer.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('analyzer', () => {
   it('zelfcontrole', () => {
     const DAG_MS = 86_400_000;

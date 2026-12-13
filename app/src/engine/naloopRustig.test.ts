@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import type { Candle, Trade } from './types';
 import { K, NaloopPositie, NaloopBoek, leegBoek, migreer, vermogen, vulAan, volg, ijkmomenten, controleerLat, latStatus, nettoR, vatNaloopSamen } from './naloopRustig';
 
-// Omgezet uit het self-check-blok dat onderaan naloopRustig.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan naloopRustig.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('naloopRustig', () => {
   it('zelfcontrole', () => {
     const dag0 = Date.UTC(2026, 10, 12, 10);

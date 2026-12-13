@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { Kdf, PBKDF2_ITERATIES, PIN_RECORD_VERSIE } from '../state/vergrendelTypes';
 import { isGeldigePin, isZwakkePin, geldigeIteraties, maakPinRecord, gelijkInConstanteTijd, controleerPin, moetHerhashen } from './pinCode';
 
-// Omgezet uit het self-check-blok dat onderaan pinCode.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan pinCode.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('pinCode', () => {
   it('zelfcontrole', async () => {
     const nodeKdf: Kdf = async (pin, saltHex, it) =>

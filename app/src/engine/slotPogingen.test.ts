@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Blokkade, FOUTEN_VOOR_BLOKKADE, KlokStand, LEGE_POGINGEN, PogingenStand } from '../state/vergrendelTypes';
 import { resterendeBlokkade, herankerStand, registreerFout, registreerSucces, pogingenTotBlokkade } from './slotPogingen';
 
-// Omgezet uit het self-check-blok dat onderaan slotPogingen.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan slotPogingen.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('slotPogingen', () => {
   it('zelfcontrole', () => {
 

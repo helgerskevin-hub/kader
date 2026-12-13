@@ -5,7 +5,7 @@ import type { Klimaat } from './marktklimaat';
 import { nettoR } from './signaalLog';
 import { GevolgdeKans, voegKansenToe, vatVolglijstSamen } from './volglijstLog';
 
-// Omgezet uit het self-check-blok dat onderaan volglijstLog.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan volglijstLog.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('volglijstLog', () => {
   it('zelfcontrole', () => {
     const kans = (symbool: string, score: number, entry = 100): Opportunity => ({

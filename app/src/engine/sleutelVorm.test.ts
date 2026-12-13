@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { beoordeelGeplakteSleutel } from './sleutelVorm';
 
-// Omgezet uit het self-check-blok dat onderaan sleutelVorm.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan sleutelVorm.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('sleutelVorm', () => {
   it('zelfcontrole', () => {
     const goed = beoordeelGeplakteSleutel('  abcDEF0123456789-_ghijklmnop \n');

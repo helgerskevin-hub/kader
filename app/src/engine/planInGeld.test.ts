@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { bepaalStop, type StopLossLimiet } from './etoroLimieten';
 import { planInGeld, Sluiting, schatSluiting, stapGrootte, opStap, alsVeldTekst, Bereik, greepBereik, maxBedrag, zonderExponent, deelVanSaldo, inlegVoorRisico } from './planInGeld';
 
-// Omgezet uit het self-check-blok dat onderaan planInGeld.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan planInGeld.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('planInGeld', () => {
   it('zelfcontrole', () => {
     // $4200 kapitaal, 1% risico, stop 4% onder de entry: $42 risico / 0.04 = $1050 inleg.

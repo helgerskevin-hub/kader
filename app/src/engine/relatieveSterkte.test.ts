@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { Candle } from './types';
 import { berekenRelatieveSterkte, RS_ACHTERBLIJVER_PP, RS_VOORLOPER_PP, oordeelRs, rsUitleg, magDoorRsFilter } from './relatieveSterkte';
 
-// Omgezet uit het self-check-blok dat onderaan relatieveSterkte.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan relatieveSterkte.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('relatieveSterkte', () => {
   it('zelfcontrole', () => {
     const reeks = (start: number, factor: number, n = 60): Candle[] =>

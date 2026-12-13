@@ -5,7 +5,7 @@ import { STOP_OPTREKKEN_BEWEZEN } from '../engine/drempels';
 import { PortfolioTrade } from './portfolioTypes';
 import { rekenTrailingStop, voorstelTrailingStop, voorstelMandjeStop, bepaalAfbouwAdvies, beoordeelPortfolioRisico, werkAfbouwGemeldBij } from './afbouw';
 
-// Omgezet uit het self-check-blok dat onderaan afbouw.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan afbouw.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('afbouw', () => {
   it('zelfcontrole', () => {
     const markt = (over: Partial<Trade> = {}): Trade => ({

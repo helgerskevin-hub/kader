@@ -3,7 +3,7 @@ import { assert } from '../testHulp';
 import { decimalenOnderCent, fmtPrijs, fmtBedrag, fmtPct, fmtResultaatUsd, fmtR, fmtMarktcap } from './format';
 import { zetValutaStand } from './valuta';
 
-// Omgezet uit het self-check-blok dat onderaan format.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan format.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('format', () => {
   it('zelfcontrole', () => {
 

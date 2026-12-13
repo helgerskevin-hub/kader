@@ -3,18 +3,9 @@ import { assert } from '../testHulp';
 import { PortfolioTrade } from './portfolioTypes';
 import { bepaalSluitReden, bepaalEtoroSluitReden, niveauGeraakt } from './sluitReden';
 
-// Omgezet uit het self-check-blok dat onderaan sluitReden.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan sluitReden.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('sluitReden', () => {
   it('zelfcontrole', () => {
-    // console.assert gooit niet in Node en zet de exitcode niet; zonder deze wrapper zou dit bestand
-    // "geslaagd" printen terwijl de regels stuk zijn.
-    let missers = 0;
-    const origineleAssert = console.assert.bind(console);
-    console.assert = ((voorwaarde?: boolean, ...rest: unknown[]) => {
-      if (!voorwaarde) missers++;
-      origineleAssert(voorwaarde, ...rest);
-    }) as typeof console.assert;
-
     const trade = (over: Partial<PortfolioTrade> = {}): PortfolioTrade => ({
       id: 'x', symbool: 'BTC', naam: 'Bitcoin', entryPrijs: 100, stopLoss: 90, takeProfit: 130, rr: 3,
       datum: '1 jan 2026', status: 'open', ...over,
@@ -62,9 +53,5 @@ describe('sluitReden', () => {
     assert(niveauGeraakt(trade({ stopLoss: 0 }), 1) === null, 'stop 0 wordt nooit geraakt');
     assert(niveauGeraakt(trade({ takeProfit: 0 }), 1000) === null, 'doel 0 wordt nooit geraakt');
 
-    if (missers > 0) {
-      console.error(`sluitReden.ts self-check GEFAALD: ${missers} controle(s) klopten niet`);
-      throw new Error('self-check gefaald');
-    }
   });
 });

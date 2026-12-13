@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { assert } from '../testHulp';
 import { genereerKoopadvies } from './coinInfo';
 
-// Omgezet uit het self-check-blok dat onderaan coinInfo.ts stond (draaide alleen met `npx tsx`, brak nergens op af).
+// Omgezet uit het self-check-blok dat onderaan coinInfo.ts stond (draaide alleen met `npx tsx` en brak nergens op af).
 describe('coinInfo', () => {
   it('zelfcontrole', () => {
     const koop = genereerKoopadvies({ score: 90, rsi: 60, trendOp: true, macdBullish: true, volumeRatio: 1.6 });
