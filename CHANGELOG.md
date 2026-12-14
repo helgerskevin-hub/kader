@@ -4,6 +4,12 @@ Alle noemenswaardige wijzigingen aan de Kader-app staan hier per versie,
 nieuwste bovenaan. Zie ook `app/src/changelog.ts`, de bron die de app zelf
 gebruikt voor het wijzigingen-scherm en de "nieuw in deze versie"-melding.
 
+## 0.5.2
+
+- Het resultaat in de grafiek van Portfolio klopt nu ook op de dagen dat de klok verzet wordt. De grafiek telde per 24 uur terug, waardoor rond zomer- en wintertijd een dag kon wegvallen of dubbel kon staan; nu telt hij per kalenderdag
+- Een stop-loss verdwijnt niet meer stilletjes. Was de aankoopprijs of de stop geen geldig getal boven nul, dan kon een kooporder zonder stop naar eToro gaan; nu waarschuwt Kader en gaat er niets uit
+- Een melding die Kader al verstuurd heeft, blijft onthouden ook als het bijhouden in het logboek misgaat. Je krijgt dezelfde melding daardoor niet opnieuw
+
 ## 0.5.1
 
 - Meldingen van Kader over je posities en trades tonen weer gewoon hun volledige tekst zodra je telefoon ontgrendeld is, ook met het slot van Kader aan. Op het vergrendelscherm staat nooit een coin, koers of bedrag: koos je in Android voor het verbergen van gevoelige inhoud, dan staat er alleen dat er een nieuwe melding is; anders verschijnt de melding pas na het ontgrendelen. Een tik brengt je nog steeds op de juiste plek, na je pincode

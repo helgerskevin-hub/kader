@@ -43,6 +43,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    versie: '0.5.2',
+    datum: '2026-12-14',
+    nieuweFeatures: [
+      {
+        icoon: 'melding',
+        kleur: 'cta',
+        titel: 'Betrouwbaardere meldingen en grafiek',
+        tekst: 'Een stop-loss verdwijnt niet meer stilletjes, een verstuurde melding blijft onthouden en de portfoliografiek klopt ook rond zomer- en wintertijd.',
+        plek: 'Meldingen, kooporders en de grafiek van Portfolio',
+      },
+    ],
+    punten: [
+      'Het resultaat in de grafiek van Portfolio klopt nu ook op de dagen dat de klok verzet wordt. De grafiek telde per 24 uur terug, waardoor rond zomer- en wintertijd een dag kon wegvallen of dubbel kon staan; nu telt hij per kalenderdag',
+      'Een stop-loss verdwijnt niet meer stilletjes. Was de aankoopprijs of de stop geen geldig getal boven nul, dan kon een kooporder zonder stop naar eToro gaan; nu waarschuwt Kader en gaat er niets uit',
+      'Een melding die Kader al verstuurd heeft, blijft onthouden ook als het bijhouden in het logboek misgaat. Je krijgt dezelfde melding daardoor niet opnieuw',
+    ],
+  },
+  {
     versie: '0.5.1',
     datum: '2026-11-27',
     nieuweFeatures: [
