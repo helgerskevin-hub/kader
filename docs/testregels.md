@@ -327,6 +327,7 @@ Het gedrag van die schil ligt vast in `notifications/tradeChecks.test.ts` (karak
 | TB15 | Een enkele melding houdt titel, tekst en doel; meer worden een bundel met het aantal, de titels en zonder doel; niets geeft niets. |
 | TB16 | Een geraakte prijsalert meldt richting, niveau en koers; alleen geraakte alerts gaan af, met tijd en koers. |
 | TB17 | Het meldingenlog zet de nieuwste voorop en houdt er hooguit 50; een onleesbaar doel valt weg, de regel blijft. |
+| TB18 | Een verstuurde melding wordt als verstuurd onthouden, ook als het loggen daarna mislukt: de suppressie en de afbouw-gemeldlijst worden bewaard vóór het loggen, en een logfout breekt de ronde niet af. |
 
 TB8, TB9, TB13 en TB14 kwamen uit K3: de oude vormcontrole liet NaN door (elke vergelijking met NaN
 is onwaar) en `fmtPrijs` loopt vast op NaN, dus een kapot niveau gaf een melding met een fout niveau

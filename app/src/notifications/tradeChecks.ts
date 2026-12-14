@@ -226,10 +226,16 @@ export async function checkOpenTrades(opties?: { trades?: PortfolioTrade[] }): P
   if (uit && await stuurTradeMelding(uit.titel, uit.tekst, uit.doel)) {
     ({ state: bijgewerkt, afbouwVerstuurd } = verwerkVerstuurd(state, versturen, nu));
     verstuurd = versturen.length;
-    // Direct bewaren, vóór het loggen: gooit het loggen, dan staat een verstuurde melding anders
-    // niet als gemeld en komt hij de volgende ronde nog eens.
+    // Direct bewaren, vóór het loggen: een verstuurde melding moet als verstuurd onthouden zijn
+    // (afbouw-gemeldlijst en suppressie), wat het loggen daarna ook doet (TB18).
     await bewaarLijst(SLEUTELS.afbouwGemeld, werkAfbouwGemeldBij(afbouwGemeld, alle, [], afbouwVerstuurd));
-    await loggeMeldingen(versturen, nu);
+    await bewaarObject(SLEUTELS.meldingSuppressie, snoei(bijgewerkt, levendeSleutels(open), nu));
+    // Het log is niet essentieel: een fout hier mag de rest van de ronde (claim, snoei) niet breken.
+    try {
+      await loggeMeldingen(versturen, nu);
+    } catch (fout) {
+      console.warn('Meldingenlog bijwerken mislukt', fout);
+    }
   }
 
   // Niets verstuurd (geen kandidaten of het versturen mislukte): de claim hierboven was voorbarig,
