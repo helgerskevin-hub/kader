@@ -68,10 +68,11 @@ describe('etoroLimieten', () => {
 
     // Het belangrijkste: zonder limiet (geen eToro-koppeling of een API-fout) waarschuwen we niet.
     assert(bepaalStop(100, 99.5, null).soort === 'ok', 'zonder limiet geen verzonnen waarschuwing');
-    assert(bepaalStop(0, 99.5, limiet).soort === 'ok', 'een leeg entryveld mag niet waarschuwen');
-    assert(bepaalStop(NaN, 99.5, limiet).soort === 'ok', 'een onparseerbare entry mag niet waarschuwen');
-    assert(bepaalStop(100, NaN, limiet).soort === 'ok', 'een onbruikbare stop mag niet waarschuwen');
-    assert(bepaalStop(100, -5, limiet).soort === 'ok', 'een negatieve stop mag niet waarschuwen');
+    // Een onbruikbare entry of stop is nooit 'ok' (E3): bij 'ok' ging de kooporder zonder stop de deur uit.
+    assert(bepaalStop(0, 99.5, limiet).soort === 'waarschuwing', 'een entry van nul geeft een waarschuwing');
+    assert(bepaalStop(NaN, 99.5, limiet).soort === 'waarschuwing', 'een onparseerbare entry geeft een waarschuwing');
+    assert(bepaalStop(100, NaN, limiet).soort === 'waarschuwing', 'een onbruikbare stop geeft een waarschuwing');
+    assert(bepaalStop(100, -5, limiet).soort === 'waarschuwing', 'een negatieve stop geeft een waarschuwing');
 
     const vast = bepaalStop(100, 90, { symbool: 'DOGE', bewerkbaar: false, minPct: 1, maxPct: 50 });
     assert(vast.soort === 'vast' && vast.uitleg.includes('niet zelf instellen'), `een niet-bewerkbare stop moet vast zijn, was ${vast.soort}`);

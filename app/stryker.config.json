@@ -53,6 +53,7 @@
     "src/state/sluitReden.ts",
     "src/state/statistieken.ts",
     "src/state/syncStatus.ts",
+    "src/state/tradeBeslissing.ts",
     "src/state/verliesRem.ts",
     "src/state/widgetStand.ts"
   ],
@@ -76,6 +77,6 @@
   "thresholds": {
     "high": 80,
     "low": 60,
-    "break": 73
+    "break": 75
   }
 }
