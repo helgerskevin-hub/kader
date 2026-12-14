@@ -574,6 +574,19 @@ describe('checkOpenTrades: suppressie en bundeling', () => {
     expect(lees(SLEUTELS.meldingSuppressie)).toEqual({ 'a:mandjeStop': NU, 'b:mandjeStop': NU });
   });
 
+  it('TB18: mislukt het loggen na het versturen, dan staat de melding toch als verstuurd en komt hij na de rem niet terug', async () => {
+    mandjeKlaar();
+    staat.logGooit = true;
+    expect(await checkOpenTrades({ trades: [trade()] })).toBe(1);
+    expect(staat.verstuurd).toHaveLength(1);
+    expect(lees(SLEUTELS.meldingSuppressie)).toEqual({ 't1:mandjeStop': NU });
+
+    // Een uur later is de rem voorbij maar de zes uur van de melding niet: niets meer sturen.
+    vi.setSystemTime(NU + UUR);
+    expect(await checkOpenTrades({ trades: [trade()] })).toBe(0);
+    expect(staat.verstuurd).toHaveLength(1);
+  });
+
   it('versturen mislukt: niets gemarkeerd, niets gelogd, claim terug', async () => {
     mandjeKlaar();
     staat.stuurOk = false;
