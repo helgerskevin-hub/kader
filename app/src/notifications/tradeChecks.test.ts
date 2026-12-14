@@ -467,11 +467,12 @@ describe('checkOpenTrades: marktronde', () => {
     expect(lees(SLEUTELS.meldingSuppressie)).toEqual({});
   });
 
-  it('gooit het loggen na het versturen, dan staat het afbouwadvies toch al als gemeld', async () => {
+  it('gooit het loggen na het versturen, dan staat het afbouwadvies toch al als gemeld en breekt de ronde niet af', async () => {
     staat.opslag.delete(SLEUTELS.laatsteSterkeKoopScan);
     staat.scan = { trades: [], alle: [marktTrade({ symbool: 'BTC', prijs: 110, ema50: 120 })], klimaat: { klimaat: 'ongunstig' } };
     staat.logGooit = true;
-    await expect(checkOpenTrades({ trades: [trade()] })).rejects.toThrow('log stuk');
+    // Sinds TB18 breekt een logfout de ronde niet meer af: het aantal verstuurde meldingen komt gewoon terug.
+    expect(await checkOpenTrades({ trades: [trade()] })).toBe(1);
     expect(staat.verstuurd).toHaveLength(1);
     expect(lees(SLEUTELS.afbouwGemeld)).toEqual(['t1']);
     // De cooldown blijft geclaimd, dus ook de volgende poll stuurt het niet nog eens.
@@ -642,6 +643,15 @@ describe('checkPrijsalerts', () => {
       tekst: 'BTC boven $100.00, ETH onder $10.000. Open de app voor details.',
       doel: undefined,
     }]);
+  });
+
+  it('mislukt het loggen na het versturen, dan staat de alert toch als afgegaan (TB18)', async () => {
+    zet(SLEUTELS.prijsalerts, [alert()]);
+    staat.prijzen = { BTC: 101 };
+    staat.logGooit = true;
+    await checkPrijsalerts().catch(() => undefined);
+    expect(staat.verstuurd).toHaveLength(1);
+    expect(lees(SLEUTELS.prijsalerts)[0]).toMatchObject({ afgegaanOp: NU, afgegaanBij: 101 });
   });
 
   it('versturen mislukt: de alert blijft wachten', async () => {
