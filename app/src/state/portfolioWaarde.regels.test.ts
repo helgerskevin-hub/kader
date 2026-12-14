@@ -1,5 +1,5 @@
-// Regels van portfolioWaarde.ts, zie docs/testregels.md (PW1 t/m PW14).
-import { describe, it, expect } from 'vitest';
+// Regels van portfolioWaarde.ts, zie docs/testregels.md (PW1 t/m PW15).
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { dagSleutel, metMomentopname, resultaatOp, berekenWaardeReeks, MAX_MOMENTOPNAMES, WAARDE_DAGEN } from './portfolioWaarde';
 import type { PortfolioTrade } from './portfolioTypes';
 
@@ -160,5 +160,52 @@ describe('portfolioWaarde', () => {
     // Aan het einde van gisteren stond BTC op 110: 20 lager dan nu. De 970 is de waarde op 13 juni, de dag voor het openen van de positie.
     expect(reeks.find(p => p.tijd === eindeGisteren)).toEqual({ tijd: eindeGisteren, waarde: 980, berekend: true });
     expect(reeks.find(p => p.tijd === new Date(2026, 5, 13, 23, 59, 59, 999).getTime())!.waarde).toBe(970);
+  });
+});
+
+// De tijdzone van het proces staat bij de start vast; Node leest een wijziging van process.env.TZ
+// wel direct. Zo draait deze regel overal (ook op een UTC-runner en onder Stryker) in Amsterdam,
+// zonder de andere tests te raken. De stand wordt na afloop teruggezet.
+describe('portfolioWaarde rond zomer- en wintertijd (Europe/Amsterdam)', () => {
+  let oudeTz: string | undefined;
+  beforeAll(() => {
+    oudeTz = process.env.TZ;
+    process.env.TZ = 'Europe/Amsterdam';
+  });
+  afterAll(() => {
+    if (oudeTz === undefined) delete process.env.TZ;
+    else process.env.TZ = oudeTz;
+  });
+
+  const metTrade = (open: number, nuTijd: number) =>
+    berekenWaardeReeks({
+      trades: [trade({ symbool: 'BTC', entryPrijs: 100, aantalCoins: 1, openTijd: open })],
+      koersen: { BTC: [{ tijd: open, close: 100 }] },
+      livePrijzen: { BTC: 100 },
+      momentopnames: [],
+      nu: nuTijd,
+      waardeNu: 1000,
+    });
+
+  // Alle kalenderdagen van `van` t/m `tot` (maand 0-gebaseerd), elk aan het einde van de dag.
+  const dagEinden = (maand: number, van: number, tot: number) =>
+    Array.from({ length: tot - van + 1 }, (_, i) => new Date(2026, maand, van + i, 23, 59, 59, 999).getTime());
+
+  it('PW15: elke dag wordt aan het einde van die kalenderdag gemeten en komt precies een keer voor, ook na de wintertijd', () => {
+    // De wintertijd gaat in op 25 oktober 2026 (een dag van 25 uur).
+    const reeks = metTrade(new Date(2026, 9, 1, 12).getTime(), new Date(2026, 10, 3, 14, 30).getTime());
+    const berekend = reeks.filter(p => p.berekend).map(p => p.tijd);
+    expect(berekend).toEqual(expect.arrayContaining(dagEinden(9, 1, 31).concat(dagEinden(10, 1, 2))));
+    expect(berekend.every(t => new Date(t).getHours() === 23 && new Date(t).getMinutes() === 59)).toBe(true);
+    expect(new Set(berekend.map(dagSleutel)).size).toBe(berekend.length);
+  });
+
+  it('PW15: elke dag wordt aan het einde van die kalenderdag gemeten en komt precies een keer voor, ook na de zomertijd', () => {
+    // De zomertijd gaat in op 29 maart 2026 (een dag van 23 uur).
+    const reeks = metTrade(new Date(2026, 2, 1, 12).getTime(), new Date(2026, 3, 5, 14, 30).getTime());
+    const berekend = reeks.filter(p => p.berekend).map(p => p.tijd);
+    expect(berekend).toEqual(expect.arrayContaining(dagEinden(2, 1, 31).concat(dagEinden(3, 1, 4))));
+    expect(berekend.every(t => new Date(t).getHours() === 23 && new Date(t).getMinutes() === 59)).toBe(true);
+    expect(new Set(berekend.map(dagSleutel)).size).toBe(berekend.length);
   });
 });
